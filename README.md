@@ -11,6 +11,10 @@ processes. A `.cln` solution brings projects together while each keeps its own
 configuration, external tools and execution context. Linked IDE windows let you
 work across a client, API and native library while keeping their sessions visible.
 
+**Built for connected development:** Work across multiple projects, processes
+and languages through linked IDE windows, coordinated execution and cross-language
+debugging.
+
 ## Features
 
 | Area | Capabilities | Documentation |
@@ -41,13 +45,19 @@ or `.cln` solution. See the [wiki](https://github.com/Craidd-Studio/Craidd-Studi
 ## Platform & Release Status
 
 Linux is the current target. Development and desktop checks have used Arch
-Linux with GNOME/Wayland, XWayland and isolated Xvfb displays. Other environments
-need their own qualification; Windows and macOS are not supported alpha targets.
+Linux with GNOME/Wayland, XWayland and isolated Xvfb displays. Earlier user reports
+also cover ChromeOS's Linux environment; its version was not recorded, and the
+current integrated build has not been requalified there. Windows and macOS are
+not supported alpha targets.
 
-This is an early source alpha. Rust language intelligence and the profiling,
-Unity and thread-control experiments retain documented limits. Human acceptance,
-optimized performance and clean-machine package testing remain open; the local
-debug package is an internal testing artifact.
+Craidd Studio is publicly available to try from source as an early alpha using
+the commands above. See [Releases](https://github.com/Craidd-Studio/Craidd-Studio-Public/releases)
+for published prerelease builds, availability and build-specific notes. The local
+debug package used for internal integration checks is a separate testing artifact.
+
+Rust language intelligence and the profiling, Unity and thread-control experiments
+retain documented limits. Human acceptance, optimized performance and clean-machine
+package testing remain open.
 
 ## Documentation & Roadmap
 
