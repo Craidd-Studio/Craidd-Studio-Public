@@ -163,9 +163,67 @@ In every variant with an external write, `diskState` still read `inSync` 2.5 s a
 
 ---
 
+## Verification of the save-conflict fix: `fix/save-conflict-identity` at `e374af9` (harness-observed, pending user review)
+
+**What changed, as read.**
+- Commits: `02da26b` (the fix) and `e374af9` (the tests), cut from `751e1bf`. The backend is unchanged.
+- Each editable tab keeps a `diskIdentity` (`src/lib/diskIdentity.ts`): the stat's modification time and size, and a SHA-256 of the text, taken from what was actually read or written.
+- A save is a conflict when the time differs in either direction or the size differs. When both look unchanged, the file is re-read and the hashes are compared. A missing identity on an editable tab is treated as a conflict, the safe default.
+- `refreshDiskStates` uses the same comparison. With `verifyContent` (before Run, `buildStore.ts:381`, and before a linked-window save, `linkedWindowsStore.ts:320`) it confirms by content. On focus and tab switch it stays stat-only.
+- Read-only navigation tabs have no identity and are skipped.
+- A refresh ignores a tab that was saved or reloaded while it ran.
+- Every place that builds an editable tab sets the identity (open, reload, save, Save As).
+- `tests/fixtures/markdown-docs/main.tsx` changed only because `EditorTab`'s `mtimeAtLastSync` field became `diskIdentity`, and that test fixture builds a tab literal. It now carries `diskIdentity: null`, which affects only that markdown-docs test page.
+
+**Suites at `e374af9`** (run checkout `runs/lc-e374af9`):
+
+| Suite | Result |
+|---|---|
+| `node --test tests/*.test.mjs` | 197 passed (186 at `751e1bf` + 11 in `saveConflictIdentity`) |
+| `tsc --noEmit`, `vite build` | Exit 0 |
+| `cargo test --lib` | 258 passed, **1 failed**, 10 ignored. The failure is the known environmental `ldi_pair_requires_selected_managed_debug_and_library_build_slots`: "host needs a supported Debug Power slot and installed debugger" |
+| DAP (`commands::debug`) | 26 passed |
+| `cargo test --test process_cleanup` | 7 passed, 1 ignored |
+
+**In the IDE.**
+- Script: `lc_savefix.py`, evidence in `runs/lc-out/savefix/`.
+- Same method and fixture as case 1, with the 1440 dev binary (backend unchanged) and the `e374af9` frontend from Vite.
+- New in this run: before acting, every variant fires the window's `focus` event and switches tabs, recording the dot (`diskState`).
+- Save As is driven through the store's `saveFileAs`, which the native Save As dialog calls, because the native dialog cannot be driven.
+- The linked-window save calls the app's own `prepareLinkedWindow(B, "save")` from window A.
+
+| Variant | LSP | Dot after focus and switch | Result | Disk after |
+|---|---|---|---|---|
+| a. Dirty, disk unchanged, Run | on | `inSync` | Saved, ran the buffer (`22`) | buffer |
+| b. Dirty, disk changed, Run | on | `newer` | **Blocked**, conflict dialog, buffer kept dirty | external |
+| c. As b, background tab | on | `newer` | **Blocked**, as b | external |
+| d. Clean, disk changed, Run | on | `newer` | Reloaded, ran the disk (`33`) | external |
+| e. As b | off | `newer` | **Blocked**, as b | external |
+| **f. Dirty, disk changed, time kept, Run** | on | `newer` (size differs) | **Blocked**, conflict dialog, buffer kept (was: overwritten) | **external kept** |
+| **g. As f** | off | `newer` | **Blocked**, as f | **external kept** |
+| h. As f, **Ctrl+S** | on | `newer` | Conflict dialog, buffer kept | external kept |
+| h2. As h | off | `newer` | As h | external kept |
+| i. Dirty, disk changed, **time lowered 10 s**, Run | on | `newer` | **Blocked**, conflict dialog | external kept |
+| i2. As i, Ctrl+S | on | `newer` | Conflict dialog | external kept |
+| j. As f, **Save As** `util_copy.rs` | on | `newer` | New file holds the buffer; the tab moves to `util_copy.rs` (clean) | `util.rs` keeps the external text |
+| **k. Clean tab, same size, time kept, Run** | on | **`inSync`** on focus and on tab switch (stat-only, by design) | **Reloaded before Run**, ran the disk (`77`); editor shows `7` | external |
+| k2. As k | off | `inSync` | As k | external |
+| l. Linked save of a dirty tab in B, time kept | on | — | Refused: `Disk conflict: util.rs` (returned to the requesting window); B's buffer kept dirty | external kept |
+| l2. As l | off | — | As l | external kept |
+
+**Verdict: the save-overwrite defect is fixed in this build**, harness-observed and pending user review.
+- f and g now block with the existing conflict dialog and leave the external content on disk. a–e behave as before.
+- Ctrl+S, a lowered modification time, Save As and a linked-window save all keep the external content.
+- No new defect touching user files was found.
+
+**Notes for review.**
+- **The dot doesn't flag a same-time, same-size change** (k). On focus and tab switch, such a change still shows `inSync`, with no dot, until Run or a save re-reads the file. That is the stat-only design. The tab is reloaded before Run, and a save of a dirty tab still detects it by content.
+- **In this run, a linked-window save that hits a conflict shows no dialog in the window that holds the file** (l). The error went back to the requesting window as `Disk conflict: util.rs`. What the requesting window shows the user was not observed, because the request was made by calling the function directly.
+- **The dialog's Overwrite path (`force`)** was not exercised in the IDE. It is covered by the node test "Force still overwrites after the conflict".
+
 ## For the user's review (not ticked here)
 
 These results are harness-observed. The checklist items that need your eyes stay with you: chip and note appearance (V.1, V.2), the yellow and white dots, the restore as you see it, and completion feel. Nothing in the [human checklist](human-checklist.md) was ticked.
 
-*Last updated: Phase 3 (Stage 1 lifecycle probes, cases 1–5). Author: ShinkuKira21.*
+*Last updated: Phase 3 (Stage 1 lifecycle probes, cases 1–5; save-conflict fix e374af9 verified). Author: ShinkuKira21.*
 *This document is a record.*
