@@ -15,6 +15,37 @@ work across a client, API and native library while keeping their sessions visibl
 and languages through linked IDE windows, coordinated execution and cross-language
 debugging.
 
+## LDI Debugging — Live Driver Injection Debugging
+
+**Inspect native code without losing the managed context.** LDI gives Linux
+developers a practical alternative when their debugger setup cannot step from
+C# into a native C++ library. A blue **Native Debugging Breakpoint** selects the
+call; Craidd holds the managed caller, reads supported argument values and feeds
+them into a generated native driver. You can then set native breakpoints, inspect
+variables and step through the real library while the C# context stays visible.
+
+When the driver completes, Craidd releases the caller to execute its original
+call. The driver runs a separate reproduction: native process state and debugger
+edits do not transfer back. Supported inputs are deliberately bounded, and the
+workflow remains experimental. For native-to-native calls such as Rust → C++,
+one native debugger can inspect the original call directly.
+
+Explore the [LDI workflow and supported scope](docs/feats/ldi-debugging/design-ldi-debugging.md).
+
+## Linked Windows — connected projects, independent sessions
+
+**Keep every side of your application in view.** Open related projects in linked
+IDE windows, each with its own configuration and debugging session. Coordinate
+Run and Debug across them, including startup dependencies and readiness checks
+for workflows such as an API and its client.
+
+Linked Windows complements LDI by placing the held C# caller and its native
+driver side by side. **Gold Linked Debug** coordinates the pair, so you can
+inspect the managed inputs in one window and follow native execution in another.
+The same linked workspace also supports projects that run independently of LDI.
+
+See [linked launch setup](docs/feats/linked-windows/linked-startup-guide.md).
+
 ## Features
 
 | Area | Capabilities | Documentation |
@@ -22,7 +53,8 @@ debugging.
 | Projects & editing | Template wizard, existing-code projects, split editor and Markdown preview | [Project model](docs/craidd-cln-model.md) · [Docs browser](docs/feats/editor/docs-viewer/README.md) |
 | Language intelligence | Rust diagnostics, completion, hover, symbols and navigation through `rust-analyzer` | [Rust LSP](docs/feats/editor/intellisense/design-lsp-stage-1-rust.md) |
 | Debugging | C#/Rust/C++ adapters, threads, Watch and value hover | [Debugging lab](workspaces/mt-lab/README.md) |
-| Linked windows & LDI | Independent sessions, coordinated launches and managed/native inspection | [Linked startup](docs/feats/linked-windows/linked-startup-guide.md) · [LDI](docs/feats/ldi-debugging/design-ldi-debugging.md) |
+| LDI debugging | Hold a managed caller and debug a native reproduction using its supported inputs | [LDI](docs/feats/ldi-debugging/design-ldi-debugging.md) |
+| Linked Windows | Independent sessions, coordinated launches and managed/native views side by side | [Linked startup](docs/feats/linked-windows/linked-startup-guide.md) |
 | Profiling & analysis | Process/Gold profiling, scopes, snapshots, CSV metrics and timed Linux `perf` | [Profiler](docs/feats/profiling/design-profiler-workspace-modes.md) · [Analysis](docs/feats/profiling/design-profiler-analysis-ui.md) |
 | Unity experiments | Native discovery/profiling and experimental managed C# attach | [Unity documentation](docs/unity/README.md) |
 
