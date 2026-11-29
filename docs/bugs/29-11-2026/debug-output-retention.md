@@ -1,7 +1,9 @@
 # Debug Output: the log vanishes at session end; `notStopped` repeats
 
 **Roadmap track:** Phase 3.x debugger reliability.
-**Status:** Both causes found. Fixes proposed, not applied.
+**Status:** Both causes found. Fixes approved and implemented, 29 November
+2026. Automated tests pass. Not checked by eye, so F11 and F12 are not
+confirmed as fixed.
 **Findings:** Fedora F11 and F12. **Baseline:** `18af390`.
 
 ## F11: the log is hidden, not deleted
@@ -35,7 +37,7 @@ starts with "Building a debuggable…". Mint M7 saw the same line. This
 explains why no reason was visible there, not why that session ended. M7
 itself remains open.
 
-### Proposed fix
+### Approved fix
 
 - Record which log is current. Starting or attaching a debugger makes it
   the debug log. A new build or run makes it the build log, as does any
@@ -72,7 +74,7 @@ run, all 79 polling replies were `notStopped`.
 be retried once the program stops. For `threads` on a program that is
 running, it's a normal answer, not an error.
 
-### Proposed fix
+### Approved fix
 
 1. The F10 fix ends this polling once the program is running.
 2. Don't write a failed `threads` reply to Output when its message is
@@ -89,7 +91,34 @@ running, it's a normal answer, not an error.
 Hiding every `threads` failure, or every `notStopped`, would hide real
 errors, so neither is proposed.
 
-## After approval
+## As implemented, 29 November 2026
+
+- **Log choice:** `currentOutput` (`outputPresentation.ts`) chooses the log in
+  both places. Each log records when it last became current, and the latest
+  wins.
+- **Debug log:** becomes current when a session starts or fails. This follows
+  the session's state, not the Debug button, so it also covers LDI sessions
+  started by the backend and restored windows. Ending a session changes
+  nothing.
+- **Build log:** becomes current whenever its text changes. Launch messages
+  always make it current, because a repeated failure can have the same text.
+  This includes new output from a program already running: after detaching
+  from it, its next output replaces the debug log.
+- **Placeholder:** the "debug session starting…" line is no longer written
+  to the build log. Pressing Debug again during a session would have made
+  the build log current.
+- **F12:** `expected_threads_refusal` (`debug.rs`) hides only the reply
+  described above.
+
+`currentOutput.test.mjs` runs the real stores with the desktop calls replaced.
+It covers the cases below, backend-started sessions, sessions set through
+restored state, and repeated failure messages. Two existing tests needed their
+stubs of `outputPresentation.ts` extended. Rust tests cover F12. The
+[engine test](linked-debug-readiness.md#results-29-november-2026) also checks
+that no `notStopped` line reaches Output; its result for the final code is
+recorded there.
+
+## Original plan after approval
 
 - **Node tests for the choice of log:** kept after a session ends and
   after an error; replaced by a new build, run or failed launch; active
@@ -103,10 +132,10 @@ errors, so neither is proposed.
 
 ## Not tested
 
-- Either fault in Craidd itself on this host. F11 was confirmed by
+- Either fault or fix in Craidd's window on this host. F11 was confirmed by
   running its two expressions, and F12 from the adapter's replies and the
   code.
-- C# sessions, hidden windows and restored windows.
+- C# sessions, and real hidden, restored or LDI partner windows.
 - The packages. Each distro's package needs rebuilding from the fix
   commit and retesting in its own lane.
 

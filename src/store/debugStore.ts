@@ -4,7 +4,7 @@ import { revealDebugSource } from "../lib/debugSource";
 import { useBreakpoints } from "./breakpointStore";
 import { useSolution } from "./solutionStore";
 import type { OrderRequest } from "../types/project";
-import { appendOutput } from "../lib/outputPresentation";
+import { appendOutput, claimOutput, debugIsActive } from "../lib/outputPresentation";
 
 type DebugStatus = "idle" | "building" | "starting" | "running" | "paused" | "terminated" | "error";
 export interface DebugFrame { id: number; name: string; line: number; source?: { path?: string; name?: string }; craiddSourceAvailable?: boolean }
@@ -50,6 +50,8 @@ interface DebugState {
   refreshModules: () => Promise<void>;
   status: DebugStatus;
   output: string;
+  /** See claimOutput. */
+  outputTurn: number;
   reason: string | null;
   file: string | null;
   line: number | null;
@@ -104,7 +106,7 @@ export const useDebug = create<DebugState>((set, get) => ({
       const reported=get().modules;set({modules:paths.map(path=>reported.find(m=>m.path===path)??{id:path,path,name:path.split("/").pop(),symbolStatus:"Mapped module · symbols not verified"})});
     } catch(e){set({output:appendOutput(get().output,`Modules: ${String(e)}`)});}
   },
-  status: "idle", output: "", reason: null, file: null, line: null, frames: [], variables: [],
+  status: "idle", output: "", outputTurn: 0, reason: null, file: null, line: null, frames: [], variables: [],
   threads: [], completedThreads: [], threadsStale: false, allThreadsStopped: false, threadSessionKey: null, nativeSingleStepSessionKey: null,
   nativeStepTarget: null, nativeStepOutcome: null, nativeReleaseFailed: false, nativeCanRetryRelease: false,
   selectedThreadId: null, selectionEpoch: 0, inspectionError: null,
@@ -200,6 +202,14 @@ export const useDebug = create<DebugState>((set, get) => ({
     await invoke("debug_release_thread_holds", { sessionKey });
   },
 }));
+
+// A session that starts or fails makes its log current. This follows the
+// state, not start(), because the backend also starts sessions (LDI) and a
+// restored window resumes one. Ending a session changes nothing.
+useDebug.subscribe((state, previous) => {
+  if ((debugIsActive(state.status) && !debugIsActive(previous.status))
+    || (state.status === "error" && previous.status !== "error")) useDebug.setState({ outputTurn: claimOutput() });
+});
 
 export async function listenToDebug(): Promise<() => void> {
   const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");

@@ -79,6 +79,10 @@ impl Events {
             thread::sleep(Duration::from_millis(50));
         }
     }
+    fn no_refusals(&self) {
+        assert!(self.find(|event| event["text"].as_str().is_some_and(|text| text.contains("notStopped"))).is_none(),
+            "expected threads refusals stay out of Output");
+    }
     fn restart(&self, phase: &str) -> Instant {
         self.0.lock().unwrap().clear();
         eprintln!("== {phase}");
@@ -232,6 +236,7 @@ fn native_sessions_with_real_lldb() {
     thread::sleep(long);
     events.print(began);
     assert!(events.status("error").is_none() && events.status("terminated").is_none(), "still attached");
+    events.no_refusals();
     assert!(has_debug_session(&app, LABEL));
     assert!(tracer(pid) > 0, "still traced");
     assert!(advances(&counter), "the attached program is still running");
@@ -253,6 +258,7 @@ fn native_sessions_with_real_lldb() {
     thread::sleep(long);
     events.print(began);
     assert!(events.status("paused").is_none() && events.status("error").is_none() && events.status("terminated").is_none());
+    events.no_refusals();
     assert!(advances(&counter), "the launched program is still running");
     control_debug_by_label(&app, LABEL, "stop").unwrap();
     ended(&app);
@@ -279,6 +285,7 @@ fn native_sessions_with_real_lldb() {
         .is_some_and(|text| text.contains("not observed within 30 seconds"))).is_some());
     assert!(timeout.duration_since(began) >= Duration::from_secs(30));
     assert!(events.status("running").is_none(), "a held program must never be reported as running");
+    events.no_refusals();
     assert!(!counter.exists(), "main() never ran");
     ended(&app);
     until("the held program ending", Duration::from_secs(5), || !Path::new(&format!("/proc/{pid}")).exists());

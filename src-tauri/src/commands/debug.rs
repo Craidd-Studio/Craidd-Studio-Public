@@ -558,6 +558,13 @@ fn schedule_debug_stop(session: &Session) {
     }
 }
 
+/// DAP's standard reply to `threads` while the program runs, not an error.
+/// If Craidd believes the program is fully stopped, the two disagree, so it
+/// is reported. Every other refusal is reported too.
+fn expected_threads_refusal(message: &Value, all_stopped: bool) -> bool {
+    message["command"] == "threads" && message["message"] == "notStopped" && !all_stopped
+}
+
 const DAP_FRAME_LIMITS: FrameLimits = FrameLimits { max_body: 8_000_000, max_header_line: None };
 
 /// DAP keeps its historical policy over the shared framing: EOF anywhere in
@@ -1969,6 +1976,8 @@ fn start_prepared(
                         session.stopping.store(false,Ordering::Release);
                         emit(&app_reader,&label_reader,json!({"status":"output","text":"Detach was rejected. The attached session remains available; retry Detach. No termination was requested."}));
                     }
+                    // A poisoned lock counts as fully stopped, so the reply is reported.
+                    if expected_threads_refusal(&message, session.threads.lock().map_or(true, |book| book.all_stopped)) { continue; }
                     let fatal = message["command"] == "initialize" || message["command"] == "launch" || message["command"] == "attach";
                     emit(&app_reader, &label_reader, json!({"status":if fatal { "error" } else { "output" },
                         "text":format!("{}: {}", message["command"].as_str().unwrap_or("DAP request"),
@@ -3015,6 +3024,21 @@ mod tests {
         assert!(!interrupted.observe(true, at(500)));
         assert!(!interrupted.observe(true, at(999)));
         assert!(interrupted.observe(true, at(1000)));
+    }
+
+    #[test]
+    fn only_the_expected_threads_refusal_stays_out_of_output() {
+        let refusal = |command, message| json!({"type":"response", "success":false, "command":command, "message":message});
+        let expected = refusal("threads", json!("notStopped"));
+        assert!(expected_threads_refusal(&expected, false));
+        assert!(!expected_threads_refusal(&expected, true), "the adapter and Craidd disagree");
+        for message in [json!("process crashed"), json!("notStopped: lost connection"), json!("cancelled"), Value::Null] {
+            assert!(!expected_threads_refusal(&refusal("threads", message.clone()), false), "{message}");
+        }
+        for command in ["next", "stepIn", "stepOut", "continue", "pause", "stackTrace", "scopes", "evaluate",
+            "initialize", "launch", "attach", "disconnect"] {
+            assert!(!expected_threads_refusal(&refusal(command, json!("notStopped")), false), "{command}");
+        }
     }
 
     #[test]

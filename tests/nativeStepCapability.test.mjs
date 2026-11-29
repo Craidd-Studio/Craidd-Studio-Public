@@ -14,7 +14,7 @@ const modules = {
   "../lib/debugSource": url("export async function revealDebugSource() {}"),
   "./breakpointStore": url("export const useBreakpoints={getState:()=>({points:[]})};"),
   "./solutionStore": url("export const useSolution={getState:()=>({clnPath:null})};"),
-  "../lib/outputPresentation": url("export const appendOutput=(before,text)=>before+text;"),
+  "../lib/outputPresentation": url("export const appendOutput=(before,text)=>before+text;export const claimOutput=()=>0;export const debugIsActive=()=>false;"),
   "@tauri-apps/api/core": url("export async function invoke(command,args){globalThis.__nativeStepListener.calls.push({command,args});}"),
   "@tauri-apps/api/webviewWindow": url("export function getCurrentWebviewWindow(){return {listen:async (_name,callback)=>{globalThis.__nativeStepListener.callback=callback;return ()=>{globalThis.__nativeStepListener.callback=null;};}};}"),
 };
