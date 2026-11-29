@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { ProcessTarget } from "../components/dialogs/AttachProcessDialog";
 export interface ProfileSample { atMs: number; cpuMs: number; residentBytes: number; virtualBytes: number; threadCount: number; state: string }
 export interface NativeActivity { allocatedBytes: number; freedBytes: number; allocationCount: number; freeCount: number; unmatchedFrees: number }
@@ -91,7 +91,10 @@ export function receiveProfile(payload: Profile) {
 }
 export async function listenToProfiling() {
  let received=false;
- const off=await listen<Profile>("craidd:profile",({payload})=>{received=true;receiveProfile(payload);});
+ // The backend publishes each owner's profile to its own window label. A
+ // global listener (target Any) would also receive every linked sibling's
+ // profile and replace this window's single slot with another process.
+ const off=await getCurrentWebviewWindow().listen<Profile>("craidd:profile",({payload})=>{received=true;receiveProfile(payload);});
  try {
   const [bridge,profile]=await Promise.all([invoke<string>("profiling_bridge").catch(e=>{useProfiling.setState({error:`Source provider unavailable: ${String(e)}`});return "";}),invoke<Profile|null>("get_profile")]);
   useProfiling.setState(received?{bridge}:{bridge,profile});
