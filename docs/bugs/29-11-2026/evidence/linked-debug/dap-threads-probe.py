@@ -27,7 +27,7 @@ def rd():
         m=json.loads(f.read(n))
         if m["type"]=="event":
             b=m.get("body",{}) or {}
-            if m["event"] in("module","output") : 
+            if m["event"] in("module","output") :
                 if m["event"]=="output": out("event output "+json.dumps(b.get("output","")[:70]))
                 continue
             out(f"event {m['event']} {json.dumps({k:b[k] for k in b if k in('systemProcessId','reason','threadId','allThreadsContinued','allThreadsStopped','startMethod','exitCode')})} proc={st()}")

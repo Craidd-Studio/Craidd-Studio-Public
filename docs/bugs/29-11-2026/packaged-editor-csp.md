@@ -2,7 +2,8 @@
 
 **Roadmap track:** Phase 3.x editor reliability.
 **Status:** Cause confirmed. Option A approved and applied, 29 November 2026.
-Not yet checked by eye, so not confirmed as fixed.
+The embedded build's policy is checked. The editor has not been checked by
+eye, so F5 and F1 are not confirmed as fixed.
 **Findings:** Fedora F5 (E1), Debian F1. **Baseline:** `18af390`.
 
 ## Where the earlier fix went
@@ -86,7 +87,34 @@ build, and a later HTML edit cannot undo it. B avoids a setting named
 Allowing only Monaco's styles would mean patching Monaco and adding a
 separate rule for its style attributes. This is not proposed.
 
-## After approval
+## Results, 29 November 2026
+
+Checked on the embedded release build (`npm run tauri -- build --no-bundle`)
+of `a481e0f`, SHA-256 `b9ee1b63…bd30f`, with WebKitGTK 2.54.3 on this host.
+
+An [`LD_PRELOAD` logger](evidence/packaged-editor/csp-header-log.c) recorded
+each `Content-Security-Policy` header the app passed to WebKit. Each build ran
+for 12 s on Xvfb with a scratch `HOME`, without WebDriver or the UI harness,
+and sent one header: the one for its main page. The control build has the
+same source, with the exemption turned off at build time.
+
+| Build | `style-src` sent to WebKit | `script-src` sent to WebKit |
+| --- | --- | --- |
+| [**Fixed**](evidence/packaged-editor/csp-header-fixed.txt) | `'self' 'unsafe-inline'`, no nonce or hash | `'self'` and 113 script hashes |
+| [Control](evidence/packaged-editor/csp-header-control.txt) | `'self' 'unsafe-inline'` **and a nonce** | identical |
+
+- **The control shows the check works:** the logger sees the nonce when Tauri
+  adds one. It also confirms the cause in a real embedded build.
+- **`script-src` is not loosened:** both builds send the same list
+  ([comparison](evidence/packaged-editor/csp-header-compare.py)). It has
+  Tauri's script hashes and no `'unsafe-inline'`, `'unsafe-eval'`, wildcard
+  or extra host. The other directives match the configured CSP.
+- **Limit:** this shows the policy sent to WebKit, not how the editor looks.
+  It did not try an injected script in the app.
+
+`tests/contentSecurityPolicy.test.mjs` checks the exemption and the CSP string.
+
+## Original plan after approval
 
 1. Apply the chosen option and update the proposal.
 2. Add a check to the Node tests. For A: the exemption is exactly
@@ -98,9 +126,11 @@ separate rule for its style attributes. This is not proposed.
 
 ## Not tested
 
-- An embedded Craidd build from this branch, with or without a fix.
-- The policy Tauri actually sends in a build from this branch. The nonce
-  path was read in the source; its capture is from the snapshot.
+- How the editor looks and behaves in the embedded build, including
+  keyboard focus on Wayland. The snapshot's Wayland runs lost focus, and
+  the cause is unknown.
+- Whether an injected script is blocked in the running app. It was blocked
+  in the standalone Monaco page.
 - The Fedora and Debian packages. Each needs rebuilding from the fix
   commit and retesting in its own lane.
 

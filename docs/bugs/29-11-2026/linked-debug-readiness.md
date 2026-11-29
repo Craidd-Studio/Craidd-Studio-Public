@@ -110,7 +110,24 @@ folder.
   `ptrace_scope` is 1, so the test program allows tracing; ordinary programs
   may refuse it.
 
-Run it from `src-tauri` (about 3 minutes):
+**Final code (`a481e0f`, all four fixes):** all three cases passed again with
+the same times. No `notStopped` line reached Output in any of them, which also
+checks [F12](debug-output-retention.md).
+
+**Existing checks on `a481e0f`:**
+
+| Check | Result |
+| --- | --- |
+| Node tests (`node --test tests/*.test.mjs`) and `tsc` | 258 of 258 pass; `tsc` is clean |
+| Rust unit tests | 345 pass, 1 fails, 14 ignored (the real-engine test, run separately, is one) |
+| Rust process-cleanup tests | 7 pass, 1 ignored |
+
+The one failure, `ldi_pair_requires_selected_managed_debug_and_library_build_slots`,
+is not from these fixes. It fails at the same line on an untouched copy of
+`18af390`, because it needs `netcoredbg` on PATH and this host has none. With
+the repository's copy on PATH, all 346 pass.
+
+Run the real-engine test from `src-tauri` (about 3 minutes):
 
 ```bash
 xvfb-run -a cargo test --lib native_sessions_with_real_lldb -- --ignored --nocapture
