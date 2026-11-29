@@ -51,8 +51,8 @@ struct Tracked {
     reloaded_against: HashMap<PathBuf, u64>,
 }
 
-struct WindowLsp {
-    registry: LspRegistry,
+pub(super) struct WindowLsp {
+    pub(super) registry: LspRegistry,
     adapters: Vec<Box<dyn LanguageAdapter>>,
     sessions: Mutex<HashMap<u64, Tracked>>,
     /// Sessions a restart took out of `sessions` that are still stopping. Their delivery thread keeps sending until the
@@ -91,7 +91,7 @@ impl LanguageAdapter for SharedRust {
 pub(crate) struct LspEvent { session: u64, batch: Batch }
 
 impl LspManager {
-    fn window(&self, label: &str) -> Arc<WindowLsp> {
+    pub(super) fn window(&self, label: &str) -> Arc<WindowLsp> {
         lock(&self.windows).entry(label.into()).or_insert_with(|| Arc::new(WindowLsp {
             registry: LspRegistry::new(Limits::default(), "rust-analyzer"),
             adapters: vec![Box::new(SharedRust(self.rust.clone()))],
@@ -616,7 +616,16 @@ pub(crate) fn lsp_close_solution(window: WebviewWindow, state: State<'_, LspMana
     state.close_window_solution(window.label());
 }
 
-/// Window close hook (native event loop): never waits for a server.
+/// The solution closed in the backend (Exit → This Solution) for a window that may be parked, with no webview to
+/// call `lsp_close_solution`: stop its sessions through the normal stop path. The window's channel is kept, as a
+/// visible window stays subscribed. Never waits for a server.
+pub(crate) fn stop_window_sessions(app: &tauri::AppHandle, label: &str) {
+    use tauri::Manager;
+    app.state::<LspManager>().close_window_solution(label);
+}
+
+/// Window close hook (native event loop), and any path that destroys a window without `CloseRequested`: never
+/// waits for a server.
 pub(crate) fn close_window(app: &tauri::AppHandle, label: &str) {
     use tauri::Manager;
     let state = app.state::<LspManager>();

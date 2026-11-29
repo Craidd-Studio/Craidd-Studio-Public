@@ -589,8 +589,7 @@ pub fn stop_solution_sessions(window: WebviewWindow, app: AppHandle, state: taur
         if registry.windows.values().any(|item| item.solution_path == solution && (item.dirty_count > 0 || item.restoring)) {
             return Err("Save every window in this solution and wait for opening windows before exiting".into());
         }
-        let labels = registry.windows.iter().filter(|(_, item)| item.solution_path == solution)
-            .map(|(label, _)| label.clone()).collect::<Vec<_>>();
+        let labels = solution_labels(&registry, &solution);
         registry.actions.remove(&solution);
         registry.sequence += 1;
         broadcast(&app, &registry);
@@ -601,8 +600,15 @@ pub fn stop_solution_sessions(window: WebviewWindow, app: AppHandle, state: taur
         super::build::cancel_build_by_label(&app, &label);
         super::runner::cancel_run_by_label(&app, &label);
         super::debug::cancel_debug_by_label(&app, &label);
+        // A parked window has no webview, so neither its close hook nor its frontend stops its language servers.
+        crate::lsp::commands::stop_window_sessions(&app, &label);
     }
     Ok(())
+}
+
+/// Every window label of `solution`, parked windows included.
+fn solution_labels(registry: &Registry, solution: &str) -> Vec<String> {
+    registry.windows.iter().filter(|(_, item)| item.solution_path == solution).map(|(label, _)| label.clone()).collect()
 }
 
 fn reconcile(registry: &mut Registry) {
@@ -1260,6 +1266,8 @@ fn close_linked_window_inner(
         super::build::cancel_build_by_label(&app, &target_label);
         super::runner::cancel_run_by_label(&app, &target_label);
         super::debug::cancel_closing_window_debug_by_label(&app, &target_label);
+        // The parked entry is dropped: its window has no webview and no close hook left to stop its servers.
+        crate::lsp::commands::close_window(&app, &target_label);
         return Ok(());
     }
     registry.allowed_closes.insert(target_label.clone());
@@ -1288,6 +1296,7 @@ fn close_linked_window_inner(
     super::build::cancel_build_by_label(&app, &target_label);
     super::runner::cancel_run_by_label(&app, &target_label);
     super::debug::cancel_closing_window_debug_by_label(&app, &target_label);
+    crate::lsp::commands::close_window(&app, &target_label);
 
     let Some(window) = app.get_webview_window(&target_label) else { return Ok(()); };
     window.destroy().map_err(|e| e.to_string())
