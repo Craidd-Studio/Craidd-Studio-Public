@@ -561,6 +561,13 @@ fn schedule_debug_stop(session: &Session) {
     }
 }
 
+/// DAP's standard reply to `threads` while the program runs, not an error.
+/// If Craidd believes the program is fully stopped, the two disagree, so it
+/// is reported. Every other refusal is reported too.
+fn expected_threads_refusal(message: &Value, all_stopped: bool) -> bool {
+    message["command"] == "threads" && message["message"] == "notStopped" && !all_stopped
+}
+
 const DAP_FRAME_LIMITS: FrameLimits = FrameLimits { max_body: 8_000_000, max_header_line: None };
 
 /// DAP keeps its historical policy over the shared framing: EOF anywhere in
@@ -587,9 +594,26 @@ fn native_symbol_commands(download: bool) -> Vec<String> {
 
 fn native_process_executing(pid: i64) -> bool {
     if pid <= 1 { return false; }
-    std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()
-        .and_then(|stat| stat.rfind(')').and_then(|end| stat.as_bytes().get(end + 2).copied()))
+    std::fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|stat| proc_stat_executing(&stat))
+}
+
+fn proc_stat_executing(stat: &str) -> bool {
+    stat.rfind(')').and_then(|end| stat.as_bytes().get(end + 2))
         .is_some_and(|state| matches!(state, b'R' | b'S' | b'D' | b'I'))
+}
+
+/// A program runs briefly before and between library loads, where symbol
+/// lookup can still hold it. Only an unbroken run counts as started.
+const SUSTAINED_EXECUTION: Duration = Duration::from_millis(500);
+
+#[derive(Default)]
+struct SustainedExecution(Option<Instant>);
+
+impl SustainedExecution {
+    fn observe(&mut self, executing: bool, now: Instant) -> bool {
+        if !executing { self.0 = None; return false; }
+        now.duration_since(*self.0.get_or_insert(now)) >= SUSTAINED_EXECUTION
+    }
 }
 
 fn split_cargo_debug_args(mut command_args: Vec<String>) -> (Vec<String>, Vec<String>) {
@@ -927,7 +951,13 @@ fn adapter_path(language: &str) -> Result<PathBuf, String> {
         }
     }
     let expected = if language == "csharp" { "netcoredbg" } else { "lldb-dap" };
-    Err(format!("{expected} was not found. Install the debugger adapter, then rescan {language} tools in Preferences."))
+    Err(missing_adapter(expected))
+}
+
+/// Rescanning cannot find a debugger outside PATH, so this also names the
+/// setting that can.
+fn missing_adapter(expected: &str) -> String {
+    format!("{expected} was not found. Install the debugger, then rescan, or choose its path in File → Preferences → Toolchain.")
 }
 
 fn breakpoint_lines(points: &[Breakpoint]) -> BTreeMap<String, Vec<u32>> {
@@ -1430,6 +1460,9 @@ fn start_prepared(
     let launch_accepted_reader = launch_accepted.clone();
     let process_id = Arc::new(AtomicI64::new(attached.as_ref().map_or(0,|target|target.pid as i64)));
     let process_id_reader = process_id.clone();
+    let watchdog_process_id = process_id;
+    let sustained = Arc::new(AtomicBool::new(false));
+    let sustained_reader = sustained.clone();
     let watchdog_alive = session.alive.clone();
     let watchdog_session = session.clone();
     thread::spawn(move || {
@@ -1451,6 +1484,19 @@ fn start_prepared(
         let mut pending_native_stop: Option<(u64, Value)> = None;
         let mut hidden_driver_frames: Option<Value> = None;
         let mut auto_resume_after_control = false;
+        // Any `threads` reply triggers this check, because a running program
+        // and one held in symbol lookup give the same reply. Only the process
+        // state tells them apart. Announcing here, not in the watchdog, keeps
+        // "running" in order with the adapter's "paused" events.
+        let announce_native_running = || {
+            if language != "csharp" && launch_accepted_reader.load(Ordering::Acquire)
+                && !session.stopping.load(Ordering::Acquire)
+                && sustained_reader.load(Ordering::Acquire)
+                && native_process_executing(process_id_reader.load(Ordering::Acquire))
+                && !ready_reader.swap(true, Ordering::AcqRel) {
+                emit(&app_reader, &label_reader, json!({"status":"running", "text":"Native execution observed. Application readiness is separate from debugger startup."}));
+            }
+        };
         let launch = if let Some(unity) = unity_launch {
             unity
         } else if let Some(target)=&attached {
@@ -1934,6 +1980,7 @@ fn start_prepared(
                     }
                 }
                 if message["success"] == false {
+                    if message["command"] == "threads" { announce_native_running(); }
                     if session.multi_thread && message["command"] == "threads" {
                         if let Ok(mut book) = session.threads.lock() {
                             if response_seq >= book.min_response_seq && response_seq >= book.last_response_seq {
@@ -1962,6 +2009,8 @@ fn start_prepared(
                         session.stopping.store(false,Ordering::Release);
                         emit(&app_reader,&label_reader,json!({"status":"output","text":"Detach was rejected. The attached session remains available; retry Detach. No termination was requested."}));
                     }
+                    // A poisoned lock counts as fully stopped, so the reply is reported.
+                    if expected_threads_refusal(&message, session.threads.lock().map_or(true, |book| book.all_stopped)) { continue; }
                     let fatal = message["command"] == "initialize" || message["command"] == "launch" || message["command"] == "attach";
                     emit(&app_reader, &label_reader, json!({"status":if fatal { "error" } else { "output" },
                         "text":format!("{}: {}", message["command"].as_str().unwrap_or("DAP request"),
@@ -2055,12 +2104,7 @@ fn start_prepared(
                         // launch/configurationDone may succeed while LLDB's
                         // loader/symbol lookup still holds the process. Thread
                         // enumeration alone is not a running signal either.
-                        if language != "csharp" && launch_accepted_reader.load(Ordering::Acquire)
-                            && !session.stopping.load(Ordering::Acquire)
-                            && native_process_executing(process_id_reader.load(Ordering::Acquire))
-                            && !ready_reader.swap(true, Ordering::AcqRel) {
-                            emit(&app_reader, &label_reader, json!({"status":"running", "text":"Native execution observed. Application readiness is separate from debugger startup."}));
-                        }
+                        announce_native_running();
                     }
                     "stackTrace" => {
                         let frames = annotate_debug_frames(message["body"]["stackFrames"].clone());
@@ -2180,6 +2224,7 @@ fn start_prepared(
         let began = Instant::now();
         let mut initialized_at = None;
         let mut polled_at = Instant::now() - Duration::from_secs(1);
+        let mut execution = SustainedExecution::default();
         loop {
             if !watchdog_alive.load(Ordering::Acquire) || ready.load(Ordering::Acquire)
                 || watchdog_session.stopping.load(Ordering::Acquire) { return; }
@@ -2194,9 +2239,13 @@ fn start_prepared(
                 let _ = request_session_stop(&watchdog_session);
                 return;
             }
-            if language != "csharp" && launch_accepted.load(Ordering::Acquire) && polled_at.elapsed() >= Duration::from_millis(500) {
-                let _ = request(&watchdog_session, "threads", json!({}));
-                polled_at = Instant::now();
+            if language != "csharp" && launch_accepted.load(Ordering::Acquire) {
+                let executing = native_process_executing(watchdog_process_id.load(Ordering::Acquire));
+                sustained.store(execution.observe(executing, Instant::now()), Ordering::Release);
+                if polled_at.elapsed() >= Duration::from_millis(500) {
+                    let _ = request(&watchdog_session, "threads", json!({}));
+                    polled_at = Instant::now();
+                }
             }
             thread::sleep(Duration::from_millis(100));
         }
@@ -2740,6 +2789,10 @@ fn cancel_debug_session_only(app: &AppHandle, label: &str) {
 }
 
 #[cfg(test)]
+#[path = "debug_engine_tests.rs"]
+mod engine_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2992,6 +3045,70 @@ mod tests {
         let unity = UnityManagedAttach { port: 56471, project: PathBuf::from("/project"),
             dotnet: PathBuf::from("/usr/bin/dotnet"), adapter: PathBuf::from("/x/monodbg.dll") };
         assert_eq!(unity_attach_arguments(&unity), json!({"processId":56471,"cwd":"/project"}));
+    }
+
+    #[test]
+    fn native_readiness_needs_sustained_execution() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+
+        let mut held = SustainedExecution::default();
+        assert!((0..=300).all(|tick| !held.observe(false, at(tick * 100))), "a held program never becomes ready");
+
+        // The client ran for 17 ms before its libraries loaded.
+        let mut briefly = SustainedExecution::default();
+        assert!(!briefly.observe(true, at(0)));
+        assert!((1..=300).all(|tick| !briefly.observe(false, at(tick * 100))), "a short run, then held, never becomes ready");
+
+        let mut running = SustainedExecution::default();
+        assert!((0..5).all(|tick| !running.observe(true, at(tick * 100))));
+        assert!(running.observe(true, at(500)));
+
+        let mut interrupted = SustainedExecution::default();
+        assert!(!interrupted.observe(true, at(0)));
+        assert!(!interrupted.observe(true, at(400)));
+        assert!(!interrupted.observe(false, at(450)), "a held sample resets the time");
+        assert!(!interrupted.observe(true, at(500)));
+        assert!(!interrupted.observe(true, at(999)));
+        assert!(interrupted.observe(true, at(1000)));
+    }
+
+    #[test]
+    fn missing_debugger_messages_mention_choosing_a_path() {
+        let advice = "Install the debugger, then rescan, or choose its path in File → Preferences → Toolchain.";
+        assert_eq!(missing_adapter("netcoredbg"), format!("netcoredbg was not found. {advice}"));
+        // "Learn more" in the missing-debugger banner gives the same advice.
+        assert!(include_str!("../../../src/components/layout/AppShell.tsx").contains(advice));
+    }
+
+    #[test]
+    fn only_the_expected_threads_refusal_stays_out_of_output() {
+        let refusal = |command, message| json!({"type":"response", "success":false, "command":command, "message":message});
+        let expected = refusal("threads", json!("notStopped"));
+        assert!(expected_threads_refusal(&expected, false));
+        assert!(!expected_threads_refusal(&expected, true), "the adapter and Craidd disagree");
+        for message in [json!("process crashed"), json!("notStopped: lost connection"), json!("cancelled"), Value::Null] {
+            assert!(!expected_threads_refusal(&refusal("threads", message.clone()), false), "{message}");
+        }
+        for command in ["next", "stepIn", "stepOut", "continue", "pause", "stackTrace", "scopes", "evaluate",
+            "initialize", "launch", "attach", "disconnect"] {
+            assert!(!expected_threads_refusal(&refusal(command, json!("notStopped")), false), "{command}");
+        }
+    }
+
+    #[test]
+    fn only_executing_process_states_count() {
+        // The process name may itself contain spaces and brackets.
+        let stat = |state| format!("42 (odd ) name) {state} 1 42 42 0");
+        for state in ['R', 'S', 'D', 'I'] { assert!(proc_stat_executing(&stat(state)), "{state}"); }
+        for state in ['t', 'T', 'Z', 'X'] { assert!(!proc_stat_executing(&stat(state)), "{state}"); }
+        assert!(!proc_stat_executing(""));
+        assert!(!native_process_executing(0));
+        let mut child = Command::new("true").spawn().unwrap();
+        let gone = i64::from(child.id());
+        child.wait().unwrap();
+        assert!(!native_process_executing(gone), "a missing process");
+        assert!(native_process_executing(i64::from(std::process::id())));
     }
 
     #[test]

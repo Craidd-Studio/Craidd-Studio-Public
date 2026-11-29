@@ -14,11 +14,16 @@
 
 - [Linked session breakpoint isolation](29-11-2026/linked-session-breakpoint-isolation.md) and [linked session profiling isolation](29-11-2026/linked-session-profiling-isolation.md), 29 November 2026: fixed with real-process evidence. Gold Solo ownership awaits a decision.
 
-Still open as decisions rather than code defects: CR-06 command authorization, CR-13 tuning, the [Monaco CSP proposal](../uiux/proposal-monaco-csp-styles.md), Profiler R-04/R-05 and Gold Solo ownership. The C# hover scenario needs a host with `netcoredbg`.
+- [Packaged editor styling, 29 November 2026](29-11-2026/packaged-editor-csp.md): cause confirmed; option A applied, not yet checked by eye.
+- [Linked Debug readiness, 29 November 2026](29-11-2026/linked-debug-readiness.md): cause confirmed; fix applied and engine-tested, not yet checked in the app.
+- [Debug Output log and repeats, 29 November 2026](29-11-2026/debug-output-retention.md): causes found; fixes applied, not yet checked by eye.
+- [Desktop debugger discovery, 29 November 2026](29-11-2026/desktop-debugger-discovery.md): reproduced; a Preferences path already solves it; messages corrected.
+
+Still open as decisions rather than code defects: CR-06 command authorization, CR-13 tuning, Profiler R-04/R-05 and Gold Solo ownership. The C# hover scenario needs a host with `netcoredbg`.
 
 Keep findings separate from implementation evidence. A successful build or unit test does not confirm behavior in a running desktop app.
 
 ---
 
-*Last updated: Phase 3.x, 29 November 2026. Author: ShinkuKira21.*
+*Last updated: Phase 3.x / 3.5, 29 November 2026. Author(s): ShinkuKira21.*
 *This document is a record.*
