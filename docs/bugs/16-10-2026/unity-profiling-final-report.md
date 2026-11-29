@@ -90,6 +90,17 @@ actual bounds/value are recorded above. No root cause or fix is claimed here
 for either remaining general IDE issue. These are separate from
 the targeted native profiling flow and prevent an all-IDE green claim.
 
+**Re-check, 29 November 2026** (`skira21/lanes/bug-fixes` at `d632685`, Arch
+host, isolated Xvfb, `npm run test:ui:build`). Explorer edge placement now
+**passes**: `tests/ui/menus.test.mjs` keeps README and CSharpConsole menus
+inside a 900×600 window at all three corners. No fix was made in this pass;
+the earlier failure no longer reproduces. The C# debugger scenario still
+fails, but for an environmental reason: this host has no `netcoredbg`, so
+Debug stops with "netcoredbg was not found" before any breakpoint. The hover
+value case is therefore **unverified, not cleared**. It needs a host with
+`netcoredbg`. The other non-Unity UI scenarios pass; Unity, metric and Mono
+cases were skipped because they are opt-in.
+
 ## Runtime environment and reproducibility
 
 Unity version: **6000.5.10f1**, Linux Editor from the installed Unity Hub tree.
@@ -280,5 +291,5 @@ The two general IDE failures and Monaco's CSP decision remain visible follow-ups
 
 ---
 
-*Last updated: Phase 3.x / 3.5, 17 October 2026. Author: ShinkuKira21.*
+*Last updated: Phase 3.x / 3.5, 29 November 2026. Author: ShinkuKira21.*
 *This document is a record.*

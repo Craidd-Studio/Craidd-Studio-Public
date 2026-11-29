@@ -8,10 +8,17 @@
 - [Unity profiling repair report, 17 October 2026](16-10-2026/unity-profiling-final-report.md) records the supplied independent review, native fixture fixes, real harness evidence and remaining gates.
 
 - [Unified Profiler scopes, Phase 2](17-10-2026/profiler-scopes-report.md) records scope-aware charts/views, related manual snapshots, automated disposable Unity evidence and the separate human acceptance boundary.
+- [Unity profiling acceptance review, 17 October 2026](17-10-2026/unity-profiling-acceptance-review.md) and its [repairs, 18 October 2026](18-10-2026/unity-profiling-review-repairs.md). R-04 and R-05 await design review; K01 and K03 need long or human runs.
+
+- [Two-window IDE memory before metric import](20-10-2026-profiler-pre-import-memory-baseline.md) is an open investigation; no fix is authorized.
+
+- [Linked session breakpoint isolation](29-11-2026/linked-session-breakpoint-isolation.md) and [linked session profiling isolation](29-11-2026/linked-session-profiling-isolation.md), 29 November 2026: fixed with real-process evidence. Gold Solo ownership awaits a decision.
+
+Still open as decisions rather than code defects: CR-06 command authorization, CR-13 tuning, the [Monaco CSP proposal](../uiux/proposal-monaco-csp-styles.md), Profiler R-04/R-05 and Gold Solo ownership. The C# hover scenario needs a host with `netcoredbg`.
 
 Keep findings separate from implementation evidence. A successful build or unit test does not confirm behavior in a running desktop app.
 
 ---
 
-*Last updated: Phase 3.x / 3.5, 17 October 2026. Author: ShinkuKira21.*
-*This document is a index.*
+*Last updated: Phase 3.x, 29 November 2026. Author: ShinkuKira21.*
+*This document is a record.*
