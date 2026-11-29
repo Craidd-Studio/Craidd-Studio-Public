@@ -11,6 +11,7 @@
 
 - [Packaged editor styling, 29 November 2026](29-11-2026/packaged-editor-csp.md): cause confirmed; CSP option awaiting approval.
 - [Linked Debug readiness, 29 November 2026](29-11-2026/linked-debug-readiness.md): cause confirmed; fix awaiting approval.
+- [Debug Output log and repeats, 29 November 2026](29-11-2026/debug-output-retention.md): causes found; fixes awaiting approval.
 
 Keep findings separate from implementation evidence. A successful build or unit test does not confirm behavior in a running desktop app.
 
