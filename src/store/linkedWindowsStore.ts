@@ -317,7 +317,7 @@ async function prepareOwnWindow(decision: "save" | "discard"): Promise<void> {
     }
   }
   if (decision === "save") {
-    await useSolution.getState().refreshDiskStates();
+    await useSolution.getState().refreshDiskStates({ verifyContent: true });
     for (const tab of useSolution.getState().tabs.filter((item) => !item.dirty && item.diskState === "newer")) {
       await useSolution.getState().reloadTabFromDisk(tab.fileId);
     }

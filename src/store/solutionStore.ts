@@ -11,6 +11,7 @@ import type {
 } from "../types/project";
 import { languageFromFilename, monacoLanguageForFilename, projectExtensions, projectWellKnownFiles, languageMeta } from "../lib/languages";
 import { seedMainChoices, syncMainChoices } from "./buildStore";
+import { diskChanged, diskStateOf, identityOf } from "../lib/diskIdentity";
 
 async function publishSavedSource(fileId: string): Promise<void> {
   window.dispatchEvent(new CustomEvent("craidd:file-saved", { detail: fileId }));
@@ -119,7 +120,8 @@ interface SolutionState {
   reloadTabFromDisk: (fileId: string) => Promise<void>;
   saveFile: (fileId: string, force?: boolean) => Promise<"saved" | "conflict" | "error">;
   saveFileAs: (fileId: string, newPath: string) => Promise<void>;
-  refreshDiskStates: () => Promise<void>;
+  /** `verifyContent`: confirm a stat that looks unchanged by reading the file (before Run and linked saves). */
+  refreshDiskStates: (options?: { verifyContent?: boolean }) => Promise<void>;
   refreshDiskStateFor: (fileId: string) => Promise<void>;
   discardTab: (fileId: string) => void;
 }
@@ -425,11 +427,11 @@ export const useSolution = create<SolutionState>((set, get) => ({
       const stats = await invoke<{ path: string; exists: boolean; mtimeMs: number; size: number }[]>(
         "stat_files", { paths: [fileId] }
       );
-      const mtimeAtLastSync = stats[0]?.mtimeMs ?? 0;
+      const diskIdentity = await identityOf(content, stats[0]);
       set((s) => ({
         tabs: s.tabs.map((t) =>
           t.fileId === fileId
-            ? { ...t, content, originalContent: content, dirty: false, diskState: "inSync" as const, mtimeAtLastSync }
+            ? { ...t, content, originalContent: content, dirty: false, diskState: "inSync" as const, diskIdentity }
             : t
         ),
       }));
@@ -1538,7 +1540,8 @@ export const useSolution = create<SolutionState>((set, get) => ({
     const { invoke } = await import("@tauri-apps/api/core");
     try {
       const content = await invoke<string>("read_file", { path: absolutePath });
-      const stats = await invoke<{ mtimeMs: number }[]>("stat_files", { paths: [absolutePath] });
+      const stats = await invoke<{ mtimeMs: number; size: number }[]>("stat_files", { paths: [absolutePath] });
+      const diskIdentity = await identityOf(content, stats[0]);
       const language = languageFromFilename(fileName);
       const monacoLanguage = monacoLanguageForFilename(fileName);
       const tab: EditorTab = {
@@ -1550,7 +1553,7 @@ export const useSolution = create<SolutionState>((set, get) => ({
         originalContent: content,
         dirty: false,
         diskState: "inSync",
-        mtimeAtLastSync: stats[0]?.mtimeMs ?? 0,
+        diskIdentity,
       };
       set({ tabs: [...state.tabs, tab], activeFileId: absolutePath });
     } catch (err) {
@@ -1575,7 +1578,7 @@ export const useSolution = create<SolutionState>((set, get) => ({
     set((state) => {
       const existing = state.tabs.some((t) => t.fileId === absolutePath);
       const tab: EditorTab = { fileId: absolutePath, name, language: languageFromFilename(name), monacoLanguage: monacoLanguageForFilename(name),
-        content: text, originalContent: text, dirty: false, diskState: "inSync", mtimeAtLastSync: 0, readOnly: true };
+        content: text, originalContent: text, dirty: false, diskState: "inSync", diskIdentity: null, readOnly: true };
       return {
         tabs: existing ? state.tabs : [...state.tabs, tab],
         activeFileId: absolutePath,
@@ -1622,23 +1625,27 @@ export const useSolution = create<SolutionState>((set, get) => ({
       );
       const cur = stats[0];
 
-      // Conflict: disk changed behind us, and the user hasn't forced.
-      if (!force && cur && cur.exists && cur.mtimeMs > tab.mtimeAtLastSync + 1) {
+      // Conflict: disk changed behind us (time, size or content), and the user hasn't forced.
+      if (!force && cur && cur.exists && (!tab.diskIdentity
+        || await diskChanged(tab.diskIdentity, cur, () => invoke<string>("read_file", { path: fileId })))) {
         return "conflict";
       }
 
-      await invoke("overwrite_file", { path: fileId, content: tab.content });
+      // Only the text actually written counts as saved: an edit typed while the
+      // write is in flight stays in the buffer and keeps the tab dirty.
+      const written = tab.content;
+      await invoke("overwrite_file", { path: fileId, content: written });
 
       const after = await invoke<{ path: string; exists: boolean; mtimeMs: number; size: number }[]>(
         "stat_files",
         { paths: [fileId] }
       );
-      const mtimeAtLastSync = after[0]?.mtimeMs ?? 0;
+      const diskIdentity = await identityOf(written, after[0]);
 
       set((s) => ({
         tabs: s.tabs.map((t) =>
           t.fileId === fileId
-            ? { ...t, originalContent: t.content, dirty: false, diskState: "inSync", mtimeAtLastSync }
+            ? { ...t, originalContent: written, dirty: t.content !== written, diskState: "inSync", diskIdentity }
             : t
         ),
       }));
@@ -1660,19 +1667,21 @@ export const useSolution = create<SolutionState>((set, get) => ({
     }
     const { invoke } = await import("@tauri-apps/api/core");
     try {
-      await invoke("overwrite_file", { path: newPath, content: tab.content });
+      // As in saveFile, only the written text counts as saved.
+      const written = tab.content;
+      await invoke("overwrite_file", { path: newPath, content: written });
       const after = await invoke<{ path: string; exists: boolean; mtimeMs: number; size: number }[]>(
         "stat_files",
         { paths: [newPath] }
       );
-      const mtimeAtLastSync = after[0]?.mtimeMs ?? 0;
+      const diskIdentity = await identityOf(written, after[0]);
       const fileName = newPath.split(/[\/]/).pop() ?? tab.name;
       const language = languageFromFilename(fileName);
 
       set((s) => ({
         tabs: s.tabs.map((t) =>
           t.fileId === oldFileId
-            ? { ...t, fileId: newPath, name: fileName, language, monacoLanguage: monacoLanguageForFilename(fileName), originalContent: t.content, dirty: false, diskState: "inSync", mtimeAtLastSync }
+            ? { ...t, fileId: newPath, name: fileName, language, monacoLanguage: monacoLanguageForFilename(fileName), originalContent: written, dirty: t.content !== written, diskState: "inSync", diskIdentity }
             : t
         ),
         activeFileId: s.activeFileId === oldFileId ? newPath : s.activeFileId,
@@ -1690,7 +1699,7 @@ export const useSolution = create<SolutionState>((set, get) => ({
     }
   },
 
-  refreshDiskStates: async () => {
+  refreshDiskStates: async (options) => {
     const state = get();
     if (state.tabs.length === 0) return;
     const { invoke } = await import("@tauri-apps/api/core");
@@ -1701,16 +1710,19 @@ export const useSolution = create<SolutionState>((set, get) => ({
         { paths }
       );
       const byPath = new Map(stats.map((s) => [s.path, s]));
+      // Decided against each tab's identity as it was; a tab saved or reloaded meanwhile keeps its new state.
+      const decided = new Map<string, { identity: object; diskState: "inSync" | "deleted" | "newer" }>();
+      for (const t of state.tabs) {
+        const st = byPath.get(t.fileId);
+        if (!st || !t.diskIdentity) continue;
+        const read = options?.verifyContent ? () => invoke<string>("read_file", { path: t.fileId }) : null;
+        decided.set(t.fileId, { identity: t.diskIdentity, diskState: await diskStateOf(t.diskIdentity, st, read) });
+      }
       set((s) => ({
         tabs: s.tabs.map((t) => {
-          const st = byPath.get(t.fileId);
-          if (!st) return t;
-          let diskState: "inSync" | "deleted" | "newer" = "inSync";
-          if (!st.exists) diskState = "deleted";
-          // A file that exists but cannot be read is not deleted. Treating
-          // it as in-sync avoids showing a red dot for a permission issue.
-          else if (st.readable !== false && st.mtimeMs > t.mtimeAtLastSync + 1) diskState = "newer";
-          return t.diskState === diskState ? t : { ...t, diskState };
+          const d = decided.get(t.fileId);
+          if (!d || d.identity !== t.diskIdentity || t.diskState === d.diskState) return t;
+          return { ...t, diskState: d.diskState };
         }),
       }));
     } catch (err) {
@@ -1729,13 +1741,11 @@ export const useSolution = create<SolutionState>((set, get) => ({
         { paths: [fileId] }
       );
       const st = stats[0];
-      if (!st) return;
-      let diskState: "inSync" | "deleted" | "newer" = "inSync";
-      if (!st.exists) diskState = "deleted";
-      else if (st.readable !== false && st.mtimeMs > tab.mtimeAtLastSync + 1) diskState = "newer";
-      if (diskState === tab.diskState) return;
+      if (!st || !tab.diskIdentity) return;
+      const identity = tab.diskIdentity;
+      const diskState = await diskStateOf(identity, st, null);
       set((s) => ({
-        tabs: s.tabs.map((t) => (t.fileId === fileId ? { ...t, diskState } : t)),
+        tabs: s.tabs.map((t) => (t.fileId === fileId && t.diskIdentity === identity && t.diskState !== diskState ? { ...t, diskState } : t)),
       }));
     } catch (err) {
       logErr("refreshDiskStateFor failed:", err);
