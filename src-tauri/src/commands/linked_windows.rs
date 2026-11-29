@@ -2237,6 +2237,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_solution_close_reaches_every_window_label_of_that_solution_parked_ones_included() {
+        let mut registry = Registry::default();
+        registry.windows.insert("a".into(), participant("/lab/lab.cln", "/lab/Server", "application"));
+        let mut parked = participant("/lab/lab.cln", "/lab/Client", "application");
+        parked.visible = false;
+        registry.windows.insert("b".into(), parked);
+        registry.windows.insert("c".into(), participant("/other/other.cln", "/other/App", "application"));
+        let mut labels = solution_labels(&registry, "/lab/lab.cln");
+        labels.sort();
+        assert_eq!(labels, vec!["a".to_string(), "b".to_string()]);
+    }
+
+    /// The body of `fn name` in this file, up to the next top-level item.
+    fn body(name: &str) -> &'static str {
+        let source = include_str!("linked_windows.rs");
+        let start = source.find(&format!("fn {name}(")).unwrap_or_else(|| panic!("fn {name} not found"));
+        let end = source[start..].find("\n}\n").map(|end| start + end).unwrap();
+        &source[start..end]
+    }
+
+    #[test]
+    fn language_servers_stop_when_a_solution_closes_or_a_window_is_dropped_but_not_when_it_parks() {
+        assert!(body("stop_solution_sessions").contains("crate::lsp::commands::stop_window_sessions(&app, &label)"));
+        let close = body("close_linked_window_inner");
+        assert_eq!(close.matches("crate::lsp::commands::close_window(&app, &target_label)").count(), 2,
+            "both the parked-entry drop and the destroy() close stop the window's servers");
+        for park in ["set_linked_window_visible", "mark_linked_window_ready"] {
+            assert!(!body(park).contains("lsp::"), "{park} must leave a parked window's servers running");
+        }
+    }
+
+    #[test]
     fn exit_blockers_name_only_windows_with_unsaved_files() {
         let mut registry = Registry::default();
         assert!(exit_blockers(&registry).is_empty());
