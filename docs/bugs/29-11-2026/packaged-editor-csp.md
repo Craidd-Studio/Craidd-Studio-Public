@@ -1,13 +1,14 @@
 # Packaged editor: no colours, missing line numbers, stacked lines
 
 **Roadmap track:** Phase 3.x editor reliability.
-**Status:** Cause confirmed. Nothing applied. **Option A or B needs approval.**
+**Status:** Cause confirmed. Option A approved and applied, 29 November 2026.
+Not yet checked by eye, so not confirmed as fixed.
 **Findings:** Fedora F5 (E1), Debian F1. **Baseline:** `18af390`.
 
 ## Where the earlier fix went
 
-[proposal-monaco-csp-styles.md](../../uiux/proposal-monaco-csp-styles.md) on
-`master` says "Proposal only". The wording "approved and applied"
+At the baseline, [proposal-monaco-csp-styles.md](../../uiux/proposal-monaco-csp-styles.md)
+on `master` said "Proposal only". The wording "approved and applied"
 (18 October) is only in Codex snapshot `eb7fd45`. Its repair report says
 it was "implemented without commit". Only the private ref
 `refs/codex/snapshots/22f29f1c…` contains that commit, and no branch
