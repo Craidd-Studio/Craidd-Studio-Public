@@ -1631,18 +1631,21 @@ export const useSolution = create<SolutionState>((set, get) => ({
         return "conflict";
       }
 
-      await invoke("overwrite_file", { path: fileId, content: tab.content });
+      // Only the text actually written counts as saved: an edit typed while the
+      // write is in flight stays in the buffer and keeps the tab dirty.
+      const written = tab.content;
+      await invoke("overwrite_file", { path: fileId, content: written });
 
       const after = await invoke<{ path: string; exists: boolean; mtimeMs: number; size: number }[]>(
         "stat_files",
         { paths: [fileId] }
       );
-      const diskIdentity = await identityOf(tab.content, after[0]);
+      const diskIdentity = await identityOf(written, after[0]);
 
       set((s) => ({
         tabs: s.tabs.map((t) =>
           t.fileId === fileId
-            ? { ...t, originalContent: t.content, dirty: false, diskState: "inSync", diskIdentity }
+            ? { ...t, originalContent: written, dirty: t.content !== written, diskState: "inSync", diskIdentity }
             : t
         ),
       }));
@@ -1664,19 +1667,21 @@ export const useSolution = create<SolutionState>((set, get) => ({
     }
     const { invoke } = await import("@tauri-apps/api/core");
     try {
-      await invoke("overwrite_file", { path: newPath, content: tab.content });
+      // As in saveFile, only the written text counts as saved.
+      const written = tab.content;
+      await invoke("overwrite_file", { path: newPath, content: written });
       const after = await invoke<{ path: string; exists: boolean; mtimeMs: number; size: number }[]>(
         "stat_files",
         { paths: [newPath] }
       );
-      const diskIdentity = await identityOf(tab.content, after[0]);
+      const diskIdentity = await identityOf(written, after[0]);
       const fileName = newPath.split(/[\/]/).pop() ?? tab.name;
       const language = languageFromFilename(fileName);
 
       set((s) => ({
         tabs: s.tabs.map((t) =>
           t.fileId === oldFileId
-            ? { ...t, fileId: newPath, name: fileName, language, monacoLanguage: monacoLanguageForFilename(fileName), originalContent: t.content, dirty: false, diskState: "inSync", diskIdentity }
+            ? { ...t, fileId: newPath, name: fileName, language, monacoLanguage: monacoLanguageForFilename(fileName), originalContent: written, dirty: t.content !== written, diskState: "inSync", diskIdentity }
             : t
         ),
         activeFileId: s.activeFileId === oldFileId ? newPath : s.activeFileId,
