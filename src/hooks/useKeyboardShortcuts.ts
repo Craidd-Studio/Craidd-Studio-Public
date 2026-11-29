@@ -4,7 +4,7 @@ import { usePreferences } from "../store/preferencesStore";
 import { useSolution } from "../store/solutionStore";
 import { saveActiveFile, saveActiveFileAs, saveOpenFile } from "../lib/fileActions";
 import { useSplit } from "../store/splitStore";
-import { useLinkedWindows } from "../store/linkedWindowsStore";
+import { useLinkedWindows, viewedBreakpointTarget } from "../store/linkedWindowsStore";
 import { debugKeyViewed, debugOrContinueViewed, startViewedAction, stopViewedAction } from "../lib/viewedActions";
 import { useSessionFeedback } from "../store/sessionFeedbackStore";
 import { focusAreaOf, isChordPrefix, matchShortcut, type ShortcutId } from "../lib/shortcuts";
@@ -52,7 +52,7 @@ export function useKeyboardShortcuts(
           const line = getActiveEditor()?.getPosition()?.lineNumber;
           if (!file || !line) return;
           // Red breakpoints only. LDI blue markers keep their gutter and context-menu flow.
-          try { await useBreakpoints.getState().toggle(file, line); } catch (error) { report("Toggle breakpoint", error); }
+          try { await useBreakpoints.getState().toggle(file, line, viewedBreakpointTarget()); } catch (error) { report("Toggle breakpoint", error); }
           return;
         }
         case "save":

@@ -68,6 +68,9 @@ struct Session {
     breakpoint_files: Mutex<HashSet<String>>,
     breakpoints_ready: AtomicBool,
     solution_path: String,
+    /// Stable linked instance identities whose scoped red breakpoints this
+    /// debugger activates, besides `all`. The first is the window's own.
+    instances: Vec<String>,
     blue: Mutex<Vec<super::ldi::ManagedBlueBreakpoint>>,
     private_breakpoints: Mutex<Vec<Breakpoint>>,
     alive: Arc<AtomicBool>,
@@ -946,24 +949,34 @@ fn dap_line_breakpoint(file: &str, line: u32, points: &[Breakpoint], blues: &[su
     else { json!({"line":line}) }
 }
 
-fn send_breakpoints_locked(session: &Session, points: &[Breakpoint], files: &mut HashSet<String>) -> Result<(), String> {
+/// The DAP `setBreakpoints` arguments one debugger needs: its private LDI
+/// entries, the solution reds it activates, and its Blue sites. Files that
+/// previously had markers are cleared explicitly. Pure, so the per-session
+/// activation that isolates linked instances is testable against real adapters.
+fn breakpoint_requests(private: &[Breakpoint], points: &[Breakpoint], instances: &[String],
+    blues: &[super::ldi::ManagedBlueBreakpoint], previous: &HashSet<String>) -> Vec<(String, Value)> {
     // Private LDI entry stops survive edits to ordinary red breakpoints but
     // are never persisted. At the same line, the private unconditional entry
     // wins over a newly-added conditional red marker.
-    let mut effective = session.private_breakpoints.lock().map_err(|error|error.to_string())?.clone();
-    effective.extend_from_slice(points);
+    let mut effective = private.to_vec();
+    effective.extend(super::breakpoints::active_points(points, instances));
     let mut by_file = breakpoint_lines(&effective);
-    let blues = session.blue.lock().map_err(|error| error.to_string())?.clone();
-    for blue in &blues {
+    for blue in blues {
         let lines = by_file.entry(blue.file.clone()).or_default();
         if !lines.contains(&blue.line) { lines.push(blue.line); lines.sort_unstable(); }
     }
-    for previous in files.iter() { by_file.entry(previous.clone()).or_default(); }
-    for (file, lines) in &by_file {
-        request(session, "setBreakpoints", json!({"source":{"path":file},
-            "breakpoints":lines.iter().map(|line| dap_line_breakpoint(file, *line, &effective, &blues)).collect::<Vec<_>>() }))?;
-    }
-    *files = by_file.into_keys().collect();
+    for previous in previous { by_file.entry(previous.clone()).or_default(); }
+    by_file.iter().map(|(file, lines)| (file.clone(), json!({"source":{"path":file},
+        "breakpoints":lines.iter().map(|line| dap_line_breakpoint(file, *line, &effective, blues)).collect::<Vec<_>>() })))
+        .collect()
+}
+
+fn send_breakpoints_locked(session: &Session, points: &[Breakpoint], files: &mut HashSet<String>) -> Result<(), String> {
+    let private = session.private_breakpoints.lock().map_err(|error|error.to_string())?.clone();
+    let blues = session.blue.lock().map_err(|error| error.to_string())?.clone();
+    let requests = breakpoint_requests(&private, points, &session.instances, &blues, files);
+    for (_, arguments) in &requests { request(session, "setBreakpoints", arguments.clone())?; }
+    *files = requests.into_iter().map(|(file, _)| file).collect();
     Ok(())
 }
 
@@ -1293,6 +1306,14 @@ fn start_prepared(
         super::native_debug::prepare(&app, &label, &solution_path, &cwd, native_snapshot.unwrap_or_default())?
     } else { vec![] };
     let live_native = !native_bindings.is_empty();
+    // A breakpoint scoped to one linked instance must never activate in a
+    // sibling that merely shares the solution or source file. A Rust
+    // live-native Native view is a view of this same LLDB session, so its
+    // pairing partner's markers are this debugger's markers too.
+    let mut instances = vec![super::linked_windows::instance_for_label(&app, &label).unwrap_or_else(|| label.clone())];
+    for id in super::native_debug::partner_instances(&native_bindings) {
+        if !instances.contains(&id) { instances.push(id); }
+    }
     let adapter_name = adapter.file_name().and_then(|name| name.to_str()).unwrap_or("debug adapter").to_string();
     if app.state::<DebugManager>().0.lock().map_err(|e| e.to_string())?.contains_key(&label) {
         return Err("This IDE window already has a debug session".into());
@@ -1355,6 +1376,7 @@ fn start_prepared(
         breakpoint_files: Mutex::new(HashSet::new()),
         breakpoints_ready: AtomicBool::new(false),
         solution_path,
+        instances,
         blue: Mutex::new(if ldi_token.is_some() { super::ldi::active_blues(&app, &label) } else { vec![] }),
         private_breakpoints: Mutex::new(if language == "rust" {
             super::native_debug::private_points(&native_bindings)
@@ -3040,4 +3062,266 @@ mod tests {
             Some("Invalid thread ID 99".into()));
         assert!(native_eval_error(&json!({"success":true,"body":{"result":""}})).is_none());
     }
+}
+
+/// Linked-session red breakpoint isolation against real processes: one Rust
+/// CLI built once, run as two independent `lldb-dap` sessions (CS1, CS2) that
+/// receive exactly what [`breakpoint_requests`] computes for each instance
+/// from one shared solution breakpoint list.
+#[cfg(test)]
+mod linked_isolation_dap {
+    use super::*;
+    use std::fs;
+    use std::io::{Read, Write};
+    use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+
+    // Breakpoints sit on plain statements: a `println!` line resolves to
+    // several LLDB locations and would stop more than once per pass.
+    const SOURCE: &str = "fn main() {
+    let pid = std::process::id();
+    let mut total = 0;
+    for value in 1..=3 {
+        total += value;
+    }
+    let done = total * 2;
+    println!(\"pid={pid} total={total} done={done}\");
+}
+";
+    const WAIT: Duration = Duration::from_secs(60);
+
+    /// (program, canonical main.rs) for the CLI, built once per test binary.
+    fn cli() -> &'static (PathBuf, String) {
+        static BUILT: OnceLock<(PathBuf, String)> = OnceLock::new();
+        BUILT.get_or_init(|| {
+            let root = std::env::temp_dir().join(format!("craidd-linked-isolation-{}", std::process::id()));
+            fs::create_dir_all(root.join("src")).unwrap();
+            fs::write(root.join("Cargo.toml"), "[package]\nname = \"linked_isolation_cli\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n").unwrap();
+            fs::write(root.join("src/main.rs"), SOURCE).unwrap();
+            let status = Command::new("cargo").args(["build", "--quiet"]).current_dir(&root)
+                .env_remove("CARGO_TARGET_DIR").status().expect("cargo is required");
+            assert!(status.success(), "the Rust CLI fixture did not build");
+            let source = root.join("src/main.rs").canonicalize().unwrap().to_string_lossy().into_owned();
+            (root.join("target/debug/linked_isolation_cli"), source)
+        })
+    }
+
+    #[derive(Debug, PartialEq)]
+    enum Stop { At { line: u64, reason: String }, Exited(i64) }
+
+    /// A minimal DAP client for one linked session's real debugger.
+    struct Dap {
+        name: &'static str,
+        child: std::process::Child,
+        stdin: std::process::ChildStdin,
+        rx: Receiver<Value>,
+        backlog: Vec<Value>,
+        seq: u64,
+        thread: i64,
+        pid: Option<u64>,
+        printed_pid: Option<u64>,
+    }
+
+    impl Drop for Dap {
+        fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); }
+    }
+
+    impl Dap {
+        fn launch(name: &'static str, instance: &str, points: &[Breakpoint]) -> Self {
+            let (program, _) = cli();
+            let mut child = Command::new(adapter_path("rust").expect("lldb-dap is required"))
+                .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+            let stdin = child.stdin.take().unwrap();
+            let mut stdout = BufReader::new(child.stdout.take().unwrap());
+            let (tx, rx) = channel();
+            thread::spawn(move || loop {
+                let mut length = 0usize;
+                loop {
+                    let mut header = String::new();
+                    if stdout.read_line(&mut header).unwrap_or(0) == 0 { return; }
+                    let header = header.trim();
+                    if header.is_empty() { break; }
+                    if let Some(value) = header.strip_prefix("Content-Length:") { length = value.trim().parse().unwrap(); }
+                }
+                let mut body = vec![0; length];
+                if stdout.read_exact(&mut body).is_err() { return; }
+                if tx.send(serde_json::from_slice(&body).unwrap()).is_err() { return; }
+            });
+            let mut dap = Self { name, child, stdin, rx, backlog: vec![], seq: 0, thread: 0, pid: None, printed_pid: None };
+            dap.call("initialize", json!({"clientID":"craidd-test","adapterID":"lldb-dap",
+                "linesStartAt1":true,"columnsStartAt1":true,"pathFormat":"path"}));
+            dap.send("launch", json!({"program":program,"cwd":program.parent().unwrap(),"stopOnEntry":false}));
+            dap.event("initialized");
+            dap.apply(points, instance, &HashSet::new());
+            dap.call("configurationDone", json!({}));
+            dap
+        }
+
+        /// Send the production per-instance `setBreakpoints` requests; returns their files.
+        fn apply(&mut self, points: &[Breakpoint], instance: &str, previous: &HashSet<String>) -> HashSet<String> {
+            let requests = breakpoint_requests(&[], points, &[instance.to_owned()], &[], previous);
+            for (_, arguments) in &requests { self.call("setBreakpoints", arguments.clone()); }
+            requests.into_iter().map(|(file, _)| file).collect()
+        }
+
+        fn send(&mut self, command: &str, arguments: Value) -> u64 {
+            self.seq += 1;
+            let body = json!({"seq":self.seq,"type":"request","command":command,"arguments":arguments}).to_string();
+            write!(self.stdin, "Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+            self.stdin.flush().unwrap();
+            self.seq
+        }
+
+        fn next(&mut self, matches: impl Fn(&Value) -> bool) -> Value {
+            if let Some(index) = self.backlog.iter().position(&matches) { return self.backlog.remove(index); }
+            let deadline = Instant::now() + WAIT;
+            loop {
+                let message = match self.rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                    Ok(message) => message,
+                    Err(RecvTimeoutError::Timeout) => panic!("{}: timed out; backlog {:?}", self.name, self.backlog),
+                    Err(RecvTimeoutError::Disconnected) => panic!("{}: adapter closed; backlog {:?}", self.name, self.backlog),
+                };
+                if message["event"] == "process" { self.pid = message["body"]["systemProcessId"].as_u64(); }
+                if message["event"] == "output" {
+                    if let Some(pid) = message["body"]["output"].as_str().and_then(|text| text.split_whitespace().next()?.strip_prefix("pid=")) {
+                        self.printed_pid = pid.parse().ok();
+                    }
+                }
+                if matches(&message) { return message; }
+                self.backlog.push(message);
+            }
+        }
+
+        fn call(&mut self, command: &str, arguments: Value) -> Value {
+            let seq = self.send(command, arguments);
+            let response = self.next(|message| message["type"] == "response" && message["request_seq"] == seq);
+            assert!(response["success"].as_bool().unwrap_or(false), "{}: {command} failed: {response}", self.name);
+            response
+        }
+
+        fn event(&mut self, name: &str) -> Value { self.next(|message| message["event"] == name) }
+
+        fn stop(&mut self) -> Stop {
+            let message = self.next(|message| matches!(message["event"].as_str(), Some("stopped" | "exited" | "terminated")));
+            if message["event"] != "stopped" {
+                let code = if message["event"] == "exited" { message["body"]["exitCode"].as_i64().unwrap_or(-1) } else {
+                    self.event("exited")["body"]["exitCode"].as_i64().unwrap_or(-1)
+                };
+                return Stop::Exited(code);
+            }
+            self.thread = message["body"]["threadId"].as_i64().unwrap();
+            let frames = self.call("stackTrace", json!({"threadId":self.thread,"levels":1}));
+            let frame = &frames["body"]["stackFrames"][0];
+            assert_eq!(frame["source"]["path"].as_str().map(|path| fs::canonicalize(path).unwrap().to_string_lossy().into_owned()),
+                Some(cli().1.clone()), "{}: stopped outside the fixture", self.name);
+            Stop::At { line: frame["line"].as_u64().unwrap(), reason: message["body"]["reason"].as_str().unwrap_or("").into() }
+        }
+
+        fn resume(&mut self, command: &str) { let thread = self.thread; self.call(command, json!({"threadId":thread})); }
+
+        /// Continue to every remaining stop and the exit, returning the stop lines.
+        fn run_out(&mut self) -> Vec<u64> {
+            let mut lines = vec![];
+            loop {
+                match self.stop() {
+                    Stop::At { line, .. } => { lines.push(line); self.resume("continue"); }
+                    Stop::Exited(code) => { assert_eq!(code, 0, "{}: abnormal exit", self.name); return lines; }
+                }
+            }
+        }
+    }
+
+    fn red(line: u32, scope: &str, condition: Option<&str>) -> Breakpoint {
+        Breakpoint { file: cli().1.clone(), line, scope: scope.into(), condition: condition.map(Into::into) }
+    }
+
+    fn breakpoint(line: u64) -> Stop { Stop::At { line, reason: "breakpoint".into() } }
+
+    /// The 29 November report: a CS1-only red at main.rs:2 also paused CS2.
+    #[test]
+    #[ignore = "requires cargo and lldb-dap; builds and debugs a real Rust CLI twice"]
+    fn cs1_only_breakpoint_never_pauses_cs2_and_processes_are_distinct() {
+        let points = vec![red(2, "cs1", None)];
+        let mut cs1 = Dap::launch("CS1", "cs1", &points);
+        let mut cs2 = Dap::launch("CS2", "cs2", &points);
+        assert_eq!(cs1.stop(), breakpoint(2));
+        // CS2 runs to a normal exit while CS1 is still paused at its own breakpoint.
+        assert_eq!(cs2.run_out(), Vec::<u64>::new());
+        assert_eq!(cs1.call("threads", json!({}))["success"], true);
+        cs1.resume("continue");
+        assert_eq!(cs1.run_out(), Vec::<u64>::new());
+        let (one, two) = (cs1.pid.expect("CS1 pid"), cs2.pid.expect("CS2 pid"));
+        assert_ne!(one, two, "the two linked sessions must be distinct processes");
+        assert_eq!(cs2.printed_pid, Some(two));
+    }
+
+    #[test]
+    #[ignore = "requires cargo and lldb-dap; builds and debugs a real Rust CLI twice"]
+    fn different_breakpoints_in_one_file_stay_with_their_sessions() {
+        let points = vec![red(3, "cs1", None), red(7, "cs2", None)];
+        let mut cs1 = Dap::launch("CS1", "cs1", &points);
+        let mut cs2 = Dap::launch("CS2", "cs2", &points);
+        assert_eq!(cs1.run_out(), vec![3]);
+        assert_eq!(cs2.run_out(), vec![7]);
+    }
+
+    #[test]
+    #[ignore = "requires cargo and lldb-dap; builds and debugs a real Rust CLI twice"]
+    fn independent_definitions_on_one_line_keep_their_own_conditions() {
+        let points = vec![red(5, "cs1", None), red(5, "cs2", Some("value == 2"))];
+        let mut cs1 = Dap::launch("CS1", "cs1", &points);
+        let mut cs2 = Dap::launch("CS2", "cs2", &points);
+        assert_eq!(cs1.run_out(), vec![5, 5, 5]);
+        assert_eq!(cs2.run_out(), vec![5]);
+    }
+
+    #[test]
+    #[ignore = "requires cargo and lldb-dap; builds and debugs a real Rust CLI twice"]
+    fn all_instances_breakpoint_pauses_both_alongside_private_ones() {
+        let points = vec![red(3, ALL, None), red(7, "cs1", None)];
+        let mut cs1 = Dap::launch("CS1", "cs1", &points);
+        let mut cs2 = Dap::launch("CS2", "cs2", &points);
+        assert_eq!(cs1.run_out(), vec![3, 7]);
+        assert_eq!(cs2.run_out(), vec![3]);
+    }
+
+    #[test]
+    #[ignore = "requires cargo and lldb-dap; builds and debugs a real Rust CLI twice"]
+    fn step_and_continue_address_only_their_session() {
+        let points = vec![red(2, "cs1", None), red(2, "cs2", None)];
+        let mut cs1 = Dap::launch("CS1", "cs1", &points);
+        let mut cs2 = Dap::launch("CS2", "cs2", &points);
+        assert_eq!(cs1.stop(), breakpoint(2));
+        assert_eq!(cs2.stop(), breakpoint(2));
+        cs1.resume("next");
+        assert_eq!(cs1.stop(), Stop::At { line: 3, reason: "step".into() });
+        // CS2 is still at line 2: stepping CS1 did not move it.
+        let frames = cs2.call("stackTrace", json!({"threadId":cs2.thread,"levels":1}));
+        assert_eq!(frames["body"]["stackFrames"][0]["line"], 2);
+        cs2.resume("continue");
+        assert_eq!(cs2.run_out(), Vec::<u64>::new());
+        cs1.resume("continue");
+        assert_eq!(cs1.run_out(), Vec::<u64>::new());
+    }
+
+    /// A live store change (another session adds its own red) reaches every
+    /// running debugger of the solution, but arms only in its owner.
+    #[test]
+    #[ignore = "requires cargo and lldb-dap; builds and debugs a real Rust CLI twice"]
+    fn live_update_for_cs2_does_not_arm_in_running_cs1() {
+        let before = vec![red(2, "cs1", None), red(2, "cs2", None)];
+        let mut cs1 = Dap::launch("CS1", "cs1", &before);
+        let mut cs2 = Dap::launch("CS2", "cs2", &before);
+        assert_eq!(cs1.stop(), breakpoint(2));
+        assert_eq!(cs2.stop(), breakpoint(2));
+        let after = vec![red(2, "cs1", None), red(2, "cs2", None), red(7, "cs2", None)];
+        let files = HashSet::from([cli().1.clone()]);
+        cs1.apply(&after, "cs1", &files);
+        cs2.apply(&after, "cs2", &files);
+        cs1.resume("continue");
+        cs2.resume("continue");
+        assert_eq!(cs1.run_out(), Vec::<u64>::new());
+        assert_eq!(cs2.run_out(), vec![7]);
+    }
+
+    const ALL: &str = super::super::breakpoints::ALL_INSTANCES;
 }

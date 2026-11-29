@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LinkedMember } from "../../store/linkedWindowsStore";
-import { dispatchLinkedWindowCommand, useLinkedWindows } from "../../store/linkedWindowsStore";
-import { useBreakpoints } from "../../store/breakpointStore";
+import { dispatchLinkedWindowCommand, useLinkedWindows, viewedBreakpointTarget } from "../../store/linkedWindowsStore";
+import { activeIn, useBreakpoints } from "../../store/breakpointStore";
 import { useSolution } from "../../store/solutionStore";
 import { useLdi } from "../../store/ldiStore";
 import BreakpointMenu from "../editor/BreakpointMenu";
@@ -25,11 +25,15 @@ export function RemoteEditorPane({ context }: { context: LinkedMember }) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const previewedLdiTokenRef = useRef<string | null>(null);
   const lines = useMemo(() => file?.content.split("\n") ?? [], [file?.content]);
+  // This pane previews `context`'s session: only its own and All instances
+  // definitions are armed there; other sessions' definitions are inactive.
   const markerLines = useMemo(() => {
-    const lines = new Set<number>();
-    for (const point of points.filter((item) => item.file === file?.path)) lines.add(point.line);
+    const lines = new Map<number, boolean>();
+    for (const point of points.filter((item) => item.file === file?.path)) {
+      lines.set(point.line, (lines.get(point.line) ?? false) || activeIn(point, context.instanceId));
+    }
     return lines;
-  }, [points, file?.path]);
+  }, [points, file?.path, context.instanceId]);
   const projectPoints = useMemo(() => {
     const configs = [...(solution?.inferredConfigs ?? []), ...(solution?.configs ?? [])];
     const selected = configs.find((item) => item.name === context.selectedConfigName);
@@ -38,8 +42,10 @@ export function RemoteEditorPane({ context }: { context: LinkedMember }) {
     const base = project.folder.startsWith("/") ? project.folder.replace(/\/+$/, "")
       : project.folder === "." || project.folder === "" ? rootPath.replace(/\/+$/, "")
         : `${rootPath.replace(/\/+$/, "")}/${project.folder.replace(/^\/+|\/+$/g, "")}`;
-    return points.filter((point, index, all) => (point.file === base || point.file.startsWith(base + "/"))
-      && all.findIndex((other) => other.file === point.file && other.line === point.line) === index);
+    return points.filter((point, index, all) => activeIn(point, context.instanceId)
+      && (point.file === base || point.file.startsWith(base + "/"))
+      && all.findIndex((other) => other.file === point.file && other.line === point.line
+        && activeIn(other, context.instanceId)) === index);
   }, [points, solution, rootPath, context.selectedConfigName]);
 
   useEffect(() => {
@@ -125,19 +131,22 @@ export function RemoteEditorPane({ context }: { context: LinkedMember }) {
         {visibleLines.map((line, offset) => {
           const lineNumber = first + offset + 1;
           const marker = markerLines.has(lineNumber);
+          const armed = markerLines.get(lineNumber) === true;
           const paused = context.pausedLine === lineNumber;
           return <div key={lineNumber} style={{ top: (lineNumber - 1) * LINE_HEIGHT, height: LINE_HEIGHT }}
             onDoubleClick={() => void editHere(file.path, lineNumber).catch((error) => alert(`Could not edit file: ${String(error)}`))}
             title="Double-click to edit this line here"
-            className={"absolute left-0 flex min-w-full whitespace-pre " + (paused ? "bg-amber-500/20" : marker ? "bg-red-950/20" : "")}
+            className={"absolute left-0 flex min-w-full whitespace-pre " + (paused ? "bg-amber-500/20" : armed ? "bg-red-950/20" : "")}
           >
-            <button type="button" title={marker ? `Remove breakpoint at line ${lineNumber}`
+            <button type="button" title={armed ? `Remove breakpoint at line ${lineNumber}`
+              : marker ? `Another session's breakpoint · add one for this session at line ${lineNumber}`
               : `Add breakpoint at line ${lineNumber}`}
-              onClick={() => void useBreakpoints.getState().toggle(file.path, lineNumber)
+              onClick={() => void useBreakpoints.getState().toggle(file.path, lineNumber,
+                { ...viewedBreakpointTarget(), instanceId: context.instanceId })
                 .catch((error) => alert(`Breakpoint failed: ${String(error)}`))}
               onContextMenu={(event) => { event.preventDefault(); setBreakpointMenu({ x: event.clientX, y: event.clientY, line: lineNumber }); }}
               className="sticky left-0 z-10 w-14 shrink-0 bg-editor-bg/95 pr-2 text-right text-zinc-600 hover:text-zinc-300"
-            >{marker && <span className="inline-block mr-2 h-2.5 w-2.5 rounded-full bg-red-500" />}{lineNumber}</button>
+            >{marker && <span className={"inline-block mr-2 h-2.5 w-2.5 rounded-full " + (armed ? "bg-red-500" : "border-2 border-red-500 opacity-50")} />}{lineNumber}</button>
             <code className="block pr-5 text-zinc-300">{line || " "}</code>
           </div>;
         })}

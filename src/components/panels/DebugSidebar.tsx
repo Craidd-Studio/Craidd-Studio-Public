@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { hasDebugSourceLine, useDebug } from "../../store/debugStore";
-import { useBreakpoints } from "../../store/breakpointStore";
+import { ALL_INSTANCES, activeIn, useBreakpoints } from "../../store/breakpointStore";
 import { useSolution } from "../../store/solutionStore";
-import { useLinkedWindows, dispatchLinkedWindowCommand } from "../../store/linkedWindowsStore";
+import { breakpointScopeLabel, useLinkedWindows, dispatchLinkedWindowCommand } from "../../store/linkedWindowsStore";
 import LdiSessionCard from "./LdiSessionCard";
 import { useNativeDebug } from "../../store/nativeDebugStore";
 import { revealDebugSource } from "../../lib/debugSource";
@@ -70,10 +70,13 @@ export default function DebugSidebar() {
   const snapshot = paused ? JSON.stringify([frames.map((frame) => [frame.id, frame.line]),
     variables.map((variable) => [variable.name, variable.value])]) : "running";
   const stopKey = `${inspectTarget ?? "own"}:${snapshot}`;
-  const listedPoints = points.filter((point, index, all) =>
-    all.findIndex((item) => item.file === point.file && item.line === point.line) === index);
-  const removeBreakpoint = async (file: string, line: number) => {
-    await useBreakpoints.getState().remove(file, line);
+  // Every definition is listed with its owner; the viewed session arms only
+  // its own and All instances definitions.
+  const listedPoints = points;
+  const viewedInstance = useLinkedWindows((state) => state.windows.find((item) => item.windowLabel === state.viewedWindowLabel)?.instanceId
+    ?? state.ownInstanceId);
+  const removeBreakpoint = async (file: string, line: number, scope: string) => {
+    await useBreakpoints.getState().remove(file, line, scope);
   };
   return <div className="min-h-0 flex-1 w-full flex flex-col overflow-hidden text-xs">
     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scroll-thin overscroll-contain" tabIndex={0} aria-label="Debugger details">
@@ -144,15 +147,16 @@ export default function DebugSidebar() {
 
       <section className="p-3">
         <div className="text-zinc-500 uppercase text-[10px] tracking-wider mb-2">Breakpoints · {listedPoints.length}</div>
-        <div className="text-zinc-500 mb-2">Shared by all debug sessions in this solution. Click a red marker to remove it, or the filename to open it.</div>
-        {listedPoints.length ? listedPoints.map((point) => <div key={point.file + ":" + point.line}
+        <div className="text-zinc-500 mb-2">Each breakpoint stops only the session it belongs to, or every session when set to All instances. Outlined markers belong to another session. Click a marker to remove it, or the filename to open it.</div>
+        {listedPoints.length ? listedPoints.map((point) => <div key={point.file + ":" + point.line + ":" + point.scope}
           className="flex items-center gap-1 rounded hover:bg-zinc-800">
-          <button type="button" onClick={() => void removeBreakpoint(point.file, point.line)
+          <button type="button" onClick={() => void removeBreakpoint(point.file, point.line, point.scope)
             .catch((error) => alert("Could not remove breakpoint: " + String(error)))}
-            aria-label={"Remove breakpoint at " + point.file + ":" + point.line}
+            aria-label={"Remove breakpoint at " + point.file + ":" + point.line + " for " + breakpointScopeLabel(point.scope)}
             title="Remove breakpoint"
             className="w-6 h-6 shrink-0 flex items-center justify-center">
-            <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-red-500" />
+            <span aria-hidden="true" className={"w-2.5 h-2.5 rounded-full " + (activeIn(point, viewedInstance)
+              ? "bg-red-500" : "border-2 border-red-500 opacity-50")} />
           </button>
           <button type="button" onClick={() => void revealBreakpoint(point.file, point.line)
             .catch((error) => alert("Could not open breakpoint: " + String(error)))}
@@ -160,6 +164,16 @@ export default function DebugSidebar() {
             title={"Open " + point.file + ":" + point.line}>
             {point.file.split("/").pop()}:{point.line}
           </button>
+          <select aria-label={"Sessions for breakpoint at " + point.file + ":" + point.line} value={point.scope}
+            title="Which linked sessions stop here"
+            onChange={(event) => void useBreakpoints.getState().setScope(point.file, point.line, point.scope, event.target.value)
+              .catch((error) => alert("Could not change breakpoint scope: " + String(error)))}
+            className="max-w-24 shrink-0 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-[10px] text-zinc-300">
+            <option value={ALL_INSTANCES}>All instances</option>
+            {windows.map((item) => <option key={item.instanceId} value={item.instanceId}>CS{item.windowId}</option>)}
+            {point.scope !== ALL_INSTANCES && !windows.some((item) => item.instanceId === point.scope)
+              && <option value={point.scope}>{breakpointScopeLabel(point.scope)}</option>}
+          </select>
         </div>) : <div className="text-zinc-600">Click the editor gutter to add one.</div>}
       </section>
     </div>

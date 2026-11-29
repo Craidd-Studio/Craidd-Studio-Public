@@ -1,15 +1,18 @@
 import { useGold } from "../../store/goldStore";
 import { useState } from "react";
 import { useMenuPlacement } from "../../hooks/useMenuPlacement";
-import { useBreakpoints } from "../../store/breakpointStore";
-import { useLinkedWindows } from "../../store/linkedWindowsStore";
+import { activeAt, useBreakpoints } from "../../store/breakpointStore";
+import { useLinkedWindows, viewedBreakpointTarget } from "../../store/linkedWindowsStore";
 import { removeLdiBlue, setLdiBlue, setupLdiBlue, useLdi } from "../../store/ldiStore";
 import type { LdiCallSite } from "../../store/ldiStore";
 
 export default function BreakpointMenu({ file, line, x, y, callSite, markerKind, onClose }: {
   file: string; line: number; x: number; y: number; callSite?: LdiCallSite; markerKind?: "gold" | "debug"; onClose: () => void;
 }) {
-  const red = useBreakpoints((state) => state.points.find((point) => point.file === file && point.line === line));
+  // The red definition armed in the session this window views (its own or All instances).
+  const viewedInstance = useLinkedWindows((state) => state.windows.find((item) => item.windowLabel === state.viewedWindowLabel)?.instanceId
+    ?? state.ownInstanceId);
+  const red = useBreakpoints((state) => activeAt(state.points, file, line, viewedInstance));
   const placement = useMenuPlacement(x, y, `${file}:${line}`);
   const active = !!red;
   const gold = useGold(s => s.points);
@@ -29,14 +32,14 @@ export default function BreakpointMenu({ file, line, x, y, callSite, markerKind,
     const save = editingCondition === "blue" && blue
       ? setLdiBlue(file, line, blue.partnerLabel, condition)
       : editingCondition === "red" && red
-        ? useBreakpoints.getState().setCondition(file, line, condition)
+        ? useBreakpoints.getState().setCondition(file, line, condition, viewedInstance)
         : Promise.reject(new Error("Breakpoint no longer exists"));
     void save
       .then(onClose)
       .catch((error) => setMenuError(String(error)));
   };
   const toggle = () => {
-    void useBreakpoints.getState().toggle(file, line)
+    void useBreakpoints.getState().toggle(file, line, viewedBreakpointTarget())
       .then(onClose)
       .catch((error) => setMenuError(String(error)));
   };

@@ -36,7 +36,9 @@ export const useSolution=create(()=>({solution:null,clnPath:'/lab/solution.cln',
 const linked = url(`import {create} from ${JSON.stringify(zustand)};
 export const useLinkedWindows=create(()=>({windows:[],members:[],ownWindowLabel:'native',viewedWindowLabel:'native',activeAction:null}));
 export async function publishLinkedWindow(...args) {globalThis.${mockName}.calls.push({command:'publish-selection',args});}
-export async function dispatchLinkedWindowCommand(...args) {globalThis.${mockName}.calls.push({command:'linked-command',args});}`);
+export async function dispatchLinkedWindowCommand(...args) {globalThis.${mockName}.calls.push({command:'linked-command',args});}
+export const breakpointScopeLabel=(scope)=>scope==='all'?'All instances':scope;
+export const viewedBreakpointTarget=()=>({instanceId:null,linkedIds:[]});`);
 const build = url(`import {create} from ${JSON.stringify(zustand)};
 export const useBuild=create(()=>({selectedConfigName:'Native · Scalar',selectedProfileName:null,mainChoices:{build:'Native Build',run:null,debug:null},
   async start(...args) {globalThis.${mockName}.calls.push({command:'build-start',args});},
@@ -48,7 +50,10 @@ export const resolveSpec=()=>({program:'cmake',cwd:'/lab/Native',args:['--build'
 export function syncMainChoices(){}
 export function selectConfiguration(_,name){useBuild.setState({selectedConfigName:name});}`);
 const breakpoints = url(`import {create} from ${JSON.stringify(zustand)};
-export const useBreakpoints=create(()=>({points:[],async remove(){}}));`);
+export const useBreakpoints=create(()=>({points:[],async remove(){}}));
+export const ALL_INSTANCES="all";
+export const activeIn=(point,id)=>point.scope==="all"||point.scope===id;
+export const activeAt=(points,file,line,id)=>points.find((p)=>p.file===file&&p.line===line&&activeIn(p,id));`);
 
 async function load(relative, replacements) {
   const source = await readFile(new URL(relative, import.meta.url), "utf8");

@@ -5,11 +5,11 @@ import type { editor } from "monaco-editor";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSolution } from "../../store/solutionStore";
 import { usePreferences } from "../../store/preferencesStore";
-import { useBreakpoints } from "../../store/breakpointStore";
+import { activeAt, activeIn, useBreakpoints } from "../../store/breakpointStore";
 import { getActiveEditor, setActiveEditor } from "../../lib/activeEditor";
 import { useSplit } from "../../store/splitStore";
 import { registerDebugHover } from "../../lib/debugHover";
-import { useLinkedWindows } from "../../store/linkedWindowsStore";
+import { breakpointScopeLabel, useLinkedWindows, viewedBreakpointTarget } from "../../store/linkedWindowsStore";
 import type { Breakpoint } from "../../store/breakpointStore";
 import { useDebug } from "../../store/debugStore";
 import { useGold } from "../../store/goldStore";
@@ -43,19 +43,28 @@ function breakpointDecorations(monaco: Monaco, points: Breakpoint[], file: strin
     && /\.(c|cpp|cc|cxx|h|hpp|hh|hxx)$/.test(file ?? "");
   const managed = linked.windows.find((item) => item.ldiRole === "managed");
   const lines = [...new Set(points.filter((point) => point.file === file).map((point) => point.line))];
+  // Definitions are shared by the solution; activation belongs to the session
+  // this window views. Another session's definition renders inactive.
+  const viewed = viewedBreakpointTarget().instanceId;
   return [...lines.map((line) => {
-    const condition = points.find((point) => point.file === file && point.line === line)?.condition;
+    const here = points.filter((point) => point.file === file && point.line === line);
+    const own = file ? activeAt(points, file, line, viewed) : undefined;
+    const condition = (own ?? here[0])?.condition;
+    const owners = here.map((point) => breakpointScopeLabel(point.scope)).join(", ");
+    const ownership = own ? (own.scope === "all" ? "All instances" : `Active in this session (${owners})`)
+      : `Inactive in this session · set for ${owners}. Click to add one for this session.`;
     const pairedBlue = blues.some((blue) => blue.file === file && blue.line === line && blue.originLabel === linked.ownWindowLabel);
     const unmatchedLibrary = library && !blues.some((blue) => blue.nativePoints.some((point) => point.file === file && point.line === line));
     const reminder = unmatchedLibrary && !linked.windows.some((item) => item.ldiRole === "live-native")
       ? `LDI reminder: right-click the C# gutter in ${managed ? `CS${managed.windowId}` : "a linked managed window"} where this extern function is called (not defined), and choose Native Debugging Breakpoint. A red library marker alone does not launch a reproduction; use a .c/.cpp implementation, not a header prototype.`
-      : `Breakpoint · line ${line}`;
+      : `Breakpoint · line ${line} · ${ownership}`;
     return {
       range: new monaco.Range(liveRedLines.get(`${file}:${line}`) ?? line, 1, liveRedLines.get(`${file}:${line}`) ?? line, 1),
       options: {
         isWholeLine: false,
         glyphMarginClassName: pairedBlue ? undefined
-          : unmatchedLibrary && !linked.windows.some((item) => item.ldiRole === "live-native") ? "craidd-breakpoint craidd-breakpoint-warning" : "craidd-breakpoint",
+          : unmatchedLibrary && !linked.windows.some((item) => item.ldiRole === "live-native") ? "craidd-breakpoint craidd-breakpoint-warning"
+          : here.some((point) => activeIn(point, viewed)) ? "craidd-breakpoint" : "craidd-breakpoint craidd-breakpoint-inactive",
         glyphMarginHoverMessage: { value: `${reminder}${condition ? `\nCondition: ${condition}` : ""}` },
       },
     };
@@ -257,7 +266,8 @@ function CodeView({ onReady }: { onReady?: (instance: editor.IStandaloneCodeEdit
   },[]);
   useEffect(()=>{refreshGold();},[refreshGold,goldPoints,activeDirty,activeFileId]);
 
-  useEffect(() => { refreshBreakpoints(); }, [refreshBreakpoints, points, blues, callSites, activeDirty, activeFileId, remoteEditContext?.windowLabel, pausedLine]);
+  const viewedInstance = useLinkedWindows((s) => s.windows.find((item) => item.windowLabel === s.viewedWindowLabel)?.instanceId ?? s.ownInstanceId);
+  useEffect(() => { refreshBreakpoints(); }, [refreshBreakpoints, points, blues, callSites, activeDirty, activeFileId, remoteEditContext?.windowLabel, viewedInstance, pausedLine]);
 
   useEffect(() => {
     const onSaved = (event: Event) => {
@@ -338,7 +348,7 @@ function CodeView({ onReady }: { onReady?: (instance: editor.IStandaloneCodeEdit
               void setupLdiBlue(file, line, site.configNames[0], true).catch((error) => setBreakpointError(String(error)));
             } else if (!red && site && (site.partnerLabels.length > 1 || site.configNames.length > 1)) {
               setBreakpointMenu({ x: event.event.posx, y: event.event.posy, line, markerKind: "debug" });
-            } else void useBreakpoints.getState().toggle(file, red?.line ?? line).catch((error) => setBreakpointError(String(error)));
+            } else void useBreakpoints.getState().toggle(file, red?.line ?? line, viewedBreakpointTarget()).catch((error) => setBreakpointError(String(error)));
           });
           instance.onContextMenu((event) => {
             if (event.target.type !== monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN

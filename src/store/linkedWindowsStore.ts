@@ -108,6 +108,27 @@ export const useLinkedWindows = create<LinkedSnapshot & LinkedView>((set) => ({
   },
 }));
 
+/**
+ * The session a red breakpoint action in this IDE window addresses: the one it
+ * currently views, which may be a hidden sibling selected from the tray.
+ */
+export function viewedBreakpointTarget(): { instanceId: string | null; linkedIds: string[] } {
+  const state = useLinkedWindows.getState();
+  const viewed = state.windows.find((item) => item.windowLabel === state.viewedWindowLabel);
+  const own = state.windows.find((item) => item.windowLabel === state.ownWindowLabel);
+  const instanceId = viewed?.instanceId ?? own?.instanceId ?? state.ownInstanceId;
+  const linkedIds = [...new Set([...state.windows.map((item) => item.instanceId), own?.instanceId ?? state.ownInstanceId]
+    .filter((id): id is string => Boolean(id)))];
+  return { instanceId, linkedIds };
+}
+
+/** A breakpoint scope as the user knows it: All instances, CS<n>, or a closed instance. */
+export function breakpointScopeLabel(scope: string): string {
+  if (scope === "all") return "All instances";
+  const item = useLinkedWindows.getState().windows.find((member) => member.instanceId === scope);
+  return item ? `CS${item.windowId}` : "a closed instance";
+}
+
 export function setWindowInstanceId(id: string): void {
   useLinkedWindows.setState({ ownInstanceId: id });
 }
