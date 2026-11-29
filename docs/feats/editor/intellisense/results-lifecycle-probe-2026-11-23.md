@@ -221,9 +221,102 @@ In every variant with an external write, `diskState` still read `inSync` 2.5 s a
 - **In this run, a linked-window save that hits a conflict shows no dialog in the window that holds the file** (l). The error went back to the requesting window as `Disk conflict: util.rs`. What the requesting window shows the user was not observed, because the request was made by calling the function directly.
 - **The dialog's Overwrite path (`force`)** was not exercised in the IDE. It is covered by the node test "Force still overwrites after the conflict".
 
+## Verification of `fix/editor-external-reload` and `fix/lsp-parked-solution-close`, 29 November 2026 (harness-observed, pending user review)
+
+**Status: stopped on a defect that loses typed text** (the Implementation lane's reported open issue, reproduced; see the last subsection). Everything else asked for was completed first.
+
+**Builds.**
+- `fix/editor-external-reload` at `ae878e8`: the fix `50f5003`, cut from `e374af9`. Frontend only.
+- `fix/lsp-parked-solution-close` at `f93ebf5`: the fix `1c873fa`, cut from `e374af9`. Backend only.
+- The combination: a local verification-only merge, `verify/lsp-lifecycle-combined` at `b9375ef`. It merged without conflicts.
+- Each checkout has its own 1440 dev binary, served by Vite on port 1440, under Xvfb `:96`.
+- The earlier run worktree (`elated-sutherland-0e437d`) no longer exists. Its two stale worktree records were pruned; its branches and commits are unaffected.
+
+**What changed, as read.**
+- **Reload:**
+  - A clean tab is confirmed by content on focus, on tab activation and before Run; a dirty tab is never reloaded.
+  - `applyDiskCheck` re-checks the dirty flag when it applies a result, so text typed during the check is never replaced.
+  - A file restored to the last synced text adopts its new time and size, so the dot clears.
+  - `followStore` (`editorModelSync.ts`) applies a stored reload to the Monaco model as one undoable full replacement (`pushEditOperations`), background models included, so the server gets an ordinary `didChange`.
+- **Parked close:**
+  - `stop_solution_sessions` now stops the language servers of every label in the solution, parked windows included (`stop_window_sessions`).
+  - `close_linked_window_inner` stops them on both of its paths: dropping a parked entry, and destroying a visible window without `CloseRequested`.
+
+**Suites** (each checkout run separately; the cargo failure is the known environmental `ldi_pair_requires_selected_managed_debug_and_library_build_slots`):
+
+| Checkout | node | `tsc`, `vite build` | `cargo test --lib` | DAP | `process_cleanup` |
+|---|---|---|---|---|---|
+| `ae878e8` (reload) | 204 passed | Exit 0 | 258 passed, 1 failed, 10 ignored | 26 | 7 passed, 1 ignored |
+| `f93ebf5` (parked) | 197 passed | Exit 0 | 261 passed, 1 failed, 10 ignored | 26 | 7 passed, 1 ignored |
+| `b9375ef` (merged) | 204 passed | Exit 0 | 261 passed, 1 failed, 10 ignored | 26 | 7 passed, 1 ignored |
+
+These match the Implementation lane's counts.
+
+### Case 2 on `ae878e8`: **Verified**
+
+Script `lc_case2.py` (wait conditions changed to "editor equals disk and `main.rs` has the errors"; new variant f: one undo after a reload) and `lc_case2_bg.py`. Evidence in `runs/lc-out/reload-case2/` and `reload-case2-bg/`.
+
+| Variant | After the external break, focus | After the restore, focus | Was (`751e1bf`) |
+|---|---|---|---|
+| a. `util.rs` closed | errors after 0.25 s, no focus needed | clear after 0.26 s | same |
+| b. Open, clean, background | **editor reloaded**; `main.rs` 2 errors after 0.51 s; dot `inSync` | reloaded; errors clear after 0.27 s; dot `inSync` | never reloaded, no errors, stale `newer` dot |
+| c. Open, clean, active | **editor reloaded**; background `main.rs` shows the errors 0.26 s after it is activated | reloaded; dot `inSync` | never reloaded |
+| d. Open, dirty | **not reloaded**, buffer kept; dot `newer` | buffer kept; **dot clears** (`inSync`, disk back to the last synced text) | dot stayed `newer` |
+| e. As b, `CRAIDD_LSP=0` | editor reloaded | reloaded | never reloaded |
+| f. As c, then one undo after the reload | undo restored the pre-reload text as an unsaved edit (dirty, `inSync`); the disk untouched | — | — |
+
+- **Diagnostics now follow the disk** for the visible document. In c, the background `main.rs` is not refreshed until it is activated; the same is true for an ordinary edit typed into `util.rs` (both took 0.25–0.26 s from activation). That is the existing visible-document pull, not a reload issue.
+- **Undo after a reload is sensible.** The reload is one undo step, so the old text comes back as an unsaved edit, and saving it would then be an ordinary save.
+- **Note (UX, not data loss):** in f, when the disk was later restored to exactly that undone text, the tab showed dirty plus `newer` although the buffer equals the disk. A save from there would raise the conflict dialog with two identical sides.
+
+### Case 4 on `f93ebf5`: **Verified**
+
+Script `lc_case4_fix.py`, evidence in `runs/lc-out/parked-case4/`. Toolchain processes tied to the probe folder (by working directory or command line, orphans included) and any `rust-analyzer` were sampled every 0.5 s for 20 s after each step.
+
+| Variant | Result |
+|---|---|
+| d2. Park B, then Exit → This Solution, with `fx-ws` keeping the app alive | B's `rust-analyzer` and both proc-macro servers stopped within 0.5 s; app alive (was: still running after 20 s) |
+| e. Exit → This Window on visible B, A keeps the solution | B closed without a prompt; no toolchain process left at the first sample, about 3 s later. **Against the pre-fix backend, the same step left B's `rust-analyzer` and proc-macro servers running for the whole 20 s**, confirming the Implementation lane's report |
+| f. B parked 30 s while the solution stays open | B's server kept running throughout (by design); showing B re-attached to the same server, chip `rust-analyzer`, no second launch |
+| g. Park B, then close the parked window itself (`close_linked_window`, as the window manager does) | B's servers stopped within 0.5 s; A stayed open |
+
+After every variant: no `rust-analyzer`, `cargo`, `rustc` or proc-macro process remained.
+
+### Combined build (`b9375ef`): case 1 f and g **still pass**
+
+Script `lc_savefix.py`, evidence in `runs/lc-out/combined-case1/` (d in `combined-case1-d/`: its first run lost the harness connection after the focus reload, a known harness fault).
+
+| Variant | Dot after focus | Result |
+|---|---|---|
+| f. Dirty, external change keeping the time, Run | `newer` | **Blocked**, conflict dialog; external text kept on disk |
+| g. As f, `CRAIDD_LSP=0` | `newer` | **Blocked**; external kept |
+| b. Dirty, plain external change, Run | `newer` | Blocked; external kept |
+| d. Clean, external change, Run | `inSync` (already reloaded on focus) | Ran the disk (`33`) |
+| k. Clean, same size and time, Run | `inSync` (**reloaded on focus**, now by content) | Ran the disk (`77`) |
+
+### Reported open issue: text typed during a save is marked saved but not written. **Reproduced: stopped**
+
+Script `lc_savetype.py`, evidence in `runs/lc-out/savetype/` (screenshot `loss-tick-0.png`, `result.json`), combined build.
+
+- **Reproduced (the "tick" way):**
+  - With `util.rs` dirty, the store's `saveFile` was started and an edit landed in the same tick, while the save's first IPC call was still in flight. That is what a keystroke during a save does.
+  - Afterwards the typed text was in the editor and the store, the tab read **clean** (`dirty: false`, `inSync`), and the text was **not on disk**.
+  - Closing the tab then asked nothing, and the typed text was gone. Reproduced on the first attempt; stopped there as instructed.
+- **Cause, read from the code:**
+  - `saveFile` writes the `tab.content` captured when the save started (`solutionStore.ts:1634`).
+  - When the write and stat return, it sets `originalContent: t.content, dirty: false` from the tab as it is **then** (`:1645`). Any text typed in between is recorded as saved, while the disk holds the older text.
+  - The disk identity is computed from the captured text, so the disk state also reads in sync.
+  - Save As has the same pattern (`:1667` writes the captured content, `:1679` records the current content).
+  - Not LSP-related.
+- **Keystroke way: inconclusive.** A real Ctrl+S followed at once by typed characters, as one WebDriver key sequence, did not put the characters into the editor at all, so it neither reproduced nor ruled out the window. The window is the length of the save's IPC round trips (stat, optional read and hash, write, stat), so it is larger on slow or network filesystems.
+- **Fix direction, for the Implementation lane, not applied:**
+  - Record as saved only the text that was written: set `originalContent` to the captured content and `dirty` to `t.content !== captured`.
+  - Make Save As follow the same rule.
+  - Add a test with an edit between the write and its completion.
+
 ## For the user's review (not ticked here)
 
 These results are harness-observed. The checklist items that need your eyes stay with you: chip and note appearance (V.1, V.2), the yellow and white dots, the restore as you see it, and completion feel. Nothing in the [human checklist](human-checklist.md) was ticked.
 
-*Last updated: Phase 3 (Stage 1 lifecycle probes, cases 1–5; save-conflict fix e374af9 verified). Author: ShinkuKira21.*
+*Last updated: Phase 3 (Stage 1 lifecycle probes; save-conflict, reload and parked-close fixes verified; typed-during-save loss reproduced). Author: ShinkuKira21.*
 *This document is a record.*
