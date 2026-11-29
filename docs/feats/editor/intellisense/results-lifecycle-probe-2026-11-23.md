@@ -314,9 +314,53 @@ Script `lc_savetype.py`, evidence in `runs/lc-out/savetype/` (screenshot `loss-t
   - Make Save As follow the same rule.
   - Add a test with an edit between the write and its completion.
 
+## Verification of `fix/save-typed-during-write`, 29 November 2026 (harness-observed, pending user review)
+
+**Build.**
+- The fix is `182cf5f`, with tests in `08ac1aa`, cut from `fix/save-conflict-identity` (`e374af9`). Frontend only.
+- The checkout `runs/lc-typed` reuses the 1440 dev binary of the same backend.
+- The local verification-only merge `verify/lsp-lifecycle-combined2` (`a34e966`) is `08ac1aa` + `fix/editor-external-reload` (`ae878e8`) + `fix/lsp-parked-solution-close` (`f93ebf5`). **No conflicts**; `solutionStore.ts` merged automatically, and the result keeps both the `written` rule and `applyDiskCheck`.
+
+**What changed, as read.**
+- `saveFile` and `saveFileAs` keep the text they wrote (`written`, the content captured when the save started).
+- When the write completes they set `originalContent: written` and `dirty: t.content !== written`, and the disk identity is computed from `written`.
+- Any edit made after the save started therefore stays unsaved, and the tab stays dirty.
+
+**Suites** (the only failure in each is the known environmental `ldi_pair_requires_selected_managed_debug_and_library_build_slots`):
+
+| Checkout | node | `tsc`, `vite build` | `cargo test --lib` |
+|---|---|---|---|
+| `08ac1aa` | 201 passed (197 + 4 in `saveTypedDuringWrite`) | Exit 0 | 258 passed, 1 failed, 10 ignored |
+| `a34e966` (merge) | 208 passed | Exit 0 | 261 passed, 1 failed, 10 ignored |
+
+**In the IDE.**
+- Script: `lc_savetype2.py`, evidence in `runs/lc-out/typed-fix/` (fix) and `typed-prefix/` and `typed-prefix-keys/` (the same steps on `b9375ef`, before this fix).
+- Every close below uses the tab's own close button, the path a user takes; the earlier probe closed tabs through the store's `closeTab`, which never asks.
+- The save is timed inside the page, from the Ctrl+S keydown (seen on `window`, since the app's shortcut handler stops it there) to the store's disk-identity update. Every change of the editor model is logged on the same clock. The IPC entry point cannot be wrapped: `window.__TAURI_INTERNALS__.invoke` is non-writable.
+
+| Check | Before the fix (`b9375ef`) | With the fix (`08ac1aa`) |
+|---|---|---|
+| A. Save, an edit in the same tick | Typed text in the editor, tab **clean**, not on disk. The close button **closed the tab without asking**: the text is gone | Tab **dirty**, text in the editor, not on disk. Close button: "Save changes to util.rs before closing?" → Cancel keeps the tab; Ctrl+S then wrote the text (0.2 s) |
+| B. Save As, an edit in the same tick | The tab closed **without asking**; the typed text was neither in the editor nor in the new file | The tab moved to `util_copy.rs` and stayed **dirty**. Close button asked; Cancel; Ctrl+S wrote the text. The original `util.rs` untouched |
+| C. Real keys: Ctrl+S then two typed characters, W3C Actions API, 20 attempts | Keys landed **inside the save in 20 of 20** (first key 5–10 ms after Ctrl+S; save 63–345 ms). **Lost in 20 of 20**: in the editor, tab clean, not on disk | Keys landed inside the save in 20 of 20 (first key 4–8 ms after Ctrl+S; save 63–884 ms). **Lost in 0 of 20**: every tab stayed dirty with the text intact |
+
+- **The timing window is now tested with real key events.** Earlier the keystroke route failed because the probe's typed text ended with Enter while Monaco's word suggestions were open, so Enter accepted a suggestion and replaced the marker. With key events through the Actions API, every keystroke reached the editor.
+- The window is the save's own duration, which was always longer than the gap to the next keystroke here (at least 56 ms against 4–10 ms). So ordinary fast typing after Ctrl+S hit it every time before the fix.
+
+**The merge** (`a34e966`, script `lc_savefix.py` and `lc_case2.py`, evidence in `runs/lc-out/combined2-case1/` and `combined2-case2/`):
+
+| Check | Result |
+|---|---|
+| Case 1 f: dirty, external change keeping the time, Run | Blocked, conflict dialog; external text kept on disk |
+| Case 1 g: as f with `CRAIDD_LSP=0` | Blocked; external kept |
+| Case 1 d: clean, external change, Run | Already reloaded on focus; ran the disk (`33`) |
+| Case 2 b: clean background tab, external break, focus | Editor reloaded; `main.rs` errors after 0.51 s. After the restore and focus, they clear in 0.27 s; dot `inSync` |
+
+**Verdict:** the typed-during-save loss is **fixed** for Save and Save As, harness-observed and pending user review. No conflict with the reload and parked-close fixes, and those still behave as verified. No new defect touching user files was found. No `rust-analyzer`, IDE or harness process was left after any run.
+
 ## For the user's review (not ticked here)
 
 These results are harness-observed. The checklist items that need your eyes stay with you: chip and note appearance (V.1, V.2), the yellow and white dots, the restore as you see it, and completion feel. Nothing in the [human checklist](human-checklist.md) was ticked.
 
-*Last updated: Phase 3 (Stage 1 lifecycle probes; save-conflict, reload and parked-close fixes verified; typed-during-save loss reproduced). Author: ShinkuKira21.*
+*Last updated: Phase 3 (Stage 1 lifecycle probes; save-conflict, reload, parked-close and typed-during-save fixes verified). Author: ShinkuKira21.*
 *This document is a record.*
