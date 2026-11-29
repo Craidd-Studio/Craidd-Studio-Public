@@ -8,7 +8,12 @@
  */
 
 export interface TabLike { fileId: string; content: string; readOnly?: boolean }
-export interface ModelLike { uri: { toString(): string }; getValue(): string; setValue(value: string): void; isDisposed(): boolean }
+export interface ModelLike {
+  uri: { toString(): string }; getValue(): string; setValue(value: string): void; isDisposed(): boolean;
+  /** Monaco's undoable full replacement; `setValue` is the fallback. */
+  getFullModelRange?(): unknown;
+  pushEditOperations?(before: null, edits: { range: unknown; text: string }[], after: () => null): unknown;
+}
 
 export interface RoutingDeps {
   tabs(): TabLike[];
@@ -16,6 +21,8 @@ export interface RoutingDeps {
   uriOf(fileId: string): string;
   /** The store's content update for an editable tab. */
   update(fileId: string, content: string): void;
+  /** Calls `listener` with the file ids whose stored content changed. */
+  subscribe?(listener: (changed: string[]) => void): () => void;
 }
 
 export type Routed = "ignored" | "echo" | "stored" | "reverted";
@@ -38,6 +45,31 @@ export function routeModelChange(model: ModelLike, deps: RoutingDeps): Routed {
   }
   deps.update(tab.fileId, text);
   return "stored";
+}
+
+/**
+ * Store → model. An editable tab's stored content that differs from its model came from outside the model (a reload
+ * from disk): typing cannot cause it, because a model's own change reaches the store synchronously above. The new
+ * text is applied as one undoable edit, so every change listener (the language server's didChange included) sees it
+ * as it sees any edit, and for a background tab too, not only once its editor shows it. Read-only tabs are left to
+ * the revert above.
+ */
+export function followStore(models: ModelLike[], deps: RoutingDeps, changed: string[]): number {
+  let applied = 0;
+  const keys = new Set(changed.map((fileId) => deps.uriOf(fileId)));
+  for (const model of models) {
+    const key = model.uri.toString();
+    if (!keys.has(key) || model.isDisposed()) continue;
+    const tab = deps.tabs().find((candidate) => deps.uriOf(candidate.fileId) === key);
+    if (!tab || tab.readOnly || model.getValue() === tab.content) continue;
+    if (model.pushEditOperations && model.getFullModelRange) {
+      model.pushEditOperations(null, [{ range: model.getFullModelRange(), text: tab.content }], () => null);
+    } else {
+      model.setValue(tab.content);
+    }
+    applied += 1;
+  }
+  return applied;
 }
 
 /** The disposable surface of a Monaco editor that `markEmbeddedReadOnly` needs. */
@@ -68,6 +100,7 @@ export function attachEditorSync(monaco: MonacoLike, deps: RoutingDeps, readOnly
   const watch = (model: any) => { model.onDidChangeContent(() => { routeModelChange(model, deps); }); };
   monaco.editor.getModels().forEach(watch);
   monaco.editor.onDidCreateModel(watch);
+  deps.subscribe?.((changed) => { followStore(monaco.editor.getModels(), deps, changed); });
   monaco.editor.onDidCreateEditor((editor: EditorLike) => {
     queueMicrotask(() => {
       if (craiddEditors.has(editor)) return;
