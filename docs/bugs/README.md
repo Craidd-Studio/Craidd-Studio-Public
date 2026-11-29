@@ -12,7 +12,7 @@
 - [Packaged editor styling, 29 November 2026](29-11-2026/packaged-editor-csp.md): cause confirmed; option A applied, not yet checked by eye.
 - [Linked Debug readiness, 29 November 2026](29-11-2026/linked-debug-readiness.md): cause confirmed; fix applied and engine-tested, not yet checked in the app.
 - [Debug Output log and repeats, 29 November 2026](29-11-2026/debug-output-retention.md): causes found; fixes applied, not yet checked by eye.
-- [Desktop debugger discovery, 29 November 2026](29-11-2026/desktop-debugger-discovery.md): reproduced; a Preferences path already solves it.
+- [Desktop debugger discovery, 29 November 2026](29-11-2026/desktop-debugger-discovery.md): reproduced; a Preferences path already solves it; messages corrected.
 
 Keep findings separate from implementation evidence. A successful build or unit test does not confirm behavior in a running desktop app.
 

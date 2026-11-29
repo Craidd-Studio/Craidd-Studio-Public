@@ -298,7 +298,7 @@ export default function AppShell({ startProjectDialog = false, onCloseStartProje
         <EnvironmentNotice tone="warning" title="Debugger not detected" action="Learn more"
           onAction={() => setDebugDetailsOpen((open) => !open)} onDismiss={() => setDebugDismissed(true)}>
           {missingDebuggers.map((check) => `${LANGUAGE_LABELS[check.language] ?? check.language}: ${check.language === "csharp" ? "netcoredbg" : "lldb-dap"}`).join(" · ")} is missing.
-          {debugDetailsOpen && <span className="block mt-1">Install the adapter, then rescan that language in File → Preferences → Toolchain. Craidd uses it for breakpoints, stepping, stack frames, and variables.</span>}
+          {debugDetailsOpen && <span className="block mt-1">Install the debugger, then rescan, or choose its path in File → Preferences → Toolchain. Craidd uses it for breakpoints, stepping, stack frames, and variables.</span>}
         </EnvironmentNotice>
       )}
 

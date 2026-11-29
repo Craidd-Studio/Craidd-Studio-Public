@@ -2,8 +2,8 @@
 
 **Roadmap track:** Phase 3.x debugger setup.
 **Status:** Reproduced in Craidd's code. **A path set in Preferences already
-solves it.** No discovery change is proposed. One wording change is
-optional and needs a decision.
+solves it.** Discovery is unchanged. Both message changes were approved and
+made on 29 November 2026, and have not been checked by eye.
 **Finding:** Mint M8 (E5). **Baseline:** `18af390`.
 
 ## Cause
@@ -41,33 +41,32 @@ debugged with it. Neither check was specifically a first desktop launch.
 saved. Adding more folders to search would be hardcoding paths. Reading
 the user's shell startup files would run their scripts unasked.
 
-**Optional: correct the advice.** The error says to install the debugger
-"then rescan", and **Learn more** gives the same advice. With the debugger
+**Correct the advice (approved).** The error said to install the debugger
+"then rescan", and **Learn more** gave the same advice. With the debugger
 outside PATH, rescanning doesn't help, as shown above. The other missing-
 tool message already says "Install it or choose a path in Preferences".
-If approved, only these two texts change (`adapter_path` in `debug.rs` and
+Only these two texts change (`adapter_path` in `debug.rs` and
 **Learn more** in `AppShell.tsx`):
 
 > Install the debugger, then rescan, or choose its path in
 > File → Preferences → Toolchain.
 
-This would not make discovery automatic. It would show where to set the
-path.
+This does not make discovery automatic. It shows where to set the path.
 
 **Outside this list, left alone:**
-- The internal name `csharp` in the error (Fedora F3, Debian F5).
+- Other messages that show the internal name `csharp` (Fedora F3,
+  Debian F5). The approved text doesn't include it, so this error no longer
+  shows it.
 - The "Debugger not detected" banner that stays until restart after a
   valid path is chosen (Fedora F6, Debian F9). The availability result is
   also cached for up to 5 s: right after choosing the path, the check
   still said "missing"; after 5.2 s it was correct. This doesn't stop the
   chosen debugger from being used.
 
-## After a decision
+## Tests
 
-- **No wording change:** no code changes. The Mint lane checks the steps
-  below.
-- **Wording change:** update the two texts and test that the error
-  mentions choosing a path.
+- **Automated:** `missing_debugger_messages_mention_choosing_a_path` checks
+  both texts.
 - **By eye, starting from the desktop:** set the path, press F5 on a C#
   project, restart Craidd from the desktop and press F5 again.
 

@@ -948,7 +948,13 @@ fn adapter_path(language: &str) -> Result<PathBuf, String> {
         }
     }
     let expected = if language == "csharp" { "netcoredbg" } else { "lldb-dap" };
-    Err(format!("{expected} was not found. Install the debugger adapter, then rescan {language} tools in Preferences."))
+    Err(missing_adapter(expected))
+}
+
+/// Rescanning cannot find a debugger outside PATH, so this also names the
+/// setting that can.
+fn missing_adapter(expected: &str) -> String {
+    format!("{expected} was not found. Install the debugger, then rescan, or choose its path in File → Preferences → Toolchain.")
 }
 
 fn breakpoint_lines(points: &[Breakpoint]) -> BTreeMap<String, Vec<u32>> {
@@ -3024,6 +3030,14 @@ mod tests {
         assert!(!interrupted.observe(true, at(500)));
         assert!(!interrupted.observe(true, at(999)));
         assert!(interrupted.observe(true, at(1000)));
+    }
+
+    #[test]
+    fn missing_debugger_messages_mention_choosing_a_path() {
+        let advice = "Install the debugger, then rescan, or choose its path in File → Preferences → Toolchain.";
+        assert_eq!(missing_adapter("netcoredbg"), format!("netcoredbg was not found. {advice}"));
+        // "Learn more" in the missing-debugger banner gives the same advice.
+        assert!(include_str!("../../../src/components/layout/AppShell.tsx").contains(advice));
     }
 
     #[test]
