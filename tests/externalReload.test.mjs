@@ -1,0 +1,208 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import ts from "typescript";
+
+// The real solution store against real files in a temporary directory, as in
+// saveConflictIdentity.test.mjs; the editor side runs the real
+// editorModelSync with stand-in models.
+const url = (source) => `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
+const zustand = import.meta.resolve("zustand");
+const mockName = "__craiddExternalReloadTest";
+globalThis[mockName] = {};
+Error.stackTraceLimit = 0;
+globalThis.window = { dispatchEvent() {}, setTimeout, clearTimeout };
+
+async function load(relative, replacements) {
+  const source = await readFile(new URL(relative, import.meta.url), "utf8");
+  let { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } });
+  for (const [name, target] of Object.entries(replacements)) outputText = outputText.replaceAll(JSON.stringify(name), JSON.stringify(target));
+  return url(outputText);
+}
+
+const core = url(`import { readFile, stat, writeFile } from "node:fs/promises";
+export async function invoke(command, args) {
+  if (command === "read_file") return readFile(args.path, "utf8");
+  if (command === "overwrite_file") return writeFile(args.path, args.content);
+  if (command === "stat_files") return Promise.all(args.paths.map(async (path) => {
+    try { const s = await stat(path); return { path, exists: true, readable: true, mtimeMs: Math.floor(s.mtimeMs), size: s.size }; }
+    catch { return { path, exists: false, readable: false, mtimeMs: 0, size: 0 }; }
+  }));
+  return null;
+}`);
+const buildStub = url("export function seedMainChoices() {} export function syncMainChoices() {}");
+const identity = await load("../src/lib/diskIdentity.ts", {});
+const languages = await load("../src/lib/languages.ts", {});
+const solutionURL = await load("../src/store/solutionStore.ts", {
+  zustand, "./buildStore": buildStub, "../lib/languages": languages, "../lib/diskIdentity": identity, "@tauri-apps/api/core": core,
+});
+const syncURL = await load("../src/lib/editorModelSync.ts", {});
+const routingURL = await load("../src/lib/editorRouting.ts", { "../store/solutionStore": solutionURL });
+const { useSolution } = await import(solutionURL);
+const { attachEditorSync, followStore } = await import(syncURL);
+const { editorRouting } = await import(routingURL);
+
+const OLD = "pub fn ok(x: u32, y: u32) -> u32 { x + y }\n";
+const NEW = "pub fn ok(x: u32) -> u32 { x }\n";
+const SAME_SIZE = OLD.replace("x + y", "y + x");
+
+/** Whole-second time, which node's Date round trip keeps exactly (the backend reports whole milliseconds). */
+async function pin(file, offset = -60_000) {
+  const time = new Date(Math.floor(Date.now() / 1000) * 1000 + offset);
+  await utimes(file, time, time);
+  return time;
+}
+
+/** util.rs and main.rs open, main.rs active; util.rs is a clean background tab. */
+async function world() {
+  const root = await mkdtemp(join(tmpdir(), "craidd-reload-"));
+  const util = join(root, "util.rs");
+  const main = join(root, "main.rs");
+  await writeFile(util, OLD);
+  await writeFile(main, "mod util;\nfn main() { util::ok(1, 2); }\n");
+  const time = await pin(util);
+  await pin(main);
+  useSolution.setState({ tabs: [], activeFileId: null, pendingSave: null, rootPath: root });
+  await useSolution.getState().openFile(util, "util.rs");
+  await useSolution.getState().openFile(main, "main.rs");
+  return { util, main, time, cleanup: () => rm(root, { recursive: true, force: true }) };
+}
+const tab = (fileId) => useSolution.getState().tabs.find((t) => t.fileId === fileId);
+const focus = () => useSolution.getState().refreshDiskStates();   // AppShell's window-focus handler
+async function activate(fileId) {
+  useSolution.getState().setActiveFile(fileId);                   // fires refreshDiskStateFor
+  for (let i = 0; i < 20 && tab(fileId).content !== (await readFile(fileId, "utf8")); i += 1) await new Promise((r) => setTimeout(r, 5));
+}
+
+test("focus reloads a clean tab changed on disk", async () => {
+  const w = await world();
+  try {
+    await writeFile(w.util, NEW);
+    await focus();
+    assert.equal(tab(w.util).content, NEW);
+    assert.equal(tab(w.util).originalContent, NEW);
+    assert.equal(tab(w.util).dirty, false);
+    assert.equal(tab(w.util).diskState, "inSync");
+    assert.equal(tab(w.main).content, "mod util;\nfn main() { util::ok(1, 2); }\n", "an unchanged tab is left alone");
+  } finally { await w.cleanup(); }
+});
+
+test("focus reloads a clean tab whose change kept the modification time and size", async () => {
+  const w = await world();
+  try {
+    await writeFile(w.util, SAME_SIZE);
+    await utimes(w.util, w.time, w.time);
+    await focus();
+    assert.equal(tab(w.util).content, SAME_SIZE);
+    assert.equal(tab(w.util).diskState, "inSync");
+  } finally { await w.cleanup(); }
+});
+
+test("activation reloads a clean tab changed on disk, including one that kept the modification time", async () => {
+  const w = await world();
+  try {
+    await writeFile(w.util, NEW);
+    await utimes(w.util, w.time, w.time);
+    await activate(w.util);
+    assert.equal(tab(w.util).content, NEW);
+    assert.equal(tab(w.util).diskState, "inSync");
+    await writeFile(w.util, SAME_SIZE.replace("y + x", "x * y"));
+    await utimes(w.util, w.time, w.time);
+    useSolution.getState().setActiveFile(w.main);
+    await activate(w.util);
+    assert.equal(tab(w.util).content, SAME_SIZE.replace("y + x", "x * y"));
+  } finally { await w.cleanup(); }
+});
+
+test("a tab with unsaved edits is never reloaded: it keeps its buffer, is marked changed, and Save still conflicts", async () => {
+  const w = await world();
+  try {
+    useSolution.getState().updateTabContent(w.util, OLD + "// mine\n");
+    await writeFile(w.util, NEW);
+    await focus();
+    assert.equal(tab(w.util).content, OLD + "// mine\n");
+    assert.equal(tab(w.util).dirty, true);
+    assert.equal(tab(w.util).diskState, "newer");
+    await activate(w.util).catch(() => {});
+    assert.equal(tab(w.util).content, OLD + "// mine\n");
+    assert.equal(await useSolution.getState().saveFile(w.util), "conflict");
+    assert.equal(await readFile(w.util, "utf8"), NEW);
+  } finally { await w.cleanup(); }
+});
+
+test("a disk restored to the tab's text clears the changed-on-disk dot", async () => {
+  const w = await world();
+  try {
+    useSolution.getState().updateTabContent(w.util, OLD + "// mine\n");
+    await writeFile(w.util, NEW);
+    await focus();
+    assert.equal(tab(w.util).diskState, "newer");
+    await writeFile(w.util, OLD);          // restored, with a new modification time
+    await pin(w.util, -5_000);
+    await focus();
+    assert.equal(tab(w.util).diskState, "inSync", "focus clears it");
+    assert.equal(tab(w.util).content, OLD + "// mine\n", "the unsaved buffer is kept");
+    await writeFile(w.util, NEW);
+    await focus();
+    await writeFile(w.util, OLD);
+    await pin(w.util, -9_000);
+    await useSolution.getState().refreshDiskStateFor(w.util);
+    assert.equal(tab(w.util).diskState, "inSync", "activation clears it too");
+    assert.equal(await useSolution.getState().saveFile(w.util), "saved", "the restored copy is what the tab last synced");
+  } finally { await w.cleanup(); }
+});
+
+/** Stand-in Monaco models: the uri is the path, as `Uri.parse(path).toString()` gives for these paths here. */
+function fakeMonaco() {
+  const listeners = [];
+  const models = [];
+  const model = (fileId, text) => {
+    const m = { uri: { toString: () => fileId }, text, edits: 0, disposed: false,
+      getValue: () => m.text, isDisposed: () => m.disposed, setValue(v) { m.text = v; m.fire(); },
+      getFullModelRange: () => "all", pushEditOperations(_, edits) { m.edits += 1; m.text = edits[0].text; m.fire(); },
+      onDidChangeContent(fn) { m.listeners.push(fn); }, listeners: [], fire() { for (const fn of m.listeners) fn(); } };
+    models.push(m);
+    for (const fn of listeners) fn(m);
+    return m;
+  };
+  const monaco = { Uri: { parse: (path) => ({ toString: () => path }) },
+    editor: { getModels: () => models, onDidCreateModel: (fn) => { listeners.push(fn); return { dispose() {} }; },
+      onDidCreateEditor: () => ({ dispose() {} }) } };
+  return { monaco, model };
+}
+
+test("a reload reaches the tab's existing editor model as one edit, background tabs included", async () => {
+  const w = await world();
+  try {
+    const { monaco, model } = fakeMonaco();
+    const utilModel = model(w.util, OLD);
+    const mainModel = model(w.main, tab(w.main).content);
+    attachEditorSync(monaco, editorRouting(monaco));
+    const changes = [];
+    utilModel.onDidChangeContent(() => changes.push(utilModel.getValue()));   // what the LSP bridge listens to
+    await writeFile(w.util, NEW);
+    await focus();
+    assert.equal(utilModel.getValue(), NEW, "the background model follows the reload");
+    assert.equal(utilModel.edits, 1, "as one undoable edit, not setValue");
+    assert.deepEqual(changes, [NEW], "change listeners see it once");
+    assert.equal(mainModel.edits, 0);
+    // Typing is routed model → store first, so the follow finds nothing to apply.
+    mainModel.text = "typed"; mainModel.fire();
+    assert.equal(tab(w.main).content, "typed");
+    assert.equal(mainModel.edits, 0);
+  } finally { await w.cleanup(); }
+});
+
+test("followStore skips read-only tabs, disposed models and tabs whose content did not change", () => {
+  const tabs = [{ fileId: "/a.rs", content: "new" }, { fileId: "/b.rs", content: "store", readOnly: true }, { fileId: "/c.rs", content: "new" }];
+  const deps = { tabs: () => tabs, uriOf: (id) => id, update() {} };
+  const m = (id, text) => ({ uri: { toString: () => id }, text, getValue() { return this.text; }, isDisposed: () => false,
+    setValue(v) { this.text = v; } });
+  const a = m("/a.rs", "old"), b = m("/b.rs", "diverged"), c = m("/c.rs", "old"), gone = { ...m("/a.rs", "old"), isDisposed: () => true };
+  assert.equal(followStore([a, b, c, gone], deps, ["/a.rs", "/b.rs"]), 1);
+  assert.equal(a.text, "new");
+  assert.equal(b.text, "diverged", "read-only reverts are routeModelChange's job");
+  assert.equal(c.text, "old", "not in the changed set");
+});
