@@ -1166,3 +1166,32 @@ fn real_rust_analyzer_hashmap_completion_end_to_end() {
     session.stop();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// ---- A solution closed with a parked window (lifecycle probe case 4) ----
+
+#[test]
+fn a_solution_close_stops_each_of_its_window_labels_and_leaves_other_windows_running() {
+    // A parked window has no webview: nothing but the backend's solution close reaches its label.
+    let manager = super::commands::LspManager::default();
+    let root = std::env::temp_dir().to_string_lossy().into_owned();
+    let start = |label: &str| {
+        let LaunchDecision::Launch(session) = manager.window(label).registry.revalidate_and_ensure(Ok(context("child", &root))) else { panic!() };
+        assert!(session.wait_until(WAIT, |s| s.phase == Phase::Ready));
+        assert!(eventually(|| log_text(&session, "child ").is_some()));
+        let child: i32 = log_text(&session, "child ").unwrap().trim_start_matches("child ").parse().unwrap();
+        (session, child)
+    };
+    let (visible, visible_child) = start("A");
+    let (parked, parked_child) = start("B");
+    let (other, other_child) = start("C");   // another solution's window
+    // Parking is not a close: the parked window's server keeps running.
+    assert_eq!(parked.status().phase, Phase::Ready);
+    for label in ["A", "B"] { manager.close_window_solution(label); }
+    assert_clean_end(&visible, Phase::Exited, "stop");
+    assert_clean_end(&parked, Phase::Exited, "stop");
+    assert!(eventually(|| !alive(visible_child) && !alive(parked_child)), "a descendant survived the solution close");
+    assert_eq!(other.status().phase, Phase::Ready, "another solution's server is untouched");
+    assert!(alive(other_child));
+    manager.close_window_solution("C");
+    assert_clean_end(&other, Phase::Exited, "stop");
+}
