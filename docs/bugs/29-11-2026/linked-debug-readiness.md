@@ -1,7 +1,9 @@
 # Linked Debug: the Tauri client closes after 30–45 seconds
 
 **Roadmap track:** Phase 3.x debugger and linked-window reliability.
-**Status:** Cause confirmed with the debug adapter. Fix proposed, not applied.
+**Status:** Cause confirmed. Fix approved and implemented, 29 November 2026.
+It passed tests in Craidd's engine on this host. Linked Debug in the app has
+not been checked yet, so F10 is not confirmed as fixed.
 **Finding:** Fedora F10 (E11). **Baseline:** `18af390`.
 
 This affects any native (`lldb-dap`) session that never stops, not only
@@ -54,7 +56,7 @@ Scripts: [probe](evidence/linked-debug/dap-threads-probe.py),
 [control](evidence/linked-debug/held-symbols-control.py) and
 [the control's probe](evidence/linked-debug/dap-threads-probe-symbols.py).
 
-## Proposed fix
+## Approved fix
 
 1. **Sustained execution.** While waiting, the watchdog already wakes
    every 100 ms. After launch is accepted, it also checks the process
@@ -83,7 +85,38 @@ watchdog announced "running" itself, that message could arrive after a
 **Rejected:** treating `notStopped` as running, a single state check, a
 longer timeout, and removing the watchdog.
 
-## After approval
+## Results, 29 November 2026
+
+Unit tests cover the 500 ms rule and the process-state reader. The real-engine
+test, `native_sessions_with_real_lldb` (`debug_engine_tests.rs`), runs Craidd's
+own session code and the real `lldb-dap` 23.1.5 in a windowless Tauri app on
+Xvfb. It uses no WebDriver, UI harness or IDE window. `HOME` is a scratch
+folder.
+
+| Case | Result |
+| --- | --- |
+| **Native attach** to a program that never stops | Ready at 1.05 s by the new rule, with no reported stop. Still attached and running after 65 s more. After Detach, it was no longer traced and its counter kept rising |
+| **Launch** of a program that never stops | Ready at 0.90 s by the new rule, still running after 65 s more, and ended by Stop |
+| **Control: never starts** | Timed out at 30.43 s with the watchdog's message. Never reported as running, `main()` never ran, and its process was cleaned up |
+
+- **The control:** the program loads a library with `dlopen` before `main()`,
+  after launch is accepted. A local symbol server never answers the lookup for
+  that library. Craidd limits each lookup to 5 s, so a small proxy raises only
+  that limit; the adapter and Craidd's code are otherwise real. An earlier
+  version linked the library directly. LLDB then stopped before launch, so the
+  control failed in its setup and was replaced.
+- **Attach:** the test calls `start_prepared`, which the Attach dialog also
+  uses. It skips the dialog and the `attach_to_process` command. This host's
+  `ptrace_scope` is 1, so the test program allows tracing; ordinary programs
+  may refuse it.
+
+Run it from `src-tauri` (about 3 minutes):
+
+```bash
+xvfb-run -a cargo test --lib native_sessions_with_real_lldb -- --ignored --nocapture
+```
+
+## Original plan after approval
 
 - **Unit tests:** always held is never ready; a short run and then held is
   never ready; 500 ms without a held sample is ready; a held sample
@@ -99,13 +132,15 @@ longer timeout, and removing the watchdog.
 
 ## Not tested
 
-- Craidd's own Linked Debug on this host. The adapter behaviour is
-  confirmed; the 30–45 s close in the app comes from the Fedora record
-  and from reading the code.
+- Linked Debug in the app on this host, with or without the fix. The
+  30–45 s close in the app comes from the Fedora record and from reading
+  the code.
 - `lldb-dap` versions other than 23.1.5. Debian uses 19 and Mint uses 18,
   and they may answer differently. The proposed rule doesn't depend on
   which reply they give, but each lane must check it.
-- The native attach route.
+- The Attach dialog and the `attach_to_process` command.
+- Any package. Each needs rebuilding from the fix commit and retesting in
+  its own lane.
 
 ---
 

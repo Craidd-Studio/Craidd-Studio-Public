@@ -56,9 +56,23 @@ unsupported opt-in settings report the adapter's error, not an indefinite wait.
 
 Report starting between frontend acquisition and actual native execution.
 DAP launch/configuration acknowledgements establish debugger connection, not
-application readiness. Linux native process execution or an adapter stop /
-continued event provides the startup completion signal; a persistent tracing
-stop without a reported debugger stop must time out with an actionable error.
+application readiness. Sustained Linux native process execution or an adapter
+stop / continued event provides the startup completion signal; a persistent
+tracing stop without a reported debugger stop must time out with an actionable
+error.
+
+**Sustained execution** (29 November 2026,
+[record](../../bugs/29-11-2026/linked-debug-readiness.md)): after launch is
+accepted, the watchdog checks the process state every 100 ms. The program
+counts as started after at least 500 ms with no held sample; one held sample
+resets the time. Every `threads` reply, success or failure, then runs the
+readiness check, which also requires the program to be executing at that
+moment. The reply itself proves nothing: `lldb-dap` gives the same replies for
+a running program and for one held in symbol lookup. A single sample is not
+enough either, because a program runs briefly before its libraries load.
+"Running" is announced on the thread that reads adapter messages, so it stays
+in order with "paused". The 15 s and 30 s limits are unchanged.
+
 Running still means execution, not a healthy GUI. An explicit Ready URL is the
 application-readiness contract; debugger connection cannot substitute for it.
 Keep starting cancellable in White and Gold controls and in hidden sessions.
@@ -135,5 +149,5 @@ record accompanied it. Keep the specific checks above open until recorded.
 
 ---
 
-*Last updated: Phase 3.x. Author: ShinkuKira21.*
+*Last updated: Phase 3.x, 29 November 2026. Author: ShinkuKira21.*
 *This document is a design.*
