@@ -195,7 +195,10 @@ export async function publishLinkedWindow(solution: CraiddSolution | null, clnPa
       language: activeTab.monacoLanguage, content: activeTab.content.slice(0, 80_000),
       dirty: activeTab.dirty, truncated: activeTab.content.length > 80_000 } : null,
     tabs: solutionState.tabs.filter(isFileTab).map((tab) => ({ path: tab.fileId, name: tab.name, dirty: tab.dirty })),
-    output: (debug.status !== "idle" && debug.status !== "terminated" ? debug.output : build.output).slice(-16_000),
+    // After a debug run ends, its transcript (program stdout included) stays the
+    // session's output; only "debug session starting…" lives in build output.
+    output: ((debug.status !== "idle" && debug.status !== "terminated") || (build.action === "debug" && debug.output)
+      ? debug.output : build.output).slice(-16_000),
     dirtyCount: solutionState.tabs.filter(isFileTab).filter((tab) => tab.dirty).length,
     debugFrames: debug.frames,
     debugVariables: debug.variables,

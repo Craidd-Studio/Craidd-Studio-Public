@@ -26,12 +26,10 @@ export function RemoteEditorPane({ context }: { context: LinkedMember }) {
   const previewedLdiTokenRef = useRef<string | null>(null);
   const lines = useMemo(() => file?.content.split("\n") ?? [], [file?.content]);
   // This pane previews `context`'s session: only its own and All instances
-  // definitions are armed there; other sessions' definitions are inactive.
+  // definitions are shown; other sessions' definitions are listed in Debug.
   const markerLines = useMemo(() => {
-    const lines = new Map<number, boolean>();
-    for (const point of points.filter((item) => item.file === file?.path)) {
-      lines.set(point.line, (lines.get(point.line) ?? false) || activeIn(point, context.instanceId));
-    }
+    const lines = new Set<number>();
+    for (const point of points.filter((item) => item.file === file?.path && activeIn(item, context.instanceId))) lines.add(point.line);
     return lines;
   }, [points, file?.path, context.instanceId]);
   const projectPoints = useMemo(() => {
@@ -96,7 +94,7 @@ export function RemoteEditorPane({ context }: { context: LinkedMember }) {
   return <div className="flex-1 flex flex-col min-h-0 editor-surface bg-editor-bg">
     <div className="h-7 shrink-0 flex items-center gap-2 border-b border-zinc-800 bg-zinc-900 px-3 text-[11px]">
       <span className="text-blue-300 truncate" title={context.projectName}>Viewing {configName}</span>
-      <span className="text-zinc-500 shrink-0" title="Solid markers stop this session; outlined markers belong to another session">This session's breakpoints</span>
+      <span className="text-zinc-500 shrink-0" title="Markers shown here stop this session. The Debug Breakpoints list shows every session's breakpoints.">This session's breakpoints</span>
       {file ? <button type="button" onClick={() => void editHere(file.path).catch((error) => alert(`Could not open file: ${String(error)}`))}
         disabled={fileIsDirty}
         title={fileIsDirty ? "Save this file in its owning window before opening another editable copy" : "Edit in this window while controlling the hidden process"}
@@ -131,22 +129,20 @@ export function RemoteEditorPane({ context }: { context: LinkedMember }) {
         {visibleLines.map((line, offset) => {
           const lineNumber = first + offset + 1;
           const marker = markerLines.has(lineNumber);
-          const armed = markerLines.get(lineNumber) === true;
           const paused = context.pausedLine === lineNumber;
           return <div key={lineNumber} style={{ top: (lineNumber - 1) * LINE_HEIGHT, height: LINE_HEIGHT }}
             onDoubleClick={() => void editHere(file.path, lineNumber).catch((error) => alert(`Could not edit file: ${String(error)}`))}
             title="Double-click to edit this line here"
-            className={"absolute left-0 flex min-w-full whitespace-pre " + (paused ? "bg-amber-500/20" : armed ? "bg-red-950/20" : "")}
+            className={"absolute left-0 flex min-w-full whitespace-pre " + (paused ? "bg-amber-500/20" : marker ? "bg-red-950/20" : "")}
           >
-            <button type="button" title={armed ? `Remove breakpoint at line ${lineNumber}`
-              : marker ? `Another session's breakpoint · add one for this session at line ${lineNumber}`
+            <button type="button" title={marker ? `Remove breakpoint at line ${lineNumber}`
               : `Add breakpoint at line ${lineNumber}`}
               onClick={() => void useBreakpoints.getState().toggle(file.path, lineNumber,
                 { ...viewedBreakpointTarget(), instanceId: context.instanceId })
                 .catch((error) => alert(`Breakpoint failed: ${String(error)}`))}
               onContextMenu={(event) => { event.preventDefault(); setBreakpointMenu({ x: event.clientX, y: event.clientY, line: lineNumber }); }}
               className="sticky left-0 z-10 w-14 shrink-0 bg-editor-bg/95 pr-2 text-right text-zinc-600 hover:text-zinc-300"
-            >{marker && <span className={"inline-block mr-2 h-2.5 w-2.5 rounded-full " + (armed ? "bg-red-500" : "border-2 border-red-500 opacity-50")} />}{lineNumber}</button>
+            >{marker && <span className="inline-block mr-2 h-2.5 w-2.5 rounded-full bg-red-500" />}{lineNumber}</button>
             <code className="block pr-5 text-zinc-300">{line || " "}</code>
           </div>;
         })}

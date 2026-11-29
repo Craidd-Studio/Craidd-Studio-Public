@@ -230,8 +230,6 @@ select {
   border-radius: 50%;
   background: #ef4444;
 }
-/* A definition owned by another linked session: present, not armed here. */
-.craidd-breakpoint-inactive { background: transparent; border: 2px solid #ef4444; opacity: 0.55; box-sizing: border-box; }
 .craidd-paused-line { background: rgba(245, 158, 11, 0.18); }
 .craidd-breakpoint-blue { background: #3b82f6; }
 .craidd-breakpoint-dual {

@@ -312,14 +312,16 @@ Every window on that solution observes the same breakpoint definitions,
 but **activation belongs to each debugger instance**. A normal gutter click
 creates a breakpoint for the session currently viewed in that IDE window.
 Viewing Client A from another physical window shows A's active marker; Client
-B sees the definition as inactive and does not stop there. The quick menu
+B does not show A's definition and does not stop there. The quick menu
 contains Set/Delete Breakpoint here, with no instance selector. Group-wide
 scope management can live in the Breakpoints view when it is implemented.
 
-Monaco renders a solid red circle for a breakpoint active in the viewed
-session's debugger and an outlined or muted circle when the definition
-exists but is inactive there. The tooltip states whether it is active in
-the viewed session.
+Monaco renders a solid red circle only for a breakpoint active in the
+viewed session's debugger: its own or an **All instances** definition.
+Another session's definition is not drawn in the gutter or the hidden-session
+preview. An outlined marker in the gutter read as a second breakpoint (user
+testing, 29 November 2026). The tooltip names the owner: All instances or
+that session only.
 The Breakpoints view lists all definitions and lets the user change
 scope without opening every window. Two clients can also pause at the
 same breakpoint; the UI records two paused sessions rather than
@@ -682,5 +684,5 @@ Acceptance checks:
 
 ---
 
-*Last updated: Phase 3.x. Author: ShinkuKira21.*
+*Last updated: Phase 3.x, 29 November 2026. Author: ShinkuKira21.*
 *This document is a design.*

@@ -147,7 +147,7 @@ export default function DebugSidebar() {
 
       <section className="p-3">
         <div className="text-zinc-500 uppercase text-[10px] tracking-wider mb-2">Breakpoints · {listedPoints.length}</div>
-        <div className="text-zinc-500 mb-2">Each breakpoint stops only the session it belongs to, or every session when set to All instances. Outlined markers belong to another session. Click a marker to remove it, or the filename to open it.</div>
+        <div className="text-zinc-500 mb-2">Each breakpoint stops only the session it belongs to, or every session when set to All instances. The editor shows only the viewed session's breakpoints; outlined entries here belong to another session. Click a marker to remove it, or the filename to open it.</div>
         {listedPoints.length ? listedPoints.map((point) => <div key={point.file + ":" + point.line + ":" + point.scope}
           className="flex items-center gap-1 rounded hover:bg-zinc-800">
           <button type="button" onClick={() => void removeBreakpoint(point.file, point.line, point.scope)

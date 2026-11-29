@@ -46,6 +46,7 @@ export default function BottomPanel() {
   const output = useBuild((state) => state.output);
   const debugOutput = useDebug((state) => state.output);
   const debugStatus = useDebug((state) => state.status);
+  const buildAction = useBuild((state) => state.action);
   const artifact = useBuild((state) => state.artifact);
   const problems = useBuild((state) => state.problems);
   const linked = useLinkedWindows();
@@ -65,7 +66,8 @@ export default function BottomPanel() {
   const errorKeys = JSON.stringify(shownProblems.filter((problem) => problem.severity === "error")
     .map((problem) => `${problem.windowLabel}:${problem.file}:${problem.line}:${problem.column}:${problem.message}`));
   const shownOutput = remote ? formatBuildOutput(remote.output || "No output yet.")
-    : cleanOutput((["building", "starting", "running", "paused", "error"].includes(debugStatus) && debugOutput) || output || debugOutput || "No output yet.");
+    : cleanOutput(((["building", "starting", "running", "paused", "error"].includes(debugStatus) || buildAction === "debug") && debugOutput)
+      || output || debugOutput || "No output yet.");
   const outputSource = remote?.windowLabel ?? "own";
   const activeId = useBuild((state) => state.activeId);
   const changeFollow = (enabled: boolean) => { followRef.current = enabled; setFollowing(enabled); };
