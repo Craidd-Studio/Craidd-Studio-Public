@@ -146,21 +146,17 @@ test("Force still overwrites after the conflict (the dialog's Overwrite path)", 
   } finally { await w.cleanup(); }
 });
 
-test("a clean tab changed on disk with its time kept is reloaded before Run", async () => {
+test("a clean tab changed on disk with its time and size kept is reloaded before Run", async () => {
   const w = await world();
   try {
     assert.equal(await save(w.file), "saved");
-    await externalWrite(w.file, EXTERNAL + "/* same time */\n", (await stat(w.file)).mtime);
-    await useSolution.getState().refreshDiskStates();
-    assert.equal(useSolution.getState().tabs[0].diskState, "newer", "the size differs, so even the cheap check sees it");
-    await writeFile(w.file, BUFFER);  // back to what the tab holds
+    await writeFile(w.file, BUFFER);
     const same = await pin(w.file);
     await useSolution.getState().reloadTabFromDisk(w.file);
     await externalWrite(w.file, BUFFER.replace("Craidd", "elsewh"), same);  // same size, same time
-    await useSolution.getState().refreshDiskStates();
-    assert.equal(useSolution.getState().tabs[0].diskState, "inSync", "a stat-only refresh cannot see it");
     await run();
     assert.equal(useSolution.getState().tabs[0].content, BUFFER.replace("Craidd", "elsewh"), "Run's content check reloaded it");
+    assert.equal(useSolution.getState().tabs[0].dirty, false);
   } finally { await w.cleanup(); }
 });
 

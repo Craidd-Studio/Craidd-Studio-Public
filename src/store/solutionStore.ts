@@ -11,7 +11,7 @@ import type {
 } from "../types/project";
 import { languageFromFilename, monacoLanguageForFilename, projectExtensions, projectWellKnownFiles, languageMeta } from "../lib/languages";
 import { seedMainChoices, syncMainChoices } from "./buildStore";
-import { diskChanged, diskStateOf, identityOf } from "../lib/diskIdentity";
+import { checkDisk, diskChanged, identityOf, type DiskCheck, type DiskIdentity } from "../lib/diskIdentity";
 
 async function publishSavedSource(fileId: string): Promise<void> {
   window.dispatchEvent(new CustomEvent("craidd:file-saved", { detail: fileId }));
@@ -1710,21 +1710,16 @@ export const useSolution = create<SolutionState>((set, get) => ({
         { paths }
       );
       const byPath = new Map(stats.map((s) => [s.path, s]));
-      // Decided against each tab's identity as it was; a tab saved or reloaded meanwhile keeps its new state.
-      const decided = new Map<string, { identity: object; diskState: "inSync" | "deleted" | "newer" }>();
+      const checks = new Map<string, { identity: DiskIdentity; check: DiskCheck }>();
       for (const t of state.tabs) {
         const st = byPath.get(t.fileId);
         if (!st || !t.diskIdentity) continue;
-        const read = options?.verifyContent ? () => invoke<string>("read_file", { path: t.fileId }) : null;
-        decided.set(t.fileId, { identity: t.diskIdentity, diskState: await diskStateOf(t.diskIdentity, st, read) });
+        // A clean tab is always confirmed by content, so a change that keeps the time and size still reloads it.
+        const check = await checkDisk(t.diskIdentity, st, () => invoke<string>("read_file", { path: t.fileId }),
+          !t.dirty || options?.verifyContent === true);
+        checks.set(t.fileId, { identity: t.diskIdentity, check });
       }
-      set((s) => ({
-        tabs: s.tabs.map((t) => {
-          const d = decided.get(t.fileId);
-          if (!d || d.identity !== t.diskIdentity || t.diskState === d.diskState) return t;
-          return { ...t, diskState: d.diskState };
-        }),
-      }));
+      set((s) => ({ tabs: s.tabs.map((t) => applyDiskCheck(t, checks.get(t.fileId))) }));
     } catch (err) {
       logErr("refreshDiskStates failed:", err);
     }
@@ -1743,10 +1738,8 @@ export const useSolution = create<SolutionState>((set, get) => ({
       const st = stats[0];
       if (!st || !tab.diskIdentity) return;
       const identity = tab.diskIdentity;
-      const diskState = await diskStateOf(identity, st, null);
-      set((s) => ({
-        tabs: s.tabs.map((t) => (t.fileId === fileId && t.diskIdentity === identity && t.diskState !== diskState ? { ...t, diskState } : t)),
-      }));
+      const check = await checkDisk(identity, st, () => invoke<string>("read_file", { path: fileId }), !tab.dirty);
+      set((s) => ({ tabs: s.tabs.map((t) => (t.fileId === fileId ? applyDiskCheck(t, { identity, check }) : t)) }));
     } catch (err) {
       logErr("refreshDiskStateFor failed:", err);
     }
@@ -1759,6 +1752,24 @@ export const useSolution = create<SolutionState>((set, get) => ({
     return { tabs, activeFileId };
   }),
 }));
+
+/**
+ * Apply a disk check made against `identity`. A tab saved, reloaded or edited
+ * since keeps its own state. A clean tab whose disk copy changed is reloaded
+ * (its editor model and the language server follow the stored content); a
+ * tab with unsaved edits keeps its buffer and is marked changed on disk.
+ */
+function applyDiskCheck(t: EditorTab, decided: { identity: DiskIdentity; check: DiskCheck } | undefined): EditorTab {
+  if (!decided || t.readOnly || decided.identity !== t.diskIdentity) return t;
+  const { check } = decided;
+  if (check.diskState === "newer" && check.text !== undefined && check.identity && !t.dirty) {
+    return { ...t, content: check.text, originalContent: check.text, dirty: false, diskState: "inSync", diskIdentity: check.identity };
+  }
+  // The same text with a new time or size: adopt it, so the dot clears and the next stat check is exact.
+  const diskIdentity = check.diskState === "inSync" && check.identity ? check.identity : t.diskIdentity;
+  if (t.diskState === check.diskState && diskIdentity === t.diskIdentity) return t;
+  return { ...t, diskState: check.diskState, diskIdentity };
+}
 
 function parseCraidd(text: string): {
   name?: string;
