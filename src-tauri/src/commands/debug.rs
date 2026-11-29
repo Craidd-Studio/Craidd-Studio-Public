@@ -958,8 +958,13 @@ fn breakpoint_requests(private: &[Breakpoint], points: &[Breakpoint], instances:
     // Private LDI entry stops survive edits to ordinary red breakpoints but
     // are never persisted. At the same line, the private unconditional entry
     // wins over a newly-added conditional red marker.
+    // DAP carries one condition per line, taken from the first definition
+    // there: private entries, then this session's own, then All instances.
     let mut effective = private.to_vec();
-    effective.extend(super::breakpoints::active_points(points, instances));
+    let (shared, own): (Vec<_>, Vec<_>) = super::breakpoints::active_points(points, instances).into_iter()
+        .partition(|point| point.scope == super::breakpoints::ALL_INSTANCES);
+    effective.extend(own);
+    effective.extend(shared);
     let mut by_file = breakpoint_lines(&effective);
     for blue in blues {
         let lines = by_file.entry(blue.file.clone()).or_default();
@@ -2946,6 +2951,20 @@ mod tests {
         std::fs::write(root.join("CMakeLists.txt"), "project(demo)\nADD_EXECUTABLE( demo main.cpp )\n").unwrap();
         assert_eq!(cmake_targets(&root), vec!["demo"]);
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn session_requests_arm_only_its_instance_and_prefer_its_own_condition() {
+        let point = |line, scope: &str, condition: Option<&str>| Breakpoint { file: "/p/main.rs".into(), line,
+            scope: scope.into(), condition: condition.map(Into::into) };
+        let points = [point(2, "cs1", None), point(5, "all", Some("value == 1")), point(5, "cs2", Some("value == 2")),
+            point(7, "cs2", None)];
+        let lines = |instance: &str| breakpoint_requests(&[], &points, &[instance.into()], &[], &HashSet::new())[0].1["breakpoints"].clone();
+        assert_eq!(lines("cs1"), json!([{"line":2},{"line":5,"condition":"value == 1"}]));
+        assert_eq!(lines("cs2"), json!([{"line":5,"condition":"value == 2"},{"line":7}]));
+        // A file whose markers all moved to another session is cleared explicitly.
+        let cleared = breakpoint_requests(&[], &[point(2, "cs2", None)], &["cs1".into()], &[], &HashSet::from(["/p/main.rs".into()]));
+        assert_eq!(cleared[0].1["breakpoints"], json!([]));
     }
 
     #[test]
