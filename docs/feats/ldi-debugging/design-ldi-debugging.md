@@ -614,7 +614,7 @@ order. See the [DAP schema](https://github.com/microsoft/debug-adapter-protocol/
 
 | Area | Existing behavior | Narrow required change |
 | --- | --- | --- |
-| [Breakpoint storage](../../../src-tauri/src/commands/breakpoints.rs) | Normalizes scope to all; deduplicates file/line | Keep blue binding session-local initially; do not erase ordinary markers |
+| [Breakpoint storage](../../../src-tauri/src/commands/breakpoints.rs) | Scope is an owning linked instance or `all`; each debugger arms only `all` and its own (see [linked isolation](../../bugs/29-11-2026/linked-session-breakpoint-isolation.md)) | Keep blue binding session-local initially; do not erase ordinary markers |
 | [DAP handling](../../../src-tauri/src/commands/debug.rs) | Source breakpoints and stack/scopes/variables exist | Retain verified breakpoint IDs, bind exact stopped frame, read supported scalar locals |
 | [Debug transport](../../../src-tauri/src/commands/debug.rs) | One stored thread ID; controls addressed by label | Backend partner-lock checks for every A-resuming command; correct stopped-thread identity |
 | [Linked coordinator](../../../src-tauri/src/commands/linked_windows.rs) | Group membership captured at action start | Register on-demand B under ownership; invalidate late launches/releases on Stop |
@@ -992,5 +992,5 @@ adapter without terminating the origin or accepting late releases.
 
 ---
 
-*Last updated: Phase 3.x, 14 October 2026. Author(s): ShinkuKira21.*
+*Last updated: Phase 3.x, 29 November 2026. Author(s): ShinkuKira21.*
 *This document is a design.*

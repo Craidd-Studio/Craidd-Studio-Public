@@ -96,7 +96,7 @@ export function RemoteEditorPane({ context }: { context: LinkedMember }) {
   return <div className="flex-1 flex flex-col min-h-0 editor-surface bg-editor-bg">
     <div className="h-7 shrink-0 flex items-center gap-2 border-b border-zinc-800 bg-zinc-900 px-3 text-[11px]">
       <span className="text-blue-300 truncate" title={context.projectName}>Viewing {configName}</span>
-      <span className="text-zinc-500 shrink-0" title="Breakpoints are shared by every debug session in this solution">Shared breakpoints</span>
+      <span className="text-zinc-500 shrink-0" title="Solid markers stop this session; outlined markers belong to another session">This session's breakpoints</span>
       {file ? <button type="button" onClick={() => void editHere(file.path).catch((error) => alert(`Could not open file: ${String(error)}`))}
         disabled={fileIsDirty}
         title={fileIsDirty ? "Save this file in its owning window before opening another editable copy" : "Edit in this window while controlling the hidden process"}
