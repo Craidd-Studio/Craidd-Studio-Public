@@ -169,6 +169,9 @@ impl LanguageAdapter for RustAdapter {
     fn document_extensions(&self) -> &'static [&'static str] { &["rs"] }
     fn configuration_section(&self) -> &'static str { "rust-analyzer" }
     fn workspace_layout(&self, project: &ProjectRef) -> Option<(PathBuf, Vec<PathBuf>)> { self.workspace(&project.folder).ok().map(|w| (w.root, w.manifests)) }
+    /// Only `Cargo.toml`; `Cargo.lock` and other files never trigger anything (decision 33).
+    fn is_manifest(&self, path: &Path) -> bool { super::commands::is_manifest(path) }
+    fn forget(&self, folder: &Path) { RustAdapter::forget(self, folder) }
 
     fn resolve(&self, project: &ProjectRef) -> Result<ServerContext, ResolveNote> {
         let implementation = (self.tool)().map_err(ResolveNote)?;
@@ -177,12 +180,12 @@ impl LanguageAdapter for RustAdapter {
             Err(error) => (project.folder.clone(), None, vec![format!("Cargo workspace discovery failed; using the project folder ({error})")]),
         };
         Ok(ServerContext { implementation, args: vec![], root, projects: vec![project.clone()],
-            init_options: default_init_options(), env: vec![], lsp_language_id: "rust",
+            init_options: default_init_options(), env: vec![], lsp_language_id: "rust", section: "rust-analyzer",
             // Decision 17: silent workspace-load and proc-macro failures are reported this way.
             experimental: serde_json::json!({ "serverStatusNotification": true }),
             // V27: health stays `error` after a fixed manifest until the workspace reloads.
             reload_method: Some("rust-analyzer/reloadWorkspace"),
-            manifests, notes })
+            manifests, notes, launch_lines: vec![] })
     }
 }
 
@@ -210,7 +213,7 @@ mod tests {
         RustAdapter::with(|| Ok(ToolRef { path: "/usr/bin/rust-analyzer".into(), version: "test".into() }), cargo, METADATA_TIMEOUT)
     }
     fn project(folder: &Path) -> ProjectRef {
-        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "rust".into(), folder: folder.into() }
+        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "rust".into(), folder: folder.into(), build_dir: None }
     }
 
     #[test]

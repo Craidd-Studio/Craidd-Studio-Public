@@ -26,7 +26,6 @@ struct State {
 pub(crate) struct LspRegistry {
     state: Mutex<State>,
     limits: Limits,
-    section: &'static str,
 }
 
 pub(crate) enum LaunchDecision {
@@ -37,8 +36,10 @@ pub(crate) enum LaunchDecision {
 }
 
 impl LspRegistry {
-    pub(crate) fn new(limits: Limits, section: &'static str) -> Self {
-        Self { state: Mutex::new(State::default()), limits, section }
+    /// One registry per window serves every adapter; each context names its
+    /// own `workspace/configuration` section.
+    pub(crate) fn new(limits: Limits) -> Self {
+        Self { state: Mutex::new(State::default()), limits }
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> { self.state.lock().unwrap_or_else(|p| p.into_inner()) }
@@ -53,7 +54,7 @@ impl LspRegistry {
         let identity = context.identity();
         if let Some(session) = state.sessions.get(&identity) { return LaunchDecision::Attach(session.clone()); }
         let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
-        let session = Session::start(context.launch_spec(self.section), self.limits.clone(), generation);
+        let session = Session::start(context.own_launch_spec(), self.limits.clone(), generation);
         state.sessions.insert(identity, session.clone());
         LaunchDecision::Launch(session)
     }

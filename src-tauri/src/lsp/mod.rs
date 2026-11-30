@@ -20,3 +20,4 @@ mod fake_server;
 #[cfg(test)]
 mod tests;
 pub(crate) mod rust_adapter;
+pub(crate) mod clangd_adapter;
