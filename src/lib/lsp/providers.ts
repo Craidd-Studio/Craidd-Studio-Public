@@ -1,7 +1,7 @@
 import type { NegotiatedCaps } from "./protocol.ts";
 
 /** The provider kinds a session can serve (Stage 1c). */
-export type ProviderKind = "completion" | "completionResolve" | "hover" | "definition" | "references" | "documentSymbol";
+export type ProviderKind = "completion" | "completionResolve" | "hover" | "definition" | "references" | "documentSymbol" | "signatureHelp";
 
 /**
  * Whether a session may be asked for `kind`: the server negotiated it and document
@@ -12,12 +12,19 @@ export function providerAvailable(caps: NegotiatedCaps | null | undefined, kind:
   if (!caps || caps.syncUnusable) return false;
   if (kind === "completion") return caps.completion !== null;
   if (kind === "completionResolve") return caps.completion?.resolve === true;
+  if (kind === "signatureHelp") return (caps.signatureHelp ?? null) !== null;
   return caps[kind] === true;
 }
 
 /** Trigger characters the first ready session negotiated; the client hardcodes none. */
 export function triggerCharacters(caps: NegotiatedCaps | null | undefined): string[] {
   return providerAvailable(caps, "completion") ? [...caps!.completion!.triggerCharacters] : [];
+}
+
+/** Signature help's trigger and re-trigger characters, from the server; none hardcoded. */
+export function signatureCharacters(caps: NegotiatedCaps | null | undefined): { trigger: string[]; retrigger: string[] } {
+  if (!providerAvailable(caps, "signatureHelp")) return { trigger: [], retrigger: [] };
+  return { trigger: [...caps!.signatureHelp!.triggerCharacters], retrigger: [...caps!.signatureHelp!.retriggerCharacters] };
 }
 
 export interface Disposable { dispose(): void }

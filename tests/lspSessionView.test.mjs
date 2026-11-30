@@ -43,7 +43,8 @@ import {useStore} from ${JSON.stringify(zustand)};
 export function create(init){ const api=createStore(init); api.getInitialState=api.getState;
   return Object.assign((selector)=>useStore(api,selector), api); }`);
 const prefs = url(`import {create} from ${JSON.stringify(zustand)}; export const usePreferences=create(()=>({wordWrap:false,fontSize:13}));`);
-const build = url(`import {create} from ${JSON.stringify(zustand)}; export const useBuild=create(()=>({problems:[]}));`);
+const build = url(`import {create} from ${JSON.stringify(zustand)}; export const useBuild=create(()=>({problems:[],mainChoices:{build:null,run:null,debug:null},selectedProfileName:null}));
+export function resolveSpec(){ return null; }`);
 
 async function fresh() {
   instance += 1;
@@ -61,11 +62,14 @@ async function fresh() {
   const completionAccept = await load("../src/lib/lsp/completionAccept.ts", { "./completion.ts": completion });
   const hover = await load("../src/lib/lsp/hover.ts", { "./protocol.ts": protocol });
   const languages = await load("../src/lib/languages.ts", {});
+  const signatureHelp = await load("../src/lib/lsp/signatureHelp.ts", {});
+  const buildSlots = await load("../src/lib/lsp/buildSlots.ts", {});
   const store = await load("../src/store/lspStore.ts", { zustand: liveZustand });
   const bridge = await load("../src/lib/lsp/bridge.ts", {
     "@tauri-apps/api/core": core, "../../store/solutionStore": solution, "../../store/splitStore": split,
     "../../store/lspStore": store, "../languages": languages, "./documents": documents, "./diagnostics": diagnostics,
     "./pulls": pulls, "./protocol": protocol, "./metrics": metrics, "./launch": launch, "./requests.ts": requests, "./providers.ts": providersMod, "./hover.ts": hover, "./symbols.ts": symbols, "./navigation.ts": navigation, "./completion.ts": completion, "./completionAccept.ts": completionAccept,
+    "./signatureHelp.ts": signatureHelp, "./buildSlots.ts": buildSlots, "../../store/buildStore": build,
   });
   const boundary = await load("../src/components/layout/ChipBoundary.tsx", {});
   const statusBar = await load("../src/components/layout/StatusBar.tsx", {
@@ -92,12 +96,15 @@ async function started() {
   g.invoke = async (command, args) => {
     calls.push(command);
     if (command === "lsp_enabled") return true;
-    if (command === "lsp_attach") return attached;
+    if (command === "lsp_attach") { attachArgs = args; return attached; }
     return null;
   };
+  let attachArgs = null;
   await env.bridge.startupComplete();
   for (let i = 0; i < 5 && !calls.includes("lsp_attach"); i += 1) await settle();
   assert.ok(calls.includes("lsp_attach"), "the active .rs tab attaches");
+  // Stage 2 (S2-12): the attach always carries the selected CMake slots; this solution has none.
+  assert.deepEqual(attachArgs.builds, []);
   return { ...env, calls, release, deliver: (event) => g.channel.onmessage(event) };
 }
 

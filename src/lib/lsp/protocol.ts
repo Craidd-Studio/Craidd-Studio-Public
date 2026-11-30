@@ -14,6 +14,7 @@ export const isTerminal = (phase: Phase) => phase === "exited" || phase === "fai
 export interface PullCaps { identifier: string | null; interFileDependencies: boolean; workspaceDiagnostics: boolean }
 /** Validated `completionProvider`: the trigger characters come from the server, never from the client. */
 export interface CompletionCaps { triggerCharacters: string[]; resolve: boolean }
+export interface SignatureHelpCaps { triggerCharacters: string[]; retriggerCharacters: string[] }
 export interface NegotiatedCaps {
   sync: "none" | "full" | "incremental";
   syncUnusable: string | null;
@@ -24,6 +25,8 @@ export interface NegotiatedCaps {
   definition: boolean;
   references: boolean;
   documentSymbol: boolean;
+  /** Absent from a backend older than Stage 2; read as off. */
+  signatureHelp?: SignatureHelpCaps | null;
   pull: PullCaps | null;
   serverName: string | null;
   serverVersion: string | null;

@@ -1,5 +1,7 @@
 import { ProviderRequests, type ProviderReply } from "./requests.ts";
-import { ProviderRegistrations, providerAvailable, triggerCharacters, withNotice } from "./providers.ts";
+import { ProviderRegistrations, providerAvailable, signatureCharacters, triggerCharacters, withNotice } from "./providers.ts";
+import { signatureContextToLsp, signatureHelpToMonaco, type MonacoSignatureHelp } from "./signatureHelp.ts";
+import { buildSlots } from "./buildSlots.ts";
 import { ACCEPT_COMMAND, guardMultiCursor, hasSeveralCursors, registerAcceptCommand, type Entry } from "./completionAccept.ts";
 import { contextToLsp, listToMonaco, type LspItem } from "./completion.ts";
 import { hoverToMonaco } from "./hover.ts";
@@ -11,7 +13,8 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { useSolution } from "../../store/solutionStore";
 import { useSplit } from "../../store/splitStore";
 import { appendLspOutput, endedDocs, isNavigationOnly, serverName, useLsp, viewWithAttach, viewWithStatus, type LspSessionView } from "../../store/lspStore";
-import { LANGUAGES } from "../languages";
+import { LANGUAGES, monacoLanguageForFilename } from "../languages";
+import { resolveSpec, useBuild } from "../../store/buildStore";
 import { DocumentTracker, type Binding, type DocTransport } from "./documents";
 import { DiagnosticsModel, gateOpen, isAuthoritative, type Attribution, type Route } from "./diagnostics";
 import { gateOpened, PullScheduler, type PullReply, type PullReport } from "./pulls";
@@ -26,8 +29,25 @@ import { LaunchGate } from "./launch";
  * startup and session restore have finished.
  */
 
-/** Extensions some adapter treats as documents; a cheap pre-filter, routing still decides. */
-const DOCUMENT_EXTENSIONS = ["rs"];
+/** Extensions some adapter treats as documents; a cheap pre-filter, routing still decides. Stage 2 adds the `cpp`
+ * project language's extensions (clangd). */
+const DOCUMENT_EXTENSIONS = ["rs", "cpp", "cc", "cxx", "c", "h", "hpp", "hxx"];
+/**
+ * Monaco language ids providers are registered on: every Craidd language id, plus the lexer id of each document
+ * extension (`.c` and `.h` models are Monaco's `c`, not `cpp`). Providers check the model's session at call time.
+ */
+const MONACO_IDS = [...new Set([...LANGUAGES.map((l) => l.id), ...DOCUMENT_EXTENSIONS.map((ext) => monacoLanguageForFilename(`x.${ext}`))])];
+/** The Monaco language a tab's model uses, for the registrations Monaco fixes per language (trigger characters). */
+const monacoIdOf = (fileId: string) => useSolution.getState().tabs.find((t) => t.fileId === fileId)?.monacoLanguage ?? monacoLanguageForFilename(fileId);
+
+/** Each C/C++ project's selected CMake slot (S2-12); the backend validates containment. */
+function selectedBuildSlots() {
+  const { solution, rootPath, clnPath } = useSolution.getState();
+  if (!solution || !rootPath) return [];
+  const { mainChoices, selectedProfileName } = useBuild.getState();
+  try { return buildSlots(solution, mainChoices.build, (config) => resolveSpec(config, rootPath, solution, selectedProfileName, clnPath)); }
+  catch (error) { console.warn("[lsp] build slots unavailable:", error); return []; }
+}
 /** ◇ The deferred launch's maximum wait for idle time (design: "Launch trigger"). */
 export const LAUNCH_MAX_WAIT_MS = 1500;
 
@@ -373,7 +393,8 @@ function sessionCaps(fileId: string) {
 }
 
 function registerProviders(monaco: Monaco): void {
-  for (const language of LANGUAGES) {
+  for (const id of MONACO_IDS) {
+    const language = { id };
     registrations.ensure(language.id, "hover", "", () => monaco.languages.registerHoverProvider(language.id, {
       async provideHover(model: editor.ITextModel, position: Position, token: CancellationToken) {
         const fileId = fileIdOf(model);
@@ -539,6 +560,28 @@ function ensureCompletion(monaco: Monaco, languageId: string, caps: NegotiatedCa
   }));
 }
 
+/**
+ * Signature help (Stage 2, every adapter): registered per Monaco language when a ready session reports its trigger
+ * characters, re-registered only if a later session reports different ones; capability-checked per call.
+ */
+function ensureSignatureHelp(monaco: Monaco, languageId: string, caps: NegotiatedCaps | null): void {
+  if (!providerAvailable(caps, "signatureHelp")) return;
+  const { trigger, retrigger } = signatureCharacters(caps);
+  registrations.ensure(languageId, "signatureHelp", `${trigger.join("\u0000")}\u0001${retrigger.join("\u0000")}`, () => monaco.languages.registerSignatureHelpProvider(languageId, {
+    signatureHelpTriggerCharacters: trigger,
+    signatureHelpRetriggerCharacters: retrigger,
+    async provideSignatureHelp(model: editor.ITextModel, position: Position, token: CancellationToken, context: languages.SignatureHelpContext) {
+      const fileId = fileIdOf(model);
+      if (!fileId || !providerAvailable(sessionCaps(fileId), "signatureHelp")) return null;
+      const { line, character } = toLspPosition(position.lineNumber, position.column);
+      const lspContext = signatureContextToLsp({ triggerKind: context.triggerKind, triggerCharacter: context.triggerCharacter,
+        isRetrigger: context.isRetrigger, activeSignatureHelp: context.activeSignatureHelp as unknown as MonacoSignatureHelp | undefined });
+      const value = signatureHelpToMonaco(await providerRequests.request("signatureHelp", fileId, { line, character, ...lspContext }, token));
+      return value ? { value: value as unknown as languages.SignatureHelp, dispose() {} } : null;
+    },
+  }));
+}
+
 // ---- Documents and the deferred launch ----
 
 function refreshDocInfo(fileId: string): void {
@@ -555,7 +598,10 @@ async function activateBound(fileId: string): Promise<void> {
   if (caps?.syncUnusable) return;
   binding.syncKind = caps?.sync === "full" ? "full" : "incremental";
   await tracker.activate(fileId);
-  if (monacoRef) ensureCompletion(monacoRef, binding.languageId, caps ?? null);
+  if (monacoRef) {
+    ensureCompletion(monacoRef, monacoIdOf(fileId), caps ?? null);
+    ensureSignatureHelp(monacoRef, monacoIdOf(fileId), caps ?? null);
+  }
   refreshDocInfo(fileId);
   for (const scheduler of schedulers.values()) scheduler.activated(fileId);
 }
@@ -598,7 +644,7 @@ async function attachActive(reason: "idle" | "timeout"): Promise<void> {
   useLsp.setState((state) => ({ docs: { ...state.docs, [fileId]: { kind: "waiting" } } }));
   const languages = languageTable();
   let reply: AttachReply;
-  try { reply = await invoke<AttachReply>("lsp_attach", { file: fileId, solution, languages, reason }); }
+  try { reply = await invoke<AttachReply>("lsp_attach", { file: fileId, solution, languages, reason, builds: selectedBuildSlots() }); }
   catch (error) { console.warn("[lsp] attach failed:", error); return; }
   // Revalidate after the await: same solution, tab still open.
   if (key !== solutionKey || !useSolution.getState().tabs.some((t) => t.fileId === fileId)) return;
