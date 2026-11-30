@@ -210,6 +210,7 @@ pub fn run() {
             lsp::commands::lsp_pull,
             lsp::commands::lsp_cancel_pull,
             lsp::commands::lsp_hover,
+            lsp::commands::lsp_signature_help,
             lsp::commands::lsp_definition,
             lsp::commands::lsp_references,
             lsp::commands::lsp_document_symbol,

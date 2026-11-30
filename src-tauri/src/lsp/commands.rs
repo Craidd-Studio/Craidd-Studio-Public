@@ -460,6 +460,18 @@ pub(crate) async fn lsp_references(window: WebviewWindow, state: State<'_, LspMa
     run_provider(window, state, session, uri, ProviderKind::References, params).await
 }
 
+/// `trigger_kind` is the LSP value (1 invoked, 2 trigger character, 3 content change); `active` is the
+/// signature help Monaco is showing, echoed back on a re-trigger.
+#[tauri::command]
+pub(crate) async fn lsp_signature_help(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, line: u32, character: u32,
+    trigger_kind: u8, trigger_character: Option<String>, is_retrigger: bool, active: Option<Value>) -> Result<ProviderReply, String> {
+    let mut params = at(line, character);
+    params["context"] = json!({ "triggerKind": trigger_kind, "isRetrigger": is_retrigger });
+    if let (2, Some(ch)) = (trigger_kind, trigger_character) { params["context"]["triggerCharacter"] = Value::String(ch); }
+    if let Some(active) = active.filter(Value::is_object) { params["context"]["activeSignatureHelp"] = active; }
+    run_provider(window, state, session, uri, ProviderKind::SignatureHelp, params).await
+}
+
 /// `trigger_kind` is the LSP value (1 invoked, 2 trigger character, 3 re-trigger for an incomplete list).
 #[tauri::command]
 pub(crate) async fn lsp_completion(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, line: u32, character: u32,
