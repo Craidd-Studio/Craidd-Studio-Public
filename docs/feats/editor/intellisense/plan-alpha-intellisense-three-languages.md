@@ -37,7 +37,7 @@ Implementation evidence, test results, known limitations, and any decision that 
 |---|---|---|
 | Stage 1 | Rust, rust-analyzer | Implemented; not accepted; gates open ([Rust plan](plan-alpha-readiness-lsp-rust.md)) |
 | Stage 2 | C and C++, clangd | Design approved (29 November 2026); implementation on `feat/lsp-stage-2-clangd`; probes recorded in [results-lsp-stage-2-probes.md](results-lsp-stage-2-probes.md) |
-| Stage 3 | C#, server not chosen | Comparison in progress: [note](note-lsp-csharp-server-comparison.md); design waits for it |
+| Stage 3 | C#, server not chosen | Comparison from web sources, no server run ([note](note-lsp-csharp-server-comparison.md)); draft [design](design-lsp-stage-3-csharp.md), unapproved |
 | Consolidation | All three | Not started |
 
 ## What this plan does not do

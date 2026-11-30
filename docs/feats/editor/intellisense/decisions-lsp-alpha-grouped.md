@@ -1,6 +1,6 @@
 # Register: grouped non-blocking decisions for the Alpha MVP (Rust, C/C++, C#)
 
-[Alpha plan, three languages](plan-alpha-intellisense-three-languages.md) · [Stage 1 design](design-lsp-stage-1-rust.md) · [Stage 2 design](design-lsp-stage-2-clangd.md) · [Stage 2 probes](results-lsp-stage-2-probes.md) · [C# comparison](note-lsp-csharp-server-comparison.md)
+[Alpha plan, three languages](plan-alpha-intellisense-three-languages.md) · [Stage 1 design](design-lsp-stage-1-rust.md) · [Stage 2 design](design-lsp-stage-2-clangd.md) · [Stage 2 probes](results-lsp-stage-2-probes.md) · [C# comparison](note-lsp-csharp-server-comparison.md) · [Stage 3 design](design-lsp-stage-3-csharp.md)
 
 **Status:** Draft register, started 30 November 2026. It **decides nothing and accepts nothing.** It exists so the architect reviews non-blocking decisions together, not one at a time while implementation runs. "Defer" in this file means "not now"; it never means accepted, and every item keeps its status in its source document.
 
@@ -49,10 +49,12 @@ Approved as recommended on 29 November 2026 except where marked. The first three
 
 | # | Decision | Source | Owner | Blocks Alpha? | State |
 |---|---|---|---|---|---|
-| S-1 | **Which server:** Microsoft's Roslyn language server or `csharp-ls` | [C# comparison](note-lsp-csharp-server-comparison.md) | Documentation | **Yes for C# work**: the server choice precedes the C# design | Open; the comparison is incomplete (web sources were not available in this pass) |
+| S-1 | **Which server:** Microsoft's Roslyn language server or `csharp-ls` | [C# comparison](note-lsp-csharp-server-comparison.md) | Documentation | **Yes for C# work**: the server choice precedes the C# design | Open. The comparison is from web sources, no server run; provisional lean `csharp-ls`, Roslyn the alternative ([design S3-1](design-lsp-stage-3-csharp.md)) |
 | S-2 | **Amend philosophy A8** ("Roslyn does not ship a first-class LSP server") | Comparison, "A8 re-check" | Documentation | No | Replacement wording proposed in the note, not applied |
 | S-3 | **Minimum dotnet SDK, and the host's broken install** (SDK 10.0.114 present, only runtime 11.0.0, so `dotnet --version` fails). Whether Craidd's usable check should treat a failing `dotnet` as "missing". | Comparison, host note; toolchain catalog (`csharp` has `sdk` and `debugger` roles, no `language_server`) | Implementation | No | Open |
 | S-4 | **Project loading:** `.sln` versus project list from the `.cln` (`ServerContext.projects`); restore on open | Comparison | Documentation | No | Open; depends on S-1 |
+| S-6 | **Post-initialize hook** for Roslyn's `solution/open` and `project/open`, built only if Roslyn is chosen | [Stage 3 design S3-4](design-lsp-stage-3-csharp.md) | Implementation | No | Proposed; depends on S-1 |
+| S-7 | **Restore:** Craidd never runs `dotnet restore`; name it in the Alpha notes | Stage 3 design S3-5 | Documentation | No | Proposed |
 | S-5 | **Per-language switch for C#**, conditional on R-1 | Decision 61 | Documentation | No | Conditional |
 
 ---
