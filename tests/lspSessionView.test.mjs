@@ -281,7 +281,7 @@ test("closing the solution clears the ended sessions' Monaco markers on every mo
   assert.match(bridge, /diagnostics\.clearSession\(generation\); clearSessionMarkers\(generation\);/);
 });
 
-test("Save As: the old path's model loses the markers the store cleared, though no tab maps to it any more (IDE run N3)", async () => {
+test("Save As: the old path's model loses the markers the store cleared, though no tab maps to it any more (IDE run N3)", async (t) => {
   globalThis.requestAnimationFrame ??= (run) => setTimeout(run, 0);
   const env = await started();
   const COPY = "/lab/fx/src/main_copy.rs";
@@ -304,6 +304,8 @@ test("Save As: the old path's model loses the markers the store cleared, though 
   assert.ok(set.some(([path, owner, n]) => path === FILE && owner === "lsp:1:push" && n === 1), "the marker was shown on the original");
   // Save As: the tab moves to the copy; the old path's model stays alive with no tab.
   const { useSolution } = await import(solution);
+  const original = useSolution.getState();
+  t.after(() => useSolution.setState({ tabs: original.tabs, activeFileId: original.activeFileId }));
   useSolution.setState((state) => ({ tabs: state.tabs.map((t) => ({ ...t, fileId: COPY, name: "main_copy.rs" })), activeFileId: COPY }));
   set.length = 0;
   // The server clears the old path after didClose.
@@ -347,4 +349,56 @@ test("close then reopen: a closed tab's model follows the store, and the reopene
   await frame();
   assert.deepEqual(set, [["lsp:1:push", 1]]);
   assert.deepEqual(env.lsp.useLsp.getState().problems.map((p) => p.message ?? p.diagnostic?.message), ["new"], "Problems agrees");
+});
+
+const PROVISIONAL = { missing: "compile_commands.json in /lab/c/app/build", consequence: "clangd is guessing the compiler flags, so its diagnostics are provisional",
+  fix: "Turn on the export in the project: set(CMAKE_EXPORT_COMPILE_COMMANDS ON) in CMakeLists.txt; then Build the selected configuration and press ↻ Restart" };
+
+test("no compilation database: the chip is amber with ⚠, says what is missing and how to fix it, and offers ↻ Restart (IDE run N1)", async () => {
+  const env = await started();
+  env.release({ ...reply(status("ready", 1)), provisional: PROVISIONAL });
+  await settle();
+  env.deliver(batch({ ...status("ready", 2), workspaceReady: true }));
+  const html = renderToStaticMarkup(createElement(env.StatusBar));
+  assert.match(html, /text-amber-400/, "a warning state, not plain grey");
+  assert.match(html, /provisional ⚠/);
+  assert.match(html, /title="Diagnostics are provisional\. Missing compile_commands\.json in \/lab\/c\/app\/build: clangd is guessing/, "the first line of the detail");
+  assert.match(html, /CMAKE_EXPORT_COMPILE_COMMANDS/);
+  assert.match(html, /Restart rust-analyzer/, "the restart that picks up a new database is offered");
+  assert.equal(env.lsp.useLsp.getState().sessions[1].provisional.missing, PROVISIONAL.missing, "kept on the session view");
+  assert.deepEqual(env.lsp.provisionalNotices(env.lsp.useLsp.getState().sessions).map((n) => n.generation), [1], "one Problems notice");
+  // A later reply without the flag (a database appeared after ↻ Restart) clears it.
+  env.lsp.useLsp.setState((state) => ({ sessions: { ...state.sessions, 1: env.lsp.viewWithAttach(state.sessions[1], { generation: 1, server: "s", version: "v", root: "r", notes: [], status: status("ready", 3) }) } }));
+  assert.equal(env.lsp.useLsp.getState().sessions[1].provisional, null);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(env.StatusBar)), /provisional/);
+  assert.equal(env.lsp.restartOffered("ready", "ok", null, PROVISIONAL), true);
+  assert.equal(env.lsp.restartOffered("ready", "ok", null, null), false);
+  // An ended session's notice goes away with it.
+  env.deliver(batch(status("exited", 4)));
+  env.lsp.useLsp.setState((state) => ({ sessions: { ...state.sessions, 1: { ...state.sessions[1], provisional: PROVISIONAL } } }));
+  assert.deepEqual(env.lsp.provisionalNotices(env.lsp.useLsp.getState().sessions), []);
+});
+
+test("a provisional session's markers carry a provisional source; severity stays the server's (IDE run N1)", async () => {
+  globalThis.requestAnimationFrame ??= (run) => setTimeout(run, 0);
+  const env = await started();
+  env.release({ ...reply(status("ready", 1)), provisional: PROVISIONAL });
+  await settle();
+  const markers = [];
+  const noop = () => ({ dispose() {} });
+  const model = { uri: { toString: () => FILE }, isDisposed: () => false, onDidChangeContent: noop, onWillDispose: noop,
+    getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" };
+  env.bridge.attachMonaco({
+    editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, registerCommand: noop,
+      setModelMarkers: (m, owner, list) => markers.push(...list) },
+    languages: new Proxy({}, { get: () => noop }),
+    Uri: { parse: (text) => ({ toString: () => text }) },
+  });
+  const error = { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 9 } }, severity: 1, message: "'shared.h' file not found", source: "clang" };
+  env.deliver({ session: 1, batch: { status: null, events: [{ kind: "diagnostics", uri: `file://${FILE}`, version: 1, diagnostics: [error] }], logs: [], droppedLogs: 0 } });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(markers.length, 1);
+  assert.equal(markers[0].source, "clang · provisional");
+  assert.equal(markers[0].severity, 8, "an error stays an error: nothing real is hidden");
+  assert.equal(env.lsp.provisionalSource(undefined), "language server · provisional");
 });

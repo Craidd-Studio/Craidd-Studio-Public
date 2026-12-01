@@ -2,6 +2,12 @@ import { create } from "zustand";
 import type { LspProblem } from "../lib/lsp/diagnostics";
 import type { StatusRecord } from "../lib/lsp/protocol";
 
+/**
+ * The session runs without the project information it needs (clangd with no compilation database), so its
+ * diagnostics are guesses. From the attach reply; shown on the chip, in Problems and on each marker's source.
+ */
+export interface Provisional { missing: string; consequence: string; fix: string }
+
 /** What the language server is doing for one session, as the status chip shows it. */
 export interface LspSessionView {
   generation: number;
@@ -14,6 +20,8 @@ export interface LspSessionView {
   progress: Record<string, string>;
   /** Set when consecutive pulls fail; cleared by the next accepted report. */
   pullDegraded: string | null;
+  /** Present when this session's diagnostics are provisional (IDE run N1). */
+  provisional?: Provisional | null;
 }
 
 /** The attach reply's part of a session view; only the reply carries these. */
@@ -24,6 +32,7 @@ export interface SessionDescription {
   root: string;
   notes: string[];
   status: StatusRecord;
+  provisional?: Provisional | null;
 }
 
 /**
@@ -42,6 +51,7 @@ export function viewWithStatus(current: LspSessionView | undefined, generation: 
 export function viewWithAttach(current: LspSessionView | undefined, reply: SessionDescription): LspSessionView {
   return {
     ...current, generation: reply.generation, server: reply.server, version: reply.version, root: reply.root, notes: reply.notes,
+    provisional: reply.provisional ?? null,
     status: current?.status ?? reply.status, progress: current?.progress ?? {}, pullDegraded: current?.pullDegraded ?? null,
   };
 }
@@ -128,8 +138,26 @@ export function serverName(view: LspSessionView): string {
  * file-watcher failure is recorded (decision 28: Restart clears it).
  * Generic health "warning" keeps the bar quiet.
  */
-export function restartOffered(state: ChipState, health: string | undefined | null, watcherWarning?: string | null): boolean {
-  return state === "crashed" || state === "failed" || state === "stopped" || state === "unresponsive" || health === "error" || Boolean(watcherWarning);
+export function restartOffered(state: ChipState, health: string | undefined | null, watcherWarning?: string | null, provisional?: Provisional | null): boolean {
+  // A provisional session is fixed outside the server (export the database, build) and then needs a restart to pick it up.
+  return state === "crashed" || state === "failed" || state === "stopped" || state === "unresponsive" || health === "error" || Boolean(watcherWarning)
+    || Boolean(provisional);
+}
+
+/** The label a provisional session's diagnostics carry, in markers and in Problems: never shown as authoritative. */
+export function provisionalSource(source: string | undefined | null): string {
+  return `${source || "language server"} · provisional`;
+}
+
+/** The live sessions whose diagnostics are provisional, for the Problems notice; one entry per session. */
+export function provisionalNotices(sessions: Record<number, LspSessionView>): { generation: number; name: string; provisional: Provisional }[] {
+  return Object.values(sessions).filter((view) => view.provisional && !["exited", "crashed", "failed", "shuttingDown"].includes(view.status.phase))
+    .map((view) => ({ generation: view.generation, name: serverName(view), provisional: view.provisional! }));
+}
+
+/** One line naming what is missing, what it means and how to fix it. */
+export function provisionalText(provisional: Provisional): string {
+  return `Missing ${provisional.missing}: ${provisional.consequence}. To fix: ${provisional.fix}.`;
 }
 
 export function chipLabel(state: ChipState, name: string): string {

@@ -1,7 +1,7 @@
 import { useSolution } from "../../store/solutionStore";
 import { usePreferences } from "../../store/preferencesStore";
 import { useBuild } from "../../store/buildStore";
-import { chipLabel, chipState, restartOffered, serverName, useLsp } from "../../store/lspStore";
+import { chipLabel, chipState, provisionalText, restartOffered, serverName, useLsp } from "../../store/lspStore";
 import { restartSession, showLspOutput } from "../../lib/lsp/bridge";
 import ChipBoundary from "./ChipBoundary";
 
@@ -33,10 +33,12 @@ function LanguageServerChip({ fileId }: { fileId: string | null }) {
   const warn = health && health.health !== "ok" ? health : null;
   const watcher = view.status.watcherWarning;
   const colour = state === "crashed" || state === "failed" || warn?.health === "error" ? "text-red-400"
-    : state === "unresponsive" || warn || watcher || view.pullDegraded ? "text-amber-400"
+    : state === "unresponsive" || warn || watcher || view.pullDegraded || view.provisional ? "text-amber-400"
     : state === "ready" ? "text-zinc-400" : "text-blue-400";
   const detail = [
     // Absent until the attach reply is merged (see `viewWithStatus`): show the phase only.
+    // IDE run N1: first, so it is the line a hover shows before anything else.
+    view.provisional ? `Diagnostics are provisional. ${provisionalText(view.provisional)}` : null,
     view.server ? `${view.server} (${view.version})` : `Phase: ${view.status.phase}`, view.root ? `Root: ${view.root}` : null,
     view.status.phase === "ready" ? (watcher ? `File watching failed (changes on disk may be missed): ${watcher}` : "File watching: server-side") : null,
     view.status.terminalReason ? `Ended: ${view.status.terminalReason}` : null,
@@ -47,9 +49,9 @@ function LanguageServerChip({ fileId }: { fileId: string | null }) {
   ].filter(Boolean).join("\n");
   return <span className="flex items-center gap-1">
     <button type="button" onClick={showLspOutput} title={detail} className={`${colour} hover:text-zinc-200`}>
-      {info.alias ? `${name}: alias` : chipLabel(state, name)}{view.status.readyFallback ? " (no status)" : ""}{warn || watcher ? " ⚠" : ""}
+      {info.alias ? `${name}: alias` : chipLabel(state, name)}{view.status.readyFallback ? " (no status)" : ""}{view.provisional ? " · provisional" : ""}{warn || watcher || view.provisional ? " ⚠" : ""}
     </button>
-    {restartOffered(state, health?.health, watcher) && <button type="button" title={`Restart ${name}`} aria-label={`Restart ${name}`}
+    {restartOffered(state, health?.health, watcher, view.provisional) && <button type="button" title={`Restart ${name}`} aria-label={`Restart ${name}`}
       onClick={() => void restartSession(info.session).catch((error) => console.warn("[lsp] restart failed:", error))}
       className="text-zinc-400 hover:text-zinc-100">↻ Restart</button>}
   </span>;

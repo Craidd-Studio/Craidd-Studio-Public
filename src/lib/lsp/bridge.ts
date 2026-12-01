@@ -12,7 +12,7 @@ import type { editor, languages, Position, CancellationToken, Uri, IRange, IPosi
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { useSolution } from "../../store/solutionStore";
 import { useSplit } from "../../store/splitStore";
-import { appendLspOutput, endedDocs, isNavigationOnly, serverName, useLsp, viewWithAttach, viewWithStatus, type LspSessionView } from "../../store/lspStore";
+import { appendLspOutput, endedDocs, isNavigationOnly, provisionalSource, serverName, useLsp, viewWithAttach, viewWithStatus, type LspSessionView, type Provisional } from "../../store/lspStore";
 import { LANGUAGES, monacoLanguageForFilename } from "../languages";
 import { resolveSpec, useBuild } from "../../store/buildStore";
 import { DocumentTracker, type Binding, type DocTransport } from "./documents";
@@ -54,6 +54,8 @@ export const LAUNCH_MAX_WAIT_MS = 1500;
 interface AttachRouted {
   kind: "routed"; session: number; uri: string; canonical: string; languageId: string; projectId: string; projectName: string;
   launched: boolean; server: string; version: string; root: string; notes: string[]; status: StatusRecord;
+  /** Absent from a backend before the IDE-run fixes. */
+  provisional?: Provisional | null;
 }
 type AttachReply = AttachRouted | { kind: "notRouted" | "skipped" | "unavailable"; reason: string } | { kind: "disabled" };
 
@@ -231,11 +233,13 @@ function setMarkers(session: number, uri: string, route: Route): void {
   const model = modelForUri(uri);
   if (!monaco || !model) return;
   metrics.markerCall();
+  // IDE run N1: a provisional session's markers say so in their source; severity is the server's, unchanged.
+  const provisional = Boolean(useLsp.getState().sessions[session]?.provisional);
   monaco.editor.setModelMarkers(model, `lsp:${session}:${route}`, diagnostics.get(session, uri, route).map((item) => ({
     ...toMonacoRange(item.range),
     severity: MARKER_SEVERITY[item.severity ?? 1] ?? 8,
     message: item.message,
-    source: item.source,
+    source: provisional ? provisionalSource(item.source) : item.source,
     code: typeof item.code === "object" ? String(item.code.value) : item.code === undefined ? undefined : String(item.code),
     tags: item.tags?.filter((t) => t === 1 || t === 2),
     relatedInformation: item.relatedInformation?.map((r) => ({ resource: monaco.Uri.parse(r.location.uri), message: r.message, ...toMonacoRange(r.location.range) })),
@@ -667,7 +671,7 @@ async function attachActive(reason: "idle" | "timeout"): Promise<void> {
   if (reply.launched) metrics.launched(reason);
   // The Channel's first status batch can arrive before this reply and create the view: merge, never skip.
   useLsp.setState((state) => ({ sessions: { ...state.sessions, [reply.session]: viewWithAttach(state.sessions[reply.session], {
-    generation: reply.session, server: reply.server, version: reply.version, root: reply.root, notes: reply.notes, status: reply.status }) } }));
+    generation: reply.session, server: reply.server, version: reply.version, root: reply.root, notes: reply.notes, status: reply.status, provisional: reply.provisional ?? null }) } }));
   const binding: Binding = { session: reply.session, uri: reply.uri, canonical: reply.canonical, languageId: reply.languageId,
     projectId: reply.projectId, projectName: reply.projectName, syncKind: "incremental" };
   tracker.bind(fileId, binding);
