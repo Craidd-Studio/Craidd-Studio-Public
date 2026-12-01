@@ -4,7 +4,7 @@
 
 **Roadmap track:** Phase 3 language intelligence, Stage 3. See the [current roadmap](../../../roadmaps/Roadmap-v0.0.4A.md).
 
-**Status:** **Draft for the architect.** It proposes; it decides nothing. **No code is written.** The server is **not chosen**: the [comparison](note-lsp-csharp-server-comparison.md) is from web sources only and no C# server has been run. Stage 1 is not accepted, and under the [three-language directive](plan-alpha-intellisense-three-languages.md) Rust's open gates do not gate this stage.
+**Status:** **Draft for the architect.** It proposes; it decides nothing. **No code is written, and none starts until the architect has approved both this design and the V-S probe results** (1 December 2026 directive). The server is **not chosen**: the [comparison](note-lsp-csharp-server-comparison.md) is from web sources only and no C# server has been run. Stage 1 is not accepted, and under the [three-language directive](plan-alpha-intellisense-three-languages.md) Rust's open gates do not gate this stage.
 
 **Applies to:** C# projects, through a language server from the user's own install.
 
@@ -13,7 +13,7 @@
 ## Where things stand
 
 - Stage 1 (Rust) is implemented and not accepted. Stage 2 (C and C++) has an approved design and an implementation leg; its adapter added `ServerContext.args`, per-file language id, a build-directory input and signature help as a capability-checked provider.
-- This host cannot run a C# server: `dotnet` is at `/usr/bin/dotnet`, but the SDK (10.0.114) lacks a matching runtime (only 11.0.0), so `dotnet --version` fails. Every capability claim below is therefore **labelled by source** in the comparison, and **V-S probes must run before code is called done.**
+- This host cannot run a C# server as it stands: the SDK (10.0.14 from the official repo) and the runtime (11.0.0 from the AUR `-bin` packages) are mismatched, so `dotnet --version` fails; `DOTNET_ROLL_FORWARD=Major` makes the CLI start. Cause and fix are in the [host note](note-lsp-csharp-server-comparison.md#host-note-the-dotnet-blocker-verified-1-december-2026). Every capability claim below is therefore **labelled by source** in the comparison, and **V-S probes must run before code is called done.**
 
 ## How sure each claim is
 
@@ -74,6 +74,25 @@ Fake-server tests reuse Stage 1's harness: launch args, the post-`initialized` h
 | V-S7 | Closing the window or killing the server leaves no `dotnet` or server child (as G6) | Release blockers |
 | V-S8 | A `.cs` file outside any project; a symlinked path (as V-C11) | Identity |
 
+## What the probes would download (needs the architect's permission; nothing downloaded)
+
+V-S1 and V-S2 need both servers from NuGet. **Nothing has been downloaded.** For the architect's approval:
+
+| Item | From | Rough size (Unchecked; from package pages, confirm before approving) | Installed to |
+|---|---|---|---|
+| `csharp-ls` (.NET tool, framework-dependent) | `https://api.nuget.org/v3/index.json`, package `csharp-ls` | Tens of MB with its dependencies (Roslyn assemblies) | `<scratch>/cs-tools/csharp-ls/` |
+| `roslyn-language-server` (.NET tool, prerelease) and its `roslyn-language-server.linux-x64` platform package | same source | Likely 50 to 100 MB or more (it bundles the Roslyn host) | `<scratch>/cs-tools/roslyn/` |
+| Any reference pack the restore asks for (for example `Microsoft.AspNetCore.App.Ref` for a lab project, seen on this host) | same source | Tens of MB | `<scratch>/nuget/` |
+
+**Where and how.** A throwaway scratch folder only, **never** `~/.dotnet/tools` or the global tool path:
+- `dotnet tool install --tool-path <scratch>/cs-tools/<name> <package> [--prerelease]`
+- With `DOTNET_CLI_HOME=<scratch>/home` and `NUGET_PACKAGES=<scratch>/nuget`, so the user's `~/.dotnet`, `~/.nuget` and PATH are untouched, and no `dotnet workload` or `dotnet new` template install runs.
+- Deleted when the probes end.
+
+**Prerequisite.** `dotnet` must run first: either the user applies the fix in the [host note](note-lsp-csharp-server-comparison.md#host-note-the-dotnet-blocker-verified-1-december-2026), or the probes run with `DOTNET_ROLL_FORWARD=Major` (CLI start verified; tool install **Unchecked**), or they run in a VM lane.
+
+**Not downloaded or run:** NuGet package restore of a lab solution beyond the above, any VS Code extension, any `dotnet workload`.
+
 ## Not in Stage 3
 
 Razor, `.csx`, Unity and Visual Studio-specific projects, source generators' output as editable files, decompiled-source navigation, solution-wide analyzers beyond the server's defaults, any NuGet or `dotnet` command run by Craidd, and the debugger (separate role). Per the directive, performance tuning and advanced features wait for consolidation.
@@ -93,5 +112,5 @@ Each carries the recommendation put to the architect. All are **proposed, none a
 
 ---
 
-*Last updated: Phase 3 (Stage 3 C# design drafted for the architect, 30 November 2026). Author: ShinkuKira21*
+*Last updated: Phase 3 (Stage 3 C# design drafted for the architect, 1 December 2026). Author: ShinkuKira21*
 *This document is a design.*

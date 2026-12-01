@@ -38,6 +38,8 @@ Approved as recommended on 29 November 2026 except where marked. The first three
 | C-5 | **S2-15 header diagnostics.** Rely on clangd. An error inside a function body in an unopened header stays hidden until the header is opened. Name it in the Alpha notes? | Stage 2 S2-15 (approved: rely on clangd); probe V-C5 | Documentation | No | Approved as recommended; the probe shows the hidden-error case |
 | C-6 | **A broken compilation database gives the user no message.** Only a line on stderr; the file falls back to guessed flags and shows false "file not found" errors. Surface it in the chip or Problems? | Probe V-C6 (partial); server-health rule | Implementation | No | New finding; no decision yet |
 | C-7 | **The "inferred command" note** (the chip note for a header) appears only at `--log=info`. At the design's `--log=error` it is not emitted, so it needs Craidd's own logic or a log level. | Probe V-C4 (partial) | Implementation | No | New finding |
+| C-14 | **Missing-compile-database UX, chip.** How the chip warning looks and what it says when no `compile_commands.json` is found (the design's banner case): wording, colour, whether it names the next step | Stage 2 design (compilation database); Implementation, this is theirs to make | Implementation | No | Implementation decision; for review |
+| C-15 | **Missing-compile-database UX, provisional diagnostics.** How diagnostics produced with guessed flags are marked (probe: 6 false "file not found" errors on a project with no database) so users do not trust them as real errors | Probe features run on `proj-nodb`; same | Implementation | No | Implementation decision; for review |
 | C-8 | **Build-slot fallback** when the selected Build configuration targets a different project | Implementation, `feat/lsp-stage-2-clangd` (`c8b52a8..197bb62`) | Implementation | No | Implementation decision; for review |
 | C-9 | **Headers are sent as `cpp`**, even in C projects | Same | Implementation | No | Implementation decision; for review |
 | C-10 | **One leading word before "clangd version" is accepted** by the usable check | Same | Implementation | No | Implementation decision; for review |
@@ -51,7 +53,7 @@ Approved as recommended on 29 November 2026 except where marked. The first three
 |---|---|---|---|---|---|
 | S-1 | **Which server:** Microsoft's Roslyn language server or `csharp-ls` | [C# comparison](note-lsp-csharp-server-comparison.md) | Documentation | **Yes for C# work**: the server choice precedes the C# design | Open. The comparison is from web sources, no server run; provisional lean `csharp-ls`, Roslyn the alternative ([design S3-1](design-lsp-stage-3-csharp.md)) |
 | S-2 | **Amend philosophy A8** ("Roslyn does not ship a first-class LSP server") | Comparison, "A8 re-check" | Documentation | No | Replacement wording proposed in the note, not applied |
-| S-3 | **Minimum dotnet SDK, and the host's broken install** (SDK 10.0.114 present, only runtime 11.0.0, so `dotnet --version` fails). Whether Craidd's usable check should treat a failing `dotnet` as "missing". | Comparison, host note; toolchain catalog (`csharp` has `sdk` and `debugger` roles, no `language_server`) | Implementation | No | Open |
+| S-3 | **Minimum dotnet SDK, and a failing `dotnet`** (this host: official SDK 10.0.14 with AUR runtime 11.0.0; cause and fix in the [host note](note-lsp-csharp-server-comparison.md#host-note-the-dotnet-blocker-verified-1-december-2026)). Whether Craidd's usable check should run `dotnet --version` and treat a failure as "not usable" (design S3-6 recommends yes). | Comparison, host note; toolchain catalog (`csharp` has `sdk` and `debugger` roles, no `language_server`) | Implementation | No | Open |
 | S-4 | **Project loading:** `.sln` versus project list from the `.cln` (`ServerContext.projects`); restore on open | Comparison | Documentation | No | Open; depends on S-1 |
 | S-6 | **Post-initialize hook** for Roslyn's `solution/open` and `project/open`, built only if Roslyn is chosen | [Stage 3 design S3-4](design-lsp-stage-3-csharp.md) | Implementation | No | Proposed; depends on S-1 |
 | S-7 | **Restore:** Craidd never runs `dotnet restore`; name it in the Alpha notes | Stage 3 design S3-5 | Documentation | No | Proposed |
@@ -68,5 +70,5 @@ Approved as recommended on 29 November 2026 except where marked. The first three
 
 ---
 
-*Last updated: Phase 3 (register started, 30 November 2026). Author: ShinkuKira21*
+*Last updated: Phase 3 (register started, 1 December 2026). Author: ShinkuKira21*
 *This document is a register.*

@@ -27,6 +27,15 @@ The architect's words, as relayed:
 5. Defer non-blocking performance work, advanced functionality and architectural refinements until all three languages are functional.
 6. Group non-blocking architectural decisions for review, not one interruption at a time: see the [grouped register](decisions-lsp-alpha-grouped.md).
 
+## Second directive, 1 December 2026
+
+The architect's words, as relayed: "For C#, continue documentation and investigation, but do not begin implementation until I have reviewed and approved the proposed design and the language server probe results. Resolve or document the existing `dotnet` environment blocker. Do not expand the agreed Alpha feature scope. The priority is reliability, consistency and readiness across Rust, C/C++ and C#. … Keep implementation changes on their respective branches pending review. Do not consolidate or release prematurely."
+
+- **No C# code** until the architect approves **both** the [Stage 3 design](design-lsp-stage-3-csharp.md) and the V-S probe results. The probes themselves wait for the architect's permission to download the servers (what, from where, how large and where it would be installed is written in the design).
+- **The Alpha scope is frozen.** Nothing is added to the agreed features. New ideas go to the [register](decisions-lsp-alpha-grouped.md).
+- **Fix branches stay separate until review.** Nothing is consolidated, merged or released ahead of the consolidation leg.
+- **The `dotnet` blocker** is diagnosed and documented in the [host note](note-lsp-csharp-server-comparison.md#host-note-the-dotnet-blocker-verified-1-december-2026), with a fix the user can run. It is not fixed by this lane.
+
 ## How each leg ends
 
 Implementation evidence, test results, known limitations, and any decision that genuinely needs the architect.
@@ -46,5 +55,5 @@ It does not change the Rust plan's conditions, mark any gate, or approve decisio
 
 ---
 
-*Last updated: Phase 3 (three-language directive recorded, 30 November 2026). Author: ShinkuKira21*
+*Last updated: Phase 3 (three-language directive recorded, 1 December 2026). Author: ShinkuKira21*
 *This document is a plan.*

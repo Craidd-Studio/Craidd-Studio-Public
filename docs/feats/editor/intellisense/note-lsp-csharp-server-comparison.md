@@ -6,11 +6,41 @@
 
 **Labels.** **Verified** = run or read on this host. **Docs** = a source page or source file seen in search results (package pages, the Roslyn source listing, README text); stronger than a snippet from a third party, weaker than a read. **Third-party** = a plugin or wrapper project describing the server. **Unchecked** = not looked at.
 
-## Host note (Verified)
+## Host note: the `dotnet` blocker (Verified, 1 December 2026)
 
-- `dotnet` is at `/usr/bin/dotnet`. The SDK is 10.0.114, and the only runtime installed is 11.0.0, so `dotnet --version` fails (the SDK wants runtime 10.0.14). No repair was made.
-- Neither `roslyn-language-server` nor `csharp-ls` is installed, so no `initialize` probe was possible. **Nothing in the capability rows below was measured.**
-- For Craidd this is itself a finding: a `dotnet` that exists but fails is a likely real-world state, and the usable check (Stage 1, decision on the toolchain role) should treat a failing `dotnet --version` as "not usable". See S-3 in the [register](decisions-lsp-alpha-grouped.md).
+Diagnosed read-only. Nothing was installed or changed; every test used a scratch folder with `DOTNET_CLI_HOME`, `NUGET_PACKAGES` and an empty NuGet source pointed there.
+
+**What fails.** `dotnet --version` prints "You must install or update .NET to run this application", naming the framework `Microsoft.NETCore.App` **10.0.14** and finding only **11.0.0**. `dotnet --list-sdks` and `--list-runtimes` still work (`10.0.114`; runtimes 11.0.0).
+
+**Exact cause.** The SDK and the runtime come from **different pacman packages with different major versions**:
+
+| Package | Version | Origin | Installed |
+|---|---|---|---|
+| `dotnet-sdk` | 10.0.14.sdk114-2 | official `extra` | 12 Nov 2026 |
+| `dotnet-targeting-pack` | 10.0.14.sdk114-2 | official `extra` | 12 Nov 2026 |
+| `dotnet-host-bin` | 11.0.0.sdk100-1 | AUR `dotnet-core-bin`, built by `yay` | 13 Nov 2026 |
+| `dotnet-runtime-bin` | 11.0.0.sdk100-1 | same | 13 Nov 2026 |
+| `aspnet-runtime-bin` | 11.0.0.sdk100-1 | same | 13 Nov 2026 |
+
+How it arose (from `/var/log/pacman.log`): the user had the **10.0.14 AUR `-bin` runtime and host** next to the official 10.0.14 SDK (that matched). On 13 November a `yay` update installed the AUR `dotnet-core-bin` **11.0.0** host, runtime and ASP.NET runtime. `dotnet-sdk` requires only `dotnet-runtime` without a version, and the `-bin` package provides `dotnet-runtime=11.0.0`, so pacman accepted the upgrade. The SDK 10 host (`dotnet.dll`) wants runtime 10.0.14 exactly and does not roll forward by default. This is an AUR-versus-official version skew, not a corrupt install. No `dotnet-sdk-11` package is installed.
+
+**Does roll-forward work around it? Partly.**
+- `DOTNET_ROLL_FORWARD=Major dotnet --version` prints `10.0.114` (so does `LatestMajor`). Verified. The CLI starts.
+- `dotnet new console --no-restore` works (the template is local).
+- **A build does not complete offline.** `dotnet restore` fails with `NU1101: Unable to find package Microsoft.AspNetCore.App.Ref`. The `packs` folder holds only `Microsoft.NETCore.App.Ref` and the apphost; the official `aspnet-targeting-pack` is not installed. A fresh restore would therefore download the missing reference pack from NuGet, which I did not do (a download needs the architect's permission). So "roll-forward gets `dotnet` running" is verified; "builds a console project" is **not** verified.
+- A tool run from NuGet (`dotnet tool install`) uses restore too, so whether the C# servers can be installed under roll-forward is **Unchecked**.
+
+**Fix the user could run (not run by this lane; it changes the system).** Replace the AUR 11.0.0 runtime packages with the official 10.0.14 ones, so every .NET package is the same version:
+
+```bash
+sudo pacman -S --needed dotnet-host dotnet-runtime aspnet-runtime aspnet-targeting-pack
+```
+
+Check first: `-bin` and official packages conflict in places (the official packages declare `Conflicts With: dotnet-runtime-10.0`, and the AUR packages provide `dotnet-runtime=11.0.0`), so pacman may ask to remove `dotnet-host-bin`, `dotnet-runtime-bin` and `aspnet-runtime-bin`, and say yes only to that. Afterwards `dotnet --version` should print `10.0.114`. Whether anything else on this machine needs the 11.0.0 runtime is **Unchecked**; Craidd's own toolchain does not.
+
+**Alternative: run the probes in a VM lane.** The Ubuntu, Mint, Debian and Fedora lanes have their own `dotnet`, so V-S1 and V-S2 can run there without touching this host. They still need a download (below), and the lane's own `dotnet` version is **Unchecked**.
+
+**For Craidd's usable check.** On this host `dotnet` exists, fails, and `dotnet --list-sdks` still succeeds. The check must run `dotnet --version`, not just look for the binary, or it will offer a toolchain that cannot run (register S-3).
 
 ## A8 re-check
 
@@ -66,5 +96,5 @@ A machine with a working `dotnet` (the host's SDK and runtime do not match), the
 
 ---
 
-*Last updated: Phase 3 (comparison from web sources, 30 November 2026; no server run). Author: ShinkuKira21*
+*Last updated: Phase 3 (comparison from web sources, 1 December 2026; no server run). Author: ShinkuKira21*
 *This document is a note.*
