@@ -6,7 +6,7 @@
 
 **Labels.** **Verified** = run or read on this host. **Docs** = a source page or source file seen in search results (package pages, the Roslyn source listing, README text); stronger than a snippet from a third party, weaker than a read. **Third-party** = a plugin or wrapper project describing the server. **Unchecked** = not looked at.
 
-## Host note: the `dotnet` blocker (Verified, 1 December 2026)
+## Host note: the `dotnet` blocker (Verified, 1 December 2026; fixed by the user the same day)
 
 Diagnosed read-only. Nothing was installed or changed; every test used a scratch folder with `DOTNET_CLI_HOME`, `NUGET_PACKAGES` and an empty NuGet source pointed there.
 
@@ -40,7 +40,25 @@ sudo pacman -Rdd dotnet-runtime-bin aspnet-runtime-bin dotnet-host-bin
 sudo pacman -S --needed dotnet-host dotnet-runtime aspnet-runtime aspnet-targeting-pack
 ```
 
-Run them back to back; between them `dotnet-sdk` has no runtime. Afterwards `dotnet --version` should print `10.0.114` (**Unchecked until run**). Whether anything else on this machine needs the 11.0.0 runtime is **Unchecked**; Craidd's own toolchain does not. If the user wants .NET 11 instead, the other route is an AUR 11.0.0 SDK, which this lane did not look for.
+Run them back to back; between them `dotnet-sdk` has no runtime. Whether anything else on this machine needs the 11.0.0 runtime is **Unchecked**; Craidd's own toolchain does not. If the user wants .NET 11 instead, the other route is an AUR 11.0.0 SDK, which this lane did not look for.
+
+**Result after the user ran both commands (1 December 2026, re-checked read-only).**
+- `pacman -Q` now shows the official `10.0.14.sdk114-2` for `dotnet-sdk`, `dotnet-targeting-pack`, `dotnet-host`, `dotnet-runtime`, `aspnet-runtime` and `aspnet-targeting-pack`. No `-bin` package remains.
+- `/usr/bin/dotnet --version` prints `10.0.114`. Runtimes: `Microsoft.NETCore.App 10.0.14` and `Microsoft.AspNetCore.App 10.0.14`. **Verified.**
+- A scratch `dotnet new console`, `dotnet restore` (against an empty source, so no download) and `dotnet build` succeed (0 warnings, 0 errors), and the built `lab.dll` prints "Hello, World!". **Verified**, in the scratch folder, no roll-forward variable set. The earlier `NU1101` is gone because `aspnet-targeting-pack` now provides the reference pack.
+- So the blocker is **resolved on this host**. Whether `dotnet tool install` works here is still untested, because it downloads (see the design's download list).
+
+**A second `dotnet` on this machine: `~/.dotnet` (not changed by this lane).** A separate Microsoft-script install sits in `~/.dotnet`: SDK `9.0.100`, runtime `9.0.0`. `~/.bashrc` (lines 11 to 14, duplicated) sets `DOTNET_ROOT=$HOME/.dotnet` and appends `~/.dotnet` and `~/.dotnet/tools` to the **end** of `PATH`. Which one wins:
+
+| Context | `dotnet` found | `DOTNET_ROOT` | Result |
+|---|---|---|---|
+| Login shell (`bash -lc`) | `/usr/bin/dotnet`, then `/usr/share/dotnet/dotnet`, then `~/.dotnet/dotnet` | `/usr/share/dotnet` | `10.0.114` |
+| Interactive shell (`bash -ic`, reads `.bashrc`) | same order on `PATH` | **`/home/skira24/.dotnet`** | `/usr/bin/dotnet` still wins the lookup |
+| Craidd (`find_executable`, `toolchain.rs`) | first match on the process `PATH`, plus `~/.cargo/bin`; the desktop's `PATH` seen here has `/usr/share/dotnet` before any `~/.dotnet` | whatever the process inherited | `/usr/bin/dotnet` first, so `10.0.114` |
+
+The earlier `9.0.100` came from a command line where `/usr/share/dotnet` had no runtime and the search reached the `~/.dotnet` copy. **Two risks remain, both Unchecked:**
+1. **`DOTNET_ROOT` in an interactive shell points at the old 9.0 install.** A C# server installed as a .NET tool starts through an apphost that reads `DOTNET_ROOT`, so from a terminal it would look for runtime 10 in `~/.dotnet` (only 9.0.0 there). `csharp-ls` needs the .NET 10 SDK on the newest page. If a probe or a Craidd-launched server inherits that variable, it can fail with the same "install or update .NET" message. Craidd should pass the server a `DOTNET_ROOT` that matches the resolved `dotnet`, or not inherit one (a Stage 3 design question, S3-9).
+2. **Craidd's discovery is a first-match-on-`PATH` rule,** so which copy it finds depends on how the app was launched. The toolchain role should show the resolved path and version, which it does, and the usable check should run that exact binary.
 
 **Alternative: run the probes in a VM lane.** The Ubuntu, Mint, Debian and Fedora lanes have their own `dotnet`, so V-S1 and V-S2 can run there without touching this host. They still need a download (below), and the lane's own `dotnet` version is **Unchecked**.
 

@@ -13,7 +13,7 @@
 ## Where things stand
 
 - Stage 1 (Rust) is implemented and not accepted. Stage 2 (C and C++) has an approved design and an implementation leg; its adapter added `ServerContext.args`, per-file language id, a build-directory input and signature help as a capability-checked provider.
-- This host cannot run a C# server as it stands: the SDK (10.0.14 from the official repo) and the runtime (11.0.0 from the AUR `-bin` packages) are mismatched, so `dotnet --version` fails; `DOTNET_ROLL_FORWARD=Major` makes the CLI start. Cause and fix are in the [host note](note-lsp-csharp-server-comparison.md#host-note-the-dotnet-blocker-verified-1-december-2026). Every capability claim below is therefore **labelled by source** in the comparison, and **V-S probes must run before code is called done.**
+- This host's `dotnet` was broken (official SDK 10.0.14 with an AUR 11.0.0 runtime) and **was fixed by the user on 1 December 2026**: `dotnet --version` prints `10.0.114` and a scratch console project builds and runs. Cause, fix, result and a second `~/.dotnet` install (SDK 9.0.100, and a `DOTNET_ROOT` in interactive shells that points at it) are in the [host note](note-lsp-csharp-server-comparison.md#host-note-the-dotnet-blocker-verified-1-december-2026). No C# server is installed yet. Every capability claim below is therefore **labelled by source** in the comparison, and **V-S probes must run before code is called done.**
 
 ## How sure each claim is
 
@@ -89,7 +89,7 @@ V-S1 and V-S2 need both servers from NuGet. **Nothing has been downloaded.** For
 - With `DOTNET_CLI_HOME=<scratch>/home` and `NUGET_PACKAGES=<scratch>/nuget`, so the user's `~/.dotnet`, `~/.nuget` and PATH are untouched, and no `dotnet workload` or `dotnet new` template install runs.
 - Deleted when the probes end.
 
-**Prerequisite.** `dotnet` must run first: either the user applies the fix in the [host note](note-lsp-csharp-server-comparison.md#host-note-the-dotnet-blocker-verified-1-december-2026), or the probes run with `DOTNET_ROLL_FORWARD=Major` (CLI start verified; tool install **Unchecked**), or they run in a VM lane.
+**Prerequisite, now met on this host:** `dotnet` runs (`10.0.114`). The probes must run with `DOTNET_ROOT=/usr/share/dotnet` set explicitly, so the interactive-shell `DOTNET_ROOT` (the old `~/.dotnet` 9.0 install) is not inherited. Tool install under that setting is **Unchecked**. A VM lane remains the alternative.
 
 **Not downloaded or run:** NuGet package restore of a lab solution beyond the above, any VS Code extension, any `dotnet workload`.
 
@@ -109,6 +109,7 @@ Each carries the recommendation put to the architect. All are **proposed, none a
 6. **S3-6. Failing `dotnet`.** Treat a failing `dotnet --version` as "not usable" (as on this host). Recommend **yes**.
 7. **S3-7. Per-language switch** (Stage 1 decision 61, unapproved). Conditional: a C# row only if 61 is approved. `CRAIDD_LSP=0` already covers all languages. Recommend **same default as Rust and C/C++**.
 8. **S3-8. Philosophy A8.** Replace the wording with the proposed text in the comparison note. Recommend **yes, after S3-1**.
+9. **S3-9. `DOTNET_ROOT` for the server.** Launch the server with a `DOTNET_ROOT` that matches the resolved `dotnet`, not the inherited value (on this host an interactive shell points it at a 9.0 install). Recommend **yes**, and record it in the configuration identity.
 
 ---
 
