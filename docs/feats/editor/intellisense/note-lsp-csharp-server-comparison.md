@@ -30,13 +30,17 @@ How it arose (from `/var/log/pacman.log`): the user had the **10.0.14 AUR `-bin`
 - **A build does not complete offline.** `dotnet restore` fails with `NU1101: Unable to find package Microsoft.AspNetCore.App.Ref`. The `packs` folder holds only `Microsoft.NETCore.App.Ref` and the apphost; the official `aspnet-targeting-pack` is not installed. A fresh restore would therefore download the missing reference pack from NuGet, which I did not do (a download needs the architect's permission). So "roll-forward gets `dotnet` running" is verified; "builds a console project" is **not** verified.
 - A tool run from NuGet (`dotnet tool install`) uses restore too, so whether the C# servers can be installed under roll-forward is **Unchecked**.
 
-**Fix the user could run (not run by this lane; it changes the system).** Replace the AUR 11.0.0 runtime packages with the official 10.0.14 ones, so every .NET package is the same version:
+**Fix the user could run (not run by this lane; it changes the system).** Replace the AUR 11.0.0 runtime packages with the official 10.0.14 ones, so every .NET package is the same version. **A single `pacman -S` does not work:** it was tried on 1 December 2026 and failed with "removing dotnet-host-bin breaks dependency 'dotnet-host>=11.0.0' required by dotnet-runtime-bin". The three AUR packages depend on each other, and the official `dotnet-runtime` and `aspnet-runtime` declare no conflict with them (the AUR ones only conflict with the 11.0.0 versions), so pacman can only remove the host. They have to go in one transaction, ignoring dependency checks, and the official ones installed right after:
+
+```bash
+sudo pacman -Rdd dotnet-runtime-bin aspnet-runtime-bin dotnet-host-bin
+```
 
 ```bash
 sudo pacman -S --needed dotnet-host dotnet-runtime aspnet-runtime aspnet-targeting-pack
 ```
 
-Check first: `-bin` and official packages conflict in places (the official packages declare `Conflicts With: dotnet-runtime-10.0`, and the AUR packages provide `dotnet-runtime=11.0.0`), so pacman may ask to remove `dotnet-host-bin`, `dotnet-runtime-bin` and `aspnet-runtime-bin`, and say yes only to that. Afterwards `dotnet --version` should print `10.0.114`. Whether anything else on this machine needs the 11.0.0 runtime is **Unchecked**; Craidd's own toolchain does not.
+Run them back to back; between them `dotnet-sdk` has no runtime. Afterwards `dotnet --version` should print `10.0.114` (**Unchecked until run**). Whether anything else on this machine needs the 11.0.0 runtime is **Unchecked**; Craidd's own toolchain does not. If the user wants .NET 11 instead, the other route is an AUR 11.0.0 SDK, which this lane did not look for.
 
 **Alternative: run the probes in a VM lane.** The Ubuntu, Mint, Debian and Fedora lanes have their own `dotnet`, so V-S1 and V-S2 can run there without touching this host. They still need a download (below), and the lane's own `dotnet` version is **Unchecked**.
 
