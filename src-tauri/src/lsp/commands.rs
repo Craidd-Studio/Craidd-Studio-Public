@@ -176,6 +176,8 @@ pub(crate) enum AttachReply {
         session: u64, uri: String, canonical: String, language_id: String,
         project_id: String, project_name: String, launched: bool,
         server: String, version: String, root: String, notes: Vec<String>, status: StatusRecord,
+        /// Present when the session's diagnostics are guesses (IDE run N1).
+        provisional: Option<super::adapter::Provisional>,
     },
     /// Not an error and no warning: this file has no language server.
     NotRouted { reason: String },
@@ -221,9 +223,10 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
         reference.build_dir = build_dir;
         let mut context = adapter.resolve(&reference);
         if let (Ok(c), Some(note)) = (&mut context, build_note) { c.notes.push(note); }
-        let (notes, server, version, root, language_id, launch_lines) = match &context {
+        let (notes, server, version, root, language_id, launch_lines, provisional) = match &context {
             Ok(c) => (c.notes.clone(), c.implementation.path.display().to_string(), c.implementation.version.clone(),
-                c.root.display().to_string(), adapter.language_id(&path).unwrap_or(c.lsp_language_id).to_string(), c.launch_lines.clone()),
+                c.root.display().to_string(), adapter.language_id(&path).unwrap_or(c.lsp_language_id).to_string(), c.launch_lines.clone(),
+                c.provisional.clone()),
             Err(note) => return Ok((AttachReply::Unavailable { reason: note.0.clone() }, None)),
         };
         let identity = context.as_ref().ok().map(|c| c.identity());
@@ -242,7 +245,7 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
         Ok((AttachReply::Routed {
             session: generation, uri: file_uri(&path), canonical, language_id,
             project_id: project.id.clone(), project_name: project.name.clone(), launched,
-            server, version, root, notes, status: session.status(),
+            server, version, root, notes, status: session.status(), provisional,
         }, launched.then_some((session, launch_lines))))
     }).await.map_err(|e| e.to_string())??;
     if let (AttachReply::Routed { session: generation, launched: true, .. }, Some((session, launch_lines))) = &reply {
@@ -706,9 +709,12 @@ mod tests {
             session: 1, uri: "u".into(), canonical: "c".into(), language_id: "rust".into(), project_id: "p".into(),
             project_name: "n".into(), launched: true, server: "s".into(), version: "v".into(), root: "r".into(),
             notes: vec![], status: StatusRecord::new(1),
+            provisional: Some(super::super::adapter::Provisional { missing: "m".into(), consequence: "c".into(), fix: "f".into() }),
         };
+        let provisional = serde_json::to_value(&routed).unwrap()["provisional"].clone();
+        assert_eq!(provisional, serde_json::json!({"missing": "m", "consequence": "c", "fix": "f"}));
         assert_eq!(keys(routed), ["canonical", "kind", "languageId", "launched", "notes", "projectId", "projectName",
-            "root", "server", "session", "status", "uri", "version"]);
+            "provisional", "root", "server", "session", "status", "uri", "version"]);
         let value = serde_json::to_value(AttachReply::NotRouted { reason: "r".into() }).unwrap();
         assert_eq!(value, serde_json::json!({"kind": "notRouted", "reason": "r"}));
         assert_eq!(keys(AttachReply::Skipped { reason: "r".into() }), ["kind", "reason"]);

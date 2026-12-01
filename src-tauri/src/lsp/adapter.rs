@@ -44,7 +44,17 @@ pub(crate) struct ServerContext {
     /// Lines written to Output when this context launches a server, for
     /// example which compilers clangd may query (S2-5).
     pub launch_lines: Vec<String>,
+    /// Set when the server runs without the project information it needs,
+    /// so its diagnostics are guesses (clangd without a compilation
+    /// database). Not part of the identity.
+    pub provisional: Option<Provisional>,
 }
+
+/// What is missing, what that means for the diagnostics, and how to fix it;
+/// shown on the chip, in Problems and on each marker's source.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Provisional { pub missing: String, pub consequence: String, pub fix: String }
 
 /// Non-fatal: the file opens, it just has no intelligence, and the reason
 /// is shown in the language-server status.
@@ -145,7 +155,7 @@ mod tests {
 
     fn context(path: &str, version: &str, root: &str, options: Value) -> ServerContext {
         ServerContext { implementation: ToolRef { path: path.into(), version: version.into() }, args: vec![], root: root.into(),
-            projects: vec![], init_options: options, env: vec![], lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![] }
+            projects: vec![], init_options: options, env: vec![], lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
     }
 
     #[test]

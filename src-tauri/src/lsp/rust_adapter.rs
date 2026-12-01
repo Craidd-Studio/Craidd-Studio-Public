@@ -185,7 +185,7 @@ impl LanguageAdapter for RustAdapter {
             experimental: serde_json::json!({ "serverStatusNotification": true }),
             // V27: health stays `error` after a fixed manifest until the workspace reloads.
             reload_method: Some("rust-analyzer/reloadWorkspace"),
-            manifests, notes, launch_lines: vec![] })
+            manifests, notes, launch_lines: vec![], provisional: None })
     }
 }
 

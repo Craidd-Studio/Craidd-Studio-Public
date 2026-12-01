@@ -53,7 +53,11 @@ pub(crate) fn contained_build_dir(cwd: &Path, args: &[String]) -> Result<PathBuf
 }
 
 fn read_capped(path: &Path, cap: u64) -> Result<Vec<u8>, String> {
-    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let file = std::fs::File::open(path).map_err(|e| match e.kind() {
+        // IDE run N2: name the file, never a bare OS error.
+        std::io::ErrorKind::NotFound => format!("{} does not exist", path.display()),
+        _ => format!("{} could not be read ({e})", path.display()),
+    })?;
     if file.metadata().map_err(|e| e.to_string())?.len() > cap { return Err(format!("{} is larger than {} bytes", path.display(), cap)); }
     let mut bytes = vec![];
     file.take(cap + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
@@ -64,7 +68,9 @@ fn read_capped(path: &Path, cap: u64) -> Result<Vec<u8>, String> {
 /// `CMAKE_HOME_DIRECTORY` from `<build>/CMakeCache.txt` (S2-11). An internal
 /// CMake entry, so every failure is an `Err` the caller turns into a note.
 pub(crate) fn cmake_home(build: &Path) -> Result<PathBuf, String> {
-    let bytes = read_capped(&build.join("CMakeCache.txt"), CACHE_MAX_BYTES)?;
+    let cache = build.join("CMakeCache.txt");
+    let bytes = read_capped(&cache, CACHE_MAX_BYTES).map_err(|why| if cache.exists() { why }
+        else { format!("{} does not exist; the build directory has not been configured yet", cache.display()) })?;
     let text = String::from_utf8_lossy(&bytes);
     let value = text.lines()
         .find_map(|line| line.strip_prefix("CMAKE_HOME_DIRECTORY:").and_then(|rest| rest.split_once('=')).map(|(_, v)| v.trim()))
@@ -191,13 +197,17 @@ impl LanguageAdapter for ClangdAdapter {
         let implementation = (self.tool)().map_err(ResolveNote)?;
         let mut notes = vec![];
         let mut launch_lines = vec![];
+        let mut provisional = None;
         // S2-9: errors only; the bounded stderr ring is the fallback.
         let mut args = vec!["--log=error".to_string()];
 
         // Server root (S2-11): the CMake source directory, else the project folder.
         let root = match project.build_dir.as_deref().map(cmake_home) {
             Some(Ok(home)) => home,
-            Some(Err(why)) => { notes.push(format!("Using the project folder as the clangd root ({why})")); project.folder.clone() }
+            Some(Err(why)) => {
+                notes.push(format!("The clangd root is the project folder {}, because the CMake source directory could not be read: {why}", project.folder.display()));
+                project.folder.clone()
+            }
             None => project.folder.clone(),
         };
 
@@ -231,6 +241,18 @@ impl LanguageAdapter for ClangdAdapter {
                     None => {
                         notes.push(format!("No compilation database found {place}; clangd uses a generic fallback command. {EXPORT_HINT}"));
                         launch_lines.push(format!("[clangd] no compilation database found; {EXPORT_HINT}"));
+                        // IDE run N1: the diagnostics that follow are guesses; the frontend marks them so and says how to fix it.
+                        provisional = Some(super::adapter::Provisional {
+                            missing: match build {
+                                Some(b) => format!("compile_commands.json in {}", b.display()),
+                                None => "compile_commands.json (no CMake Build configuration is selected for this project)".into(),
+                            },
+                            consequence: "clangd is guessing the compiler flags, so its diagnostics (for example 'file not found' on project headers) are provisional".into(),
+                            fix: match build {
+                                Some(_) => "Turn on the export in the project: set(CMAKE_EXPORT_COMPILE_COMMANDS ON) in CMakeLists.txt, or -DCMAKE_EXPORT_COMPILE_COMMANDS=ON in your preset or cache; then Build the selected configuration and press ↻ Restart".into(),
+                                None => "Select a CMake Build configuration for this project in the toolbar, turn on CMAKE_EXPORT_COMPILE_COMMANDS in the project, Build it, then press ↻ Restart".into(),
+                            },
+                        });
                     }
                 }
             }
@@ -241,7 +263,7 @@ impl LanguageAdapter for ClangdAdapter {
             implementation, args, root, projects: vec![project.clone()],
             init_options: json!({}), env: vec![], lsp_language_id: "cpp", section: "clangd",
             // clangd has no serverStatus or reload extension (V-C6): the hooks stay off.
-            experimental: Value::Null, reload_method: None, manifests: None, notes, launch_lines,
+            experimental: Value::Null, reload_method: None, manifests: None, notes, launch_lines, provisional,
         })
     }
 }
@@ -326,9 +348,14 @@ mod tests {
         assert_eq!(context.args, vec!["--log=error".to_string()]);
         assert!(context.notes.iter().any(|n| n.contains("CMAKE_EXPORT_COMPILE_COMMANDS=ON")), "{:?}", context.notes);
         assert!(!ws.0.join("compile_flags.txt").exists() && !ws.0.join("out/compile_commands.json").exists(), "nothing is created");
+        let provisional = context.provisional.clone().expect("no database anywhere: diagnostics are provisional");
+        assert!(provisional.missing.contains("compile_commands.json") && provisional.missing.contains(&build.display().to_string()), "{provisional:?}");
+        assert!(provisional.fix.contains("CMAKE_EXPORT_COMPILE_COMMANDS") && provisional.fix.contains("Restart"), "{provisional:?}");
+        assert!(!context.notes.iter().any(|n| n.contains("os error")), "{:?}", context.notes);
         assert_eq!(tree(&ws.0), before);
         let none = adapter().resolve(&project(&ws.0, None)).unwrap();
         assert!(none.notes[0].contains("no CMake build directory is selected"), "{:?}", none.notes);
+        assert!(none.provisional.as_ref().is_some_and(|p| p.fix.starts_with("Select a CMake Build configuration")), "{:?}", none.provisional);
     }
 
     #[test]
@@ -350,7 +377,10 @@ mod tests {
         let ws = dir("root");
         let build = ws.0.join("build");
         std::fs::create_dir_all(&build).unwrap();
-        assert!(cmake_home(&build).is_err(), "absent");
+        let absent = cmake_home(&build).unwrap_err();
+        assert!(absent.contains("CMakeCache.txt does not exist") && absent.contains("not been configured yet") && !absent.contains("os error"), "{absent}");
+        let unconfigured = cmake_home(&ws.0.join("never-built")).unwrap_err();
+        assert!(unconfigured.contains("never-built/CMakeCache.txt does not exist"), "names the file and path: {unconfigured}");
         write(build.join("CMakeCache.txt"), "CMAKE_BUILD_TYPE:STRING=Debug\n");
         assert!(cmake_home(&build).unwrap_err().contains("no CMAKE_HOME_DIRECTORY"));
         cache(&build, "relative/src");
@@ -361,7 +391,8 @@ mod tests {
         assert!(cmake_home(&build).unwrap_err().contains("larger than"));
         let context = adapter().resolve(&project(&ws.0, Some(&build))).unwrap();
         assert_eq!(context.root, ws.0);
-        assert!(context.notes.iter().any(|n| n.starts_with("Using the project folder as the clangd root")), "{:?}", context.notes);
+        let note = context.notes.iter().find(|n| n.starts_with("The clangd root is the project folder")).unwrap_or_else(|| panic!("{:?}", context.notes));
+        assert!(note.contains(&ws.0.display().to_string()) && note.contains("larger than"), "says what happens instead and why: {note}");
     }
 
     #[test]
