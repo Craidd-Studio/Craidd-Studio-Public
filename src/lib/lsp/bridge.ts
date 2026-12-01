@@ -80,6 +80,18 @@ function modelFor(fileId: string): editor.ITextModel | null {
   return model && !model.isDisposed() ? model : null;
 }
 
+/**
+ * The live model for a document uri, whether or not a tab still maps to it. Markers mirror the diagnostics store per
+ * uri, so they must reach a model that has lost its tab: Save As moves the tab to the new path but leaves the old
+ * path's model alive (the editor keeps models by path), and a closed tab's model is reused when the file reopens.
+ * Looking the model up only through a tab left the old model with markers the store no longer had (IDE run N3).
+ */
+function modelForUri(uri: string): editor.ITextModel | null {
+  const tab = useSolution.getState().tabs.find((t) => fileUri(t.fileId) === uri);
+  if (tab) return modelFor(tab.fileId);
+  return uri.startsWith("file://") ? modelFor(uriToPath(uri)) : null;
+}
+
 /** The tab a model belongs to; a model with no tab (a diff, say) is never registered. */
 function fileIdOf(model: editor.ITextModel): string | null {
   const monaco = monacoRef;
@@ -216,8 +228,7 @@ const MARKER_SEVERITY = [8, 8, 4, 2, 1];
 
 function setMarkers(session: number, uri: string, route: Route): void {
   const monaco = monacoRef;
-  const fileId = useSolution.getState().tabs.find((tab) => fileUri(tab.fileId) === uri)?.fileId;
-  const model = fileId ? modelFor(fileId) : null;
+  const model = modelForUri(uri);
   if (!monaco || !model) return;
   metrics.markerCall();
   monaco.editor.setModelMarkers(model, `lsp:${session}:${route}`, diagnostics.get(session, uri, route).map((item) => ({
@@ -254,8 +265,7 @@ function clearSessionDiagnostics(session: number): void {
   publishProblems();
   if (!monaco) return;
   for (const uri of uris) {
-    const fileId = useSolution.getState().tabs.find((tab) => fileUri(tab.fileId) === uri)?.fileId;
-    const model = fileId ? modelFor(fileId) : null;
+    const model = modelForUri(uri);
     if (model) for (const route of ["push", "pull"]) monaco.editor.setModelMarkers(model, `lsp:${session}:${route}`, []);
   }
 }

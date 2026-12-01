@@ -280,3 +280,71 @@ test("closing the solution clears the ended sessions' Monaco markers on every mo
   const bridge = await readFile(new URL("../src/lib/lsp/bridge.ts", import.meta.url), "utf8");
   assert.match(bridge, /diagnostics\.clearSession\(generation\); clearSessionMarkers\(generation\);/);
 });
+
+test("Save As: the old path's model loses the markers the store cleared, though no tab maps to it any more (IDE run N3)", async () => {
+  globalThis.requestAnimationFrame ??= (run) => setTimeout(run, 0);
+  const env = await started();
+  const COPY = "/lab/fx/src/main_copy.rs";
+  const set = [];
+  const noop = () => ({ dispose() {} });
+  const makeModel = (path) => ({ path, uri: { toString: () => path }, isDisposed: () => false, onDidChangeContent: noop, onWillDispose: noop });
+  const models = new Map([[FILE, makeModel(FILE)], [COPY, makeModel(COPY)]]);
+  const monaco = {
+    editor: { getModels: () => [...models.values()], getModel: (uri) => models.get(uri.toString()) ?? null, onDidCreateModel: noop,
+      registerEditorOpener: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([m.path, owner, markers.length]) },
+    languages: new Proxy({}, { get: () => noop }),
+    Uri: { parse: (text) => ({ toString: () => text }) },
+  };
+  env.bridge.attachMonaco(monaco);
+  env.deliver({ session: 1, batch: { status: status("ready", 3), events: [], logs: [], droppedLogs: 0 } });
+  const uri = `file://${FILE}`;
+  const error = { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 2 } }, severity: 1, message: "Expected unqualified-id", source: "clang" };
+  env.deliver({ session: 1, batch: { status: null, events: [{ kind: "diagnostics", uri, version: 1, diagnostics: [error] }], logs: [], droppedLogs: 0 } });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.ok(set.some(([path, owner, n]) => path === FILE && owner === "lsp:1:push" && n === 1), "the marker was shown on the original");
+  // Save As: the tab moves to the copy; the old path's model stays alive with no tab.
+  const { useSolution } = await import(solution);
+  useSolution.setState((state) => ({ tabs: state.tabs.map((t) => ({ ...t, fileId: COPY, name: "main_copy.rs" })), activeFileId: COPY }));
+  set.length = 0;
+  // The server clears the old path after didClose.
+  env.deliver({ session: 1, batch: { status: null, events: [{ kind: "diagnostics", uri, version: null, diagnostics: [] }], logs: [], droppedLogs: 0 } });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(set.filter(([path]) => path === FILE), [[FILE, "lsp:1:push", 0]], "the old model's marker is cleared with the store");
+  assert.equal(env.lsp.useLsp.getState().problems.length, 0, "Problems agrees with the editor");
+  assert.ok(!set.some(([path]) => path === COPY), "the copy's model is not touched by the old path's publish");
+});
+
+test("close then reopen: a closed tab's model follows the store, and the reopened tab shows only current markers (IDE run N3)", async () => {
+  globalThis.requestAnimationFrame ??= (run) => setTimeout(run, 0);
+  const env = await started();
+  const set = [];
+  const noop = () => ({ dispose() {} });
+  const model = { path: FILE, uri: { toString: () => FILE }, isDisposed: () => false, onDidChangeContent: noop, onWillDispose: noop };
+  const monaco = {
+    editor: { getModels: () => [model], getModel: (uri) => uri.toString() === FILE ? model : null, onDidCreateModel: noop,
+      registerEditorOpener: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([owner, markers.length]) },
+    languages: new Proxy({}, { get: () => noop }),
+    Uri: { parse: (text) => ({ toString: () => text }) },
+  };
+  env.bridge.attachMonaco(monaco);
+  env.deliver({ session: 1, batch: { status: status("ready", 3), events: [], logs: [], droppedLogs: 0 } });
+  const uri = `file://${FILE}`;
+  const publish = (diagnostics) => env.deliver({ session: 1, batch: { status: null, events: [{ kind: "diagnostics", uri, version: null, diagnostics }], logs: [], droppedLogs: 0 } });
+  const error = (message) => ({ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } }, severity: 1, message });
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 5));
+  publish([error("old")]);
+  await frame();
+  const { useSolution } = await import(solution);
+  const tabs = useSolution.getState().tabs;
+  useSolution.setState({ tabs: [], activeFileId: null });   // closed; the editor keeps the model by path
+  set.length = 0;
+  publish([]);
+  await frame();
+  assert.deepEqual(set, [["lsp:1:push", 0]], "the closed tab's model is cleared with the store");
+  useSolution.setState({ tabs, activeFileId: FILE });       // reopened on the same model
+  set.length = 0;
+  publish([error("new")]);
+  await frame();
+  assert.deepEqual(set, [["lsp:1:push", 1]]);
+  assert.deepEqual(env.lsp.useLsp.getState().problems.map((p) => p.message ?? p.diagnostic?.message), ["new"], "Problems agrees");
+});

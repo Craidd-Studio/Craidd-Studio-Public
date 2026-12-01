@@ -129,3 +129,16 @@ test("Save As: with no edit during the write the new tab ends clean", async () =
     assert.equal(tabOf(target).originalContent, SAVED);
   } finally { await w.cleanup(); }
 });
+
+test("Save As onto a path already open in another tab is refused and changes neither tab nor the disk", async () => {
+  const w = await world();
+  const other = join(w.root, "other.rs");
+  try {
+    await writeFile(other, OPENED);
+    await useSolution.getState().openFile(other, "other.rs");
+    const before = useSolution.getState().tabs.map((t) => ({ ...t }));
+    await assert.rejects(useSolution.getState().saveFileAs(w.file, other), /already open in another tab/);
+    assert.deepEqual(useSolution.getState().tabs, before, "both tabs keep their paths, text and state");
+    assert.equal(await readFile(other, "utf8"), OPENED, "the open destination is not overwritten");
+  } finally { await w.cleanup(); }
+});
