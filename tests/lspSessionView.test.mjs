@@ -409,6 +409,23 @@ test("a provisional session's markers carry a provisional source; severity stays
   assert.equal(env.lsp.provisionalSource(undefined), "language server · provisional");
 });
 
+test("a renamed or Saved As path leaves the docs bookkeeping; the new path is the only one bound (IDE run N8)", async (t) => {
+  const env = await started();
+  env.release(reply(status("ready", 1)));
+  await settle();
+  assert.equal(env.lsp.useLsp.getState().docs[FILE]?.kind, "bound", "bound before the rename");
+  const { useSolution } = await import(solution);
+  const original = useSolution.getState();
+  t.after(() => useSolution.setState({ tabs: original.tabs, activeFileId: original.activeFileId }));
+  const RENAMED = "/lab/fx/src/main_renamed.rs";
+  useSolution.setState((state) => ({ tabs: state.tabs.map((tab) => ({ ...tab, fileId: RENAMED, name: "main_renamed.rs" })), activeFileId: RENAMED }));
+  await settle();
+  assert.equal(FILE in env.lsp.useLsp.getState().docs, false, "the old path is no longer bound");
+  useSolution.setState({ tabs: [], activeFileId: null });
+  await settle();
+  assert.equal(RENAMED in env.lsp.useLsp.getState().docs, false, "closing a tab drops its entry too");
+});
+
 test("a configuration switch re-checks the active document; a superseded server ends and the project moves (IDE run N9)", async () => {
   const env = await started();
   env.release(reply(status("ready", 1)));

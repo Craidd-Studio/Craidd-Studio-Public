@@ -787,7 +787,15 @@ export async function startupComplete(): Promise<void> {
     if (key !== solutionKey) { solutionKey = key; closeSolution(); }
     if (state.tabs !== previous.tabs) {
       const open = new Set(state.tabs.map((t) => t.fileId));
-      for (const tab of previous.tabs) if (!open.has(tab.fileId)) void tracker.close(tab.fileId);
+      const gone = previous.tabs.map((t) => t.fileId).filter((fileId) => !open.has(fileId));
+      for (const fileId of gone) void tracker.close(fileId);
+      // IDE run N8: a closed, renamed or Saved As path leaves the docs bookkeeping too, not only the tracker.
+      if (gone.length > 0) useLsp.setState((lsp) => {
+        if (!gone.some((fileId) => fileId in lsp.docs)) return lsp;
+        const docs = { ...lsp.docs };
+        for (const fileId of gone) delete docs[fileId];
+        return { docs };
+      });
     }
     if (state.activeFileId !== previous.activeFileId) onActive();
   });
