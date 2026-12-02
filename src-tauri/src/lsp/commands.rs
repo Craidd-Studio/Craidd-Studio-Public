@@ -219,10 +219,11 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
             Route::Routed { project, adapter } => (project, adapter),
         };
         let mut reference = project_ref(&solution, project);
-        let (build_dir, build_note) = build_dir_for(&project.path, builds.as_deref().unwrap_or_default());
-        reference.build_dir = build_dir;
-        let mut context = adapter.resolve(&reference);
-        if let (Ok(c), Some(note)) = (&mut context, build_note) { c.notes.push(note); }
+        let (build, refused) = build_dir_for(&project.path, builds.as_deref().unwrap_or_default());
+        (reference.build_dir, reference.build_root) = build.map_or((None, None), |(dir, root)| (Some(dir), Some(root)));
+        // The adapter words a refusal itself, so its notes never contradict it (IDE run N5).
+        reference.build_refused = refused;
+        let context = adapter.resolve(&reference);
         let (notes, server, version, root, language_id, launch_lines, provisional) = match &context {
             Ok(c) => (c.notes.clone(), c.implementation.path.display().to_string(), c.implementation.version.clone(),
                 c.root.display().to_string(), adapter.language_id(&path).unwrap_or(c.lsp_language_id).to_string(), c.launch_lines.clone(),
@@ -257,13 +258,13 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
     Ok(reply.0)
 }
 
-/// The contained build directory of the project's selected slot, or a note
-/// saying why a slot was refused. No slot is simply `None`.
-pub(crate) fn build_dir_for(project_path: &str, builds: &[BuildSlot]) -> (Option<PathBuf>, Option<String>) {
+/// The contained build directory of the project's selected slot and the
+/// folder it is contained in, or why a slot was refused. No slot is `None`.
+pub(crate) fn build_dir_for(project_path: &str, builds: &[BuildSlot]) -> (Option<(PathBuf, PathBuf)>, Option<String>) {
     let Some(slot) = builds.iter().find(|slot| slot.target == project_path) else { return (None, None) };
     match contained_build_dir(Path::new(&slot.cwd), &slot.args) {
-        Ok(dir) => (Some(dir), None),
-        Err(why) => (None, Some(format!("The selected build directory was not used: {why}"))),
+        Ok(found) => (Some(found), None),
+        Err(why) => (None, Some(why)),
     }
 }
 
@@ -766,7 +767,7 @@ mod tests {
         let root = root.canonicalize().unwrap();
         let slot = |target: &str, dir: &str| BuildSlot { target: target.into(), cwd: root.display().to_string(), args: vec!["--build".into(), dir.into()] };
         let builds = vec![slot("app/app.craidd", "build"), slot("bad/bad.craidd", "../escape")];
-        assert_eq!(build_dir_for("app/app.craidd", &builds), (Some(root.join("build")), None));
+        assert_eq!(build_dir_for("app/app.craidd", &builds), (Some((root.join("build"), root.clone())), None));
         let (dir, note) = build_dir_for("bad/bad.craidd", &builds);
         assert!(dir.is_none() && note.unwrap().contains("must stay within its project"));
         assert_eq!(build_dir_for("other/other.craidd", &builds), (None, None), "no slot is no note");

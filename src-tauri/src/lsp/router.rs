@@ -29,7 +29,7 @@ pub(crate) fn project_ref(solution: &CraiddSolution, project: &CraiddProject) ->
         id: project.id.clone(), name: project.name.clone(),
         language: project.language.clone().unwrap_or_default(),
         folder: project_folder(&resolve_rel(Path::new("/"), &solution.root), project),
-        build_dir: None,
+        build_dir: None, build_root: None, build_refused: None,
     }
 }
 

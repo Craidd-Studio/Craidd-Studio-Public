@@ -40,16 +40,18 @@ pub(crate) fn language_id_for(path: &Path) -> &'static str {
 /// The selected CMake slot's build directory, contained within the slot's
 /// working directory as in the debug pairing code: no `..`, nothing outside
 /// it, and no symlink that escapes. `args` are the slot's arguments
-/// (`--build <dir> …`); anything else has no build directory.
-pub(crate) fn contained_build_dir(cwd: &Path, args: &[String]) -> Result<PathBuf, String> {
+/// (`--build <dir> …`); anything else has no build directory. Returns the
+/// directory and the canonical folder it is contained in.
+pub(crate) fn contained_build_dir(cwd: &Path, args: &[String]) -> Result<(PathBuf, PathBuf), String> {
     if args.first().map(String::as_str) != Some("--build") { return Err("not a CMake --build slot".into()); }
     let directory = args.get(1).ok_or("the CMake slot names no build directory")?;
     let root = cwd.canonicalize().map_err(|e| format!("the slot's working directory is unavailable: {e}"))?;
     let build = root.join(directory);
     let escapes = !build.starts_with(&root) || Path::new(directory).components().any(|c| c == Component::ParentDir)
         || (build.exists() && !build.canonicalize().map_err(|e| e.to_string())?.starts_with(&root));
-    if escapes { return Err("the build directory must stay within its project".into()); }
-    Ok(if build.exists() { build.canonicalize().map_err(|e| e.to_string())? } else { build })
+    if escapes { return Err(format!("the build directory {} must stay within its project ({})", build.display(), root.display())); }
+    let build = if build.exists() { build.canonicalize().map_err(|e| e.to_string())? } else { build };
+    Ok((build, root))
 }
 
 fn read_capped(path: &Path, cap: u64) -> Result<Vec<u8>, String> {
@@ -146,6 +148,16 @@ pub(crate) fn own_search(folder: &Path) -> Option<PathBuf> {
     })
 }
 
+/// IDE run N5: a candidate inside the project folder that a symlink takes
+/// outside it. Craidd refuses such a build folder, so clangd must not reach
+/// it by its own search either; returns where it really is.
+pub(crate) fn escapes_project(candidate: &Path, folder: &Path) -> Option<PathBuf> {
+    let folder = folder.canonicalize().ok()?;
+    if !candidate.starts_with(&folder) { return None; }   // an ancestor's database: clangd's search by design (S2-3)
+    let real = candidate.canonicalize().ok()?;
+    (!real.starts_with(&folder)).then_some(real)
+}
+
 type Stamp = Option<(SystemTime, u64)>;
 fn stamp(path: &Path) -> Stamp {
     let meta = std::fs::metadata(path).ok()?;
@@ -203,7 +215,15 @@ impl LanguageAdapter for ClangdAdapter {
 
         // Server root (S2-11): the CMake source directory, else the project folder.
         let root = match project.build_dir.as_deref().map(cmake_home) {
-            Some(Ok(home)) => home,
+            // IDE run N6: the same containment as the build folder; a cache copied from another tree points elsewhere.
+            Some(Ok(home)) => {
+                let bound = project.build_root.clone().or_else(|| project.folder.canonicalize().ok()).unwrap_or_else(|| project.folder.clone());
+                if home.starts_with(&bound) { home } else {
+                    notes.push(format!("The clangd root is the project folder {}, because CMAKE_HOME_DIRECTORY in {} is {}, which is outside {}",
+                        project.folder.display(), project.build_dir.as_ref().unwrap().join("CMakeCache.txt").display(), home.display(), bound.display()));
+                    project.folder.clone()
+                }
+            }
             Some(Err(why)) => {
                 notes.push(format!("The clangd root is the project folder {}, because the CMake source directory could not be read: {why}", project.folder.display()));
                 project.folder.clone()
@@ -232,25 +252,51 @@ impl LanguageAdapter for ClangdAdapter {
             }
             (None, build) => {
                 let searched = own_search(&project.folder);
-                let place = build.as_ref().map(|b| format!("in {}", b.display())).unwrap_or_else(|| "(no CMake build directory is selected)".into());
-                match searched {
-                    Some(found) => {
+                // One wording for the place, so a refused slot never reads as "not selected" (IDE run N5).
+                let place = match (build, &project.build_refused) {
+                    (Some(b), _) => format!("in {}", b.display()),
+                    (None, Some(why)) => format!("(the selected build folder was not used: {why})"),
+                    (None, None) => "(no CMake build directory is selected)".into(),
+                };
+                let escaping = searched.as_ref().and_then(|found| escapes_project(found, &project.folder).map(|real| (found.clone(), real)));
+                match (searched, escaping) {
+                    (Some(_), Some((found, real))) => {
+                        // IDE run N5: pin clangd's search to the project folder, so it cannot follow the link Craidd refused.
+                        args.push(format!("--compile-commands-dir={}", project.folder.display()));
+                        notes.push(format!("No compilation database {place}. {} resolves outside the project ({}), so clangd is kept from using it", found.display(), real.display()));
+                        launch_lines.push(format!("[clangd] --compile-commands-dir pinned to the project folder: {} leads outside the project to {}", found.display(), real.display()));
+                        provisional = Some(super::adapter::Provisional {
+                            missing: format!("a compilation database inside the project ({} leads outside it, to {})", found.display(), real.display()),
+                            consequence: "clangd is guessing the compiler flags, so its diagnostics are provisional, and clangd writes no index outside the project".into(),
+                            fix: "Use a build folder inside the project rather than a symlink that leaves it, turn on CMAKE_EXPORT_COMPILE_COMMANDS, Build the selected configuration, then press ↻ Restart".into(),
+                        });
+                    }
+                    (Some(found), None) => {
                         notes.push(format!("No compilation database {place}; clangd uses {} from its own search", found.display()));
                         launch_lines.push(format!("[clangd] no --compile-commands-dir; clangd's own search finds {}", found.display()));
+                        // IDE run N10: a database found while another build folder is selected is that other configuration's.
+                        if let (Some(b), true) = (build, found.file_name().is_some_and(|n| n == "compile_commands.json")) {
+                            provisional = Some(super::adapter::Provisional {
+                                missing: format!("compile_commands.json in {} (the selected configuration has not been configured)", b.display()),
+                                consequence: format!("clangd found {} by its own search, which belongs to a different build configuration, so its flags may not match the selected one", found.display()),
+                                fix: "Build the selected configuration with CMAKE_EXPORT_COMPILE_COMMANDS on, then press ↻ Restart".into(),
+                            });
+                        }
                     }
-                    None => {
+                    (None, _) => {
                         notes.push(format!("No compilation database found {place}; clangd uses a generic fallback command. {EXPORT_HINT}"));
                         launch_lines.push(format!("[clangd] no compilation database found; {EXPORT_HINT}"));
                         // IDE run N1: the diagnostics that follow are guesses; the frontend marks them so and says how to fix it.
                         provisional = Some(super::adapter::Provisional {
                             missing: match build {
                                 Some(b) => format!("compile_commands.json in {}", b.display()),
-                                None => "compile_commands.json (no CMake Build configuration is selected for this project)".into(),
+                                None => format!("compile_commands.json {place}"),
                             },
                             consequence: "clangd is guessing the compiler flags, so its diagnostics (for example 'file not found' on project headers) are provisional".into(),
-                            fix: match build {
-                                Some(_) => "Turn on the export in the project: set(CMAKE_EXPORT_COMPILE_COMMANDS ON) in CMakeLists.txt, or -DCMAKE_EXPORT_COMPILE_COMMANDS=ON in your preset or cache; then Build the selected configuration and press ↻ Restart".into(),
-                                None => "Select a CMake Build configuration for this project in the toolbar, turn on CMAKE_EXPORT_COMPILE_COMMANDS in the project, Build it, then press ↻ Restart".into(),
+                            fix: match (build, &project.build_refused) {
+                                (None, Some(_)) => "Use a build folder inside the project (no '..', no symlink that leaves it), turn on CMAKE_EXPORT_COMPILE_COMMANDS, Build it, then press ↻ Restart".into(),
+                                (Some(_), _) => "Turn on the export in the project: set(CMAKE_EXPORT_COMPILE_COMMANDS ON) in CMakeLists.txt, or -DCMAKE_EXPORT_COMPILE_COMMANDS=ON in your preset or cache; then Build the selected configuration and press ↻ Restart".into(),
+                                (None, None) => "Select a CMake Build configuration for this project in the toolbar, turn on CMAKE_EXPORT_COMPILE_COMMANDS in the project, Build it, then press ↻ Restart".into(),
                             },
                         });
                     }
@@ -286,7 +332,9 @@ mod tests {
             || Some(PathBuf::from("/usr/bin/g++")), |name| Some(PathBuf::from(format!("/usr/bin/{name}"))))
     }
     fn project(folder: &Path, build: Option<&Path>) -> ProjectRef {
-        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "cpp".into(), folder: folder.into(), build_dir: build.map(Path::to_path_buf) }
+        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "cpp".into(), folder: folder.into(), build_dir: build.map(Path::to_path_buf),
+            // As the attach does: the slot's working directory is the project folder here.
+            build_root: build.map(|_| folder.canonicalize().unwrap()), build_refused: None }
     }
     fn database(build: &Path, source: &Path, compiler: &str) {
         write(build.join("compile_commands.json"), &serde_json::to_string(&json!([
@@ -405,14 +453,16 @@ mod tests {
         database(&build, &ws.0, "g++");
         cache(&build, &ws.0.display().to_string());
         let adapter = adapter();
-        let first = adapter.resolve(&project(&a, Some(&build))).unwrap();
-        let second = adapter.resolve(&project(&b, Some(&build))).unwrap();
+        // The superproject's slots run from the superproject folder, so that is their containment bound.
+        let at_root = |folder: &Path, build: &Path| { let mut p = project(folder, Some(build)); p.build_root = Some(ws.0.clone()); p };
+        let first = adapter.resolve(&at_root(&a, &build)).unwrap();
+        let second = adapter.resolve(&at_root(&b, &build)).unwrap();
         assert_eq!(first.root, ws.0);
         assert_eq!(first.identity(), second.identity(), "one clangd for the superproject");
         let release = ws.0.join("release");
         database(&release, &ws.0, "g++");
         cache(&release, &ws.0.display().to_string());
-        assert_ne!(first.identity(), adapter.resolve(&project(&a, Some(&release))).unwrap().identity(), "a different database is a different server");
+        assert_ne!(first.identity(), adapter.resolve(&at_root(&a, &release)).unwrap().identity(), "a different database is a different server");
     }
 
     #[test]
@@ -431,9 +481,9 @@ mod tests {
     fn build_directories_are_contained_in_their_slot() {
         let ws = dir("contain");
         let slot = |dir: &str| vec!["--build".to_string(), dir.to_string()];
-        assert_eq!(contained_build_dir(&ws.0, &slot("build")).unwrap(), ws.0.join("build"), "may not exist yet");
+        assert_eq!(contained_build_dir(&ws.0, &slot("build")).unwrap(), (ws.0.join("build"), ws.0.clone()), "may not exist yet");
         std::fs::create_dir_all(ws.0.join("out/debug")).unwrap();
-        assert_eq!(contained_build_dir(&ws.0, &slot("out/debug")).unwrap(), ws.0.join("out/debug"));
+        assert_eq!(contained_build_dir(&ws.0, &slot("out/debug")).unwrap(), (ws.0.join("out/debug"), ws.0.clone()));
         assert!(contained_build_dir(&ws.0, &slot("../elsewhere")).is_err(), "a .. path");
         assert!(contained_build_dir(&ws.0, &slot("/tmp")).is_err(), "outside the project");
         let outside = dir("outside");
@@ -459,5 +509,65 @@ mod tests {
         assert!(context.args.iter().any(|a| a.starts_with("--compile-commands-dir=")), "a database clangd may still read is still passed");
         assert!(!context.args.iter().any(|a| a.starts_with("--query-driver")));
         assert!(context.launch_lines.iter().any(|l| l.contains("no --query-driver")));
+    }
+
+    #[test]
+    fn n5_a_build_folder_symlinked_outside_the_project_is_refused_by_craidd_and_by_clangds_search_alike() {
+        let ws = dir("n5");
+        let outside = dir("n5-elsewhere");
+        database(&outside.0, &ws.0, "/usr/bin/c++");
+        std::os::unix::fs::symlink(&outside.0, ws.0.join("build")).unwrap();
+        // The attach refuses the slot; the adapter is told why.
+        let why = contained_build_dir(&ws.0, &["--build".into(), "build".into()]).unwrap_err();
+        let mut refused = project(&ws.0, None);
+        refused.build_refused = Some(why.clone());
+        let context = adapter().resolve(&refused).unwrap();
+        assert!(context.args.contains(&format!("--compile-commands-dir={}", ws.0.display())), "clangd's search is pinned to the project folder: {:?}", context.args);
+        assert!(!context.args.iter().any(|a| a.contains(&outside.0.display().to_string())), "nothing points outside");
+        assert!(!context.notes.iter().any(|n| n.contains("no CMake build directory is selected")), "a refused slot never reads as not selected: {:?}", context.notes);
+        assert!(context.notes.iter().any(|n| n.contains("resolves outside the project") && n.contains("not used")), "{:?}", context.notes);
+        let provisional = context.provisional.expect("guessing flags: provisional");
+        assert!(provisional.missing.contains(&outside.0.display().to_string()), "{provisional:?}");
+        assert_eq!(escapes_project(&ws.0.join("build/compile_commands.json"), &ws.0), Some(outside.0.join("compile_commands.json")));
+        assert_eq!(escapes_project(&ws.0.join("compile_flags.txt"), &ws.0), None, "missing files are not escapes");
+        let parent = ws.0.parent().unwrap().join("compile_commands.json");
+        assert_eq!(escapes_project(&parent, &ws.0), None, "an ancestor's database is clangd's search by design (S2-3)");
+    }
+
+    #[test]
+    fn n6_a_cmake_cache_pointing_outside_the_slot_falls_back_to_the_project_folder_with_a_note() {
+        let ws = dir("n6");
+        let other = dir("n6-other");
+        let build = ws.0.join("build");
+        database(&build, &ws.0, "/usr/bin/c++");
+        cache(&build, &other.0.display().to_string());   // a build tree copied from elsewhere
+        let context = adapter().resolve(&project(&ws.0, Some(&build))).unwrap();
+        assert_eq!(context.root, ws.0, "the root never leaves the slot's folder");
+        let note = context.notes.iter().find(|n| n.contains("CMAKE_HOME_DIRECTORY")).unwrap_or_else(|| panic!("{:?}", context.notes));
+        assert!(note.contains(&other.0.display().to_string()) && note.contains("outside") && note.contains("CMakeCache.txt"), "{note}");
+        // A superproject root above the project but within the slot's folder is still accepted (S2-11).
+        let sub = ws.0.join("app");
+        std::fs::create_dir_all(&sub).unwrap();
+        cache(&build, &ws.0.display().to_string());
+        let mut superproject = project(&sub, Some(&build));
+        superproject.build_root = Some(ws.0.clone());
+        assert_eq!(adapter().resolve(&superproject).unwrap().root, ws.0);
+    }
+
+    #[test]
+    fn n10_another_configurations_database_found_by_clangds_search_is_provisional() {
+        let ws = dir("n10");
+        database(&ws.0.join("build"), &ws.0, "/usr/bin/c++");   // Debug, configured
+        let release = ws.0.join("build-rel");                    // selected, never configured
+        let context = adapter().resolve(&project(&ws.0, Some(&release))).unwrap();
+        assert!(!context.args.iter().any(|a| a.starts_with("--compile-commands-dir")), "clangd's own search still runs");
+        let provisional = context.provisional.expect("another configuration's flags are not the selected one's");
+        assert!(provisional.missing.contains("build-rel") && provisional.consequence.contains(&ws.0.join("build/compile_commands.json").display().to_string()), "{provisional:?}");
+        assert!(provisional.fix.contains("Restart"));
+        // compile_flags.txt is the user's deliberate choice, and with no build folder selected the found database is simply theirs.
+        let flags = dir("n10-flags");
+        write(flags.0.join("compile_flags.txt"), "-std=c++20\n");
+        assert!(adapter().resolve(&project(&flags.0, Some(&flags.0.join("build")))).unwrap().provisional.is_none());
+        assert!(adapter().resolve(&project(&ws.0, None)).unwrap().provisional.is_none());
     }
 }

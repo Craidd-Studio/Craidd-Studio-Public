@@ -14,6 +14,12 @@ pub(crate) struct ProjectRef {
     /// its slot (S2-12); `None` when the project has none. Adapters that do
     /// not use a build tree ignore it.
     pub build_dir: Option<PathBuf>,
+    /// The canonical folder the build directory was contained in (the slot's
+    /// working directory); the same bound applies to the CMake source root.
+    pub build_root: Option<PathBuf>,
+    /// Why the selected slot was refused (it escapes its project), so the
+    /// adapter can say so instead of "no build directory is selected".
+    pub build_refused: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

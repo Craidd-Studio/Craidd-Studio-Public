@@ -213,7 +213,7 @@ mod tests {
         RustAdapter::with(|| Ok(ToolRef { path: "/usr/bin/rust-analyzer".into(), version: "test".into() }), cargo, METADATA_TIMEOUT)
     }
     fn project(folder: &Path) -> ProjectRef {
-        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "rust".into(), folder: folder.into(), build_dir: None }
+        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "rust".into(), folder: folder.into(), build_dir: None, build_root: None, build_refused: None }
     }
 
     #[test]

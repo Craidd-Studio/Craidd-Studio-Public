@@ -578,7 +578,7 @@ fn real_rust_analyzer_smoke() {
     std::fs::write(dir.join("src/util.rs"), "pub fn ok() {}\n").unwrap();
     let tool = (server.clone(), version.clone());
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: tool.0.clone(), version: tool.1.clone() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "rust".into(), folder: dir.clone(), build_dir: None };
+    let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     let started = Instant::now();
     let session = Session::start(context.launch_spec(adapter.configuration_section()), Limits::default(), 1);
@@ -660,7 +660,7 @@ fn real_rust_analyzer_broken_at_start_recovers_through_reload() {
     std::fs::write(dir.join("Cargo.toml"), "[package\nname = \"smoke\"\n").unwrap();
     std::fs::write(dir.join("src/main.rs"), "fn main() {}\n").unwrap();
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: server.clone(), version: "installed".into() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "b".into(), name: "b".into(), language: "rust".into(), folder: dir.clone(), build_dir: None };
+    let project = ProjectRef { id: "b".into(), name: "b".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let session = Session::start(adapter.resolve(&project).unwrap().launch_spec("rust-analyzer"), Limits::default(), 1);
     assert!(session.wait_until(Duration::from_secs(60), |s| s.phase == Phase::Ready));
     let broke = session.wait_until(Duration::from_secs(60), |s| s.health.as_ref().is_some_and(|h| h.health == "error") || s.ready_fallback);
@@ -773,7 +773,7 @@ fn real_rust_analyzer_v2_watch_limit_warns() {
     eprintln!("[v2] {holding}");
     let started = Instant::now();
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: server.clone(), version: "installed".into() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "v2".into(), name: "v2".into(), language: "rust".into(), folder: dir.clone(), build_dir: None };
+    let project = ProjectRef { id: "v2".into(), name: "v2".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let mut spec = adapter.resolve(&project).unwrap().launch_spec("rust-analyzer");
     spec.env.retain(|(k, _)| k != "RA_LOG");
     let session = Session::start(spec, Limits::default(), 1);
@@ -846,7 +846,7 @@ fn real_rust_analyzer_decision_33_broken_root_ignores_a_nested_non_member() {
     std::fs::write(dir.join("Cargo.toml"), "[package\nname = \"d33\"\n").unwrap();
     std::fs::write(dir.join("src/main.rs"), "fn main() {}\n").unwrap();
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: server.clone(), version: "installed".into() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "d33".into(), name: "d33".into(), language: "rust".into(), folder: dir.clone(), build_dir: None };
+    let project = ProjectRef { id: "d33".into(), name: "d33".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     assert!(context.manifests.is_none(), "membership was never resolved");
     let (root, members) = (context.root.clone(), context.manifests.clone());
@@ -1130,7 +1130,7 @@ fn real_rust_analyzer_hashmap_completion_end_to_end() {
     let uri = super::adapter::file_uri(&dir.join("src/main.rs"));
     let tool = (server.clone(), version.clone());
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: tool.0.clone(), version: tool.1.clone() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "e2e".into(), name: "e2e".into(), language: "rust".into(), folder: dir.clone(), build_dir: None };
+    let project = ProjectRef { id: "e2e".into(), name: "e2e".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     let spec = context.launch_spec(adapter.configuration_section());
     assert!(spec.lazy_additional_edits, "the adapter declares lazy additionalTextEdits (F3)");
@@ -1285,7 +1285,7 @@ fn real_clangd_smoke() {
     let tool = (server.clone(), version.clone());
     let adapter = ClangdAdapter::with(move || Ok(ToolRef { path: tool.0.clone(), version: tool.1.clone() }),
         || None, crate::commands::toolchain::find_executable);
-    let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "cpp".into(), folder: dir.clone(), build_dir: Some(build.clone()) };
+    let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "cpp".into(), folder: dir.clone(), build_dir: Some(build.clone()), build_root: Some(dir.clone()), build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     assert_eq!(context.root, dir, "root from CMAKE_HOME_DIRECTORY");
     let started = Instant::now();
