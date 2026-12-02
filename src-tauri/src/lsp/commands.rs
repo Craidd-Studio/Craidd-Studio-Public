@@ -50,6 +50,56 @@ struct Tracked {
     members: Option<Vec<PathBuf>>,
     /// Content hash of each manifest when its last reload was sent.
     reloaded_against: HashMap<PathBuf, u64>,
+    /// Every project whose documents attached to this session. A project
+    /// whose identity changes moves to the new session (IDE run N9).
+    projects: std::collections::HashSet<String>,
+}
+
+impl WindowLsp {
+    /// Record that `project` attached to `generation` (creating the entry with
+    /// `make` if needed), then supersede every other session of the same
+    /// language that served this project: its identity no longer matches the
+    /// project's (for clangd, another build directory; for any adapter, a
+    /// changed toolchain). A session left serving no project is retired
+    /// through the normal stop path. Returns the retired generations, whose
+    /// documents the frontend reattaches.
+    fn adopt(&self, generation: u64, project: &str, language: &str, make: impl FnOnce() -> Tracked) -> Vec<u64> {
+        let retiring: Vec<(u64, Tracked)> = {
+            let mut sessions = lock(&self.sessions);
+            sessions.entry(generation).or_insert_with(make).projects.insert(project.to_string());
+            let stale: Vec<u64> = sessions.iter()
+                .filter(|(g, t)| **g != generation && t.language == language && t.projects.contains(project))
+                .map(|(g, _)| *g).collect();
+            let mut retiring = vec![];
+            for old in stale {
+                let tracked = sessions.get_mut(&old).expect("listed");
+                tracked.projects.remove(project);
+                if tracked.projects.is_empty() { retiring.push((old, sessions.remove(&old).expect("listed"))); }
+            }
+            retiring
+        };
+        let mut retired = vec![];
+        for (old, tracked) in retiring {
+            tracked.session.note(&format!("[lsp] superseded by session {generation}: the project's server configuration changed; its documents move there"));
+            self.retire(old, tracked);
+            retired.push(old);
+        }
+        retired
+    }
+
+    /// Stop a tracked session through the normal path, keeping it findable
+    /// while it stops (the delivery of its terminal status needs acknowledgements).
+    fn retire(&self, generation: u64, tracked: Tracked) {
+        {
+            let mut retired = lock(&self.retired);
+            retired.retain(|_, old| !old.status().phase.is_terminal());
+            retired.insert(generation, tracked.session.clone());
+        }
+        if let Some(adapter) = self.adapters.iter().find(|a| a.language() == tracked.language) { adapter.forget(&tracked.project_folder); }
+        self.registry.retire(&tracked.identity);
+        // A session that already ended is no longer in the registry: stopping it again changes nothing.
+        tracked.session.stop();
+    }
 }
 
 pub(super) struct WindowLsp {
@@ -178,6 +228,8 @@ pub(crate) enum AttachReply {
         server: String, version: String, root: String, notes: Vec<String>, status: StatusRecord,
         /// Present when the session's diagnostics are guesses (IDE run N1).
         provisional: Option<super::adapter::Provisional>,
+        /// Sessions this attach retired because the project's identity changed (IDE run N9).
+        superseded: Vec<u64>,
     },
     /// Not an error and no warning: this file has no language server.
     NotRouted { reason: String },
@@ -239,14 +291,15 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
             LaunchDecision::Launch(session) => (session, true),
         };
         let generation = session.status().generation;
-        lock(&worker.sessions).entry(generation).or_insert_with(|| Tracked {
+        let superseded = worker.adopt(generation, &reference.id, adapter.language(), || Tracked {
             session: session.clone(), identity: identity.expect("resolved"), project_folder: reference.folder.clone(), root: session_root,
-            project: reference.clone(), language: adapter.language().into(), members, reloaded_against: HashMap::new() });
+            project: reference.clone(), language: adapter.language().into(), members, reloaded_against: HashMap::new(),
+            projects: Default::default() });
         let canonical = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone()).display().to_string();
         Ok((AttachReply::Routed {
             session: generation, uri: file_uri(&path), canonical, language_id,
             project_id: project.id.clone(), project_name: project.name.clone(), launched,
-            server, version, root, notes, status: session.status(), provisional,
+            server, version, root, notes, status: session.status(), provisional, superseded,
         }, launched.then_some((session, launch_lines))))
     }).await.map_err(|e| e.to_string())??;
     if let (AttachReply::Routed { session: generation, launched: true, .. }, Some((session, launch_lines))) = &reply {
@@ -645,16 +698,7 @@ pub(crate) fn lsp_logs(window: WebviewWindow, state: State<'_, LspManager>, sess
 pub(crate) fn lsp_restart(window: WebviewWindow, state: State<'_, LspManager>, session: u64) -> Result<(), String> {
     let lsp = lock(&state.windows).get(window.label()).cloned().ok_or("no language-server session for this window")?;
     let tracked = lock(&lsp.sessions).remove(&session).ok_or("that session is gone")?;
-    {
-        // Keep it findable until it has ended (the delivery of its terminal status needs acknowledgements); forget finished ones.
-        let mut retired = lock(&lsp.retired);
-        retired.retain(|_, old| !old.status().phase.is_terminal());
-        retired.insert(session, tracked.session.clone());
-    }
-    if let Some(adapter) = lsp.adapters.iter().find(|a| a.language() == tracked.language) { adapter.forget(&tracked.project_folder); }
-    lsp.registry.retire(&tracked.identity);
-    // A session that already ended is no longer in the registry: stopping it again changes nothing.
-    tracked.session.stop();
+    lsp.retire(session, tracked);
     Ok(())
 }
 
@@ -711,11 +755,12 @@ mod tests {
             project_name: "n".into(), launched: true, server: "s".into(), version: "v".into(), root: "r".into(),
             notes: vec![], status: StatusRecord::new(1),
             provisional: Some(super::super::adapter::Provisional { missing: "m".into(), consequence: "c".into(), fix: "f".into() }),
+            superseded: vec![7],
         };
         let provisional = serde_json::to_value(&routed).unwrap()["provisional"].clone();
         assert_eq!(provisional, serde_json::json!({"missing": "m", "consequence": "c", "fix": "f"}));
         assert_eq!(keys(routed), ["canonical", "kind", "languageId", "launched", "notes", "projectId", "projectName",
-            "provisional", "root", "server", "session", "status", "uri", "version"]);
+            "provisional", "root", "server", "session", "status", "superseded", "uri", "version"]);
         let value = serde_json::to_value(AttachReply::NotRouted { reason: "r".into() }).unwrap();
         assert_eq!(value, serde_json::json!({"kind": "notRouted", "reason": "r"}));
         assert_eq!(keys(AttachReply::Skipped { reason: "r".into() }), ["kind", "reason"]);
@@ -758,6 +803,70 @@ mod tests {
         assert!(rust.is_manifest(Path::new("/p/Cargo.toml")) && !rust.is_manifest(Path::new("/p/Cargo.lock")));
         assert_eq!(rust.language_id(Path::new("/p/a.rs")), None, "Rust keeps the context's id");
         manager.close_window_solution("stage2");
+    }
+
+    /// A fake-server context whose arguments stand for clangd's database directory.
+    fn configured(database: &str) -> super::super::adapter::ServerContext {
+        let (program, mut args, env) = super::super::fake_server::command("");
+        args.push(format!("--compile-commands-dir={database}"));
+        super::super::adapter::ServerContext { implementation: super::super::adapter::ToolRef { path: program, version: "fake".into() }, args,
+            root: std::env::temp_dir(), projects: vec![], init_options: json!({}), env, lsp_language_id: "cpp", section: "clangd",
+            experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
+    }
+
+    fn attach(window: &WindowLsp, project: &str, context: super::super::adapter::ServerContext) -> (u64, Vec<u64>) {
+        let identity = context.identity();
+        let session = match window.registry.revalidate_and_ensure(Ok(context)) {
+            LaunchDecision::Launch(s) | LaunchDecision::Attach(s) => s,
+            LaunchDecision::Skip(why) => panic!("{why}"),
+        };
+        let generation = session.status().generation;
+        let reference = super::super::adapter::ProjectRef { id: project.into(), name: project.into(), language: "cpp".into(),
+            folder: std::env::temp_dir(), build_dir: None, build_root: None, build_refused: None };
+        let superseded = window.adopt(generation, project, "cpp", || Tracked { session: session.clone(), identity, project_folder: reference.folder.clone(),
+            root: std::env::temp_dir(), project: reference.clone(), language: "cpp".into(), members: None, reloaded_against: HashMap::new(), projects: Default::default() });
+        (generation, superseded)
+    }
+
+    #[test]
+    fn n9_a_changed_configuration_retires_the_old_server_instead_of_splitting_the_project() {
+        let manager = LspManager::default();
+        let window = manager.window("n9");
+        let ended = |generation: u64| {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            loop {
+                let live = lock(&window.sessions).contains_key(&generation);
+                let phase = lock(&window.retired).get(&generation).map(|s| s.status().phase);
+                if !live && phase.is_some_and(|p| p.is_terminal()) { return true; }
+                if Instant::now() > deadline { return false; }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        let (debug, none) = attach(&window, "app", configured("/p/build"));
+        assert!(none.is_empty());
+        let (same, none) = attach(&window, "app", configured("/p/build"));
+        assert_eq!((same, none), (debug, vec![]), "an unchanged identity attaches to the same server");
+        // Another project shares the Debug server (one build folder, N7), then app switches to Release.
+        let (shared, _) = attach(&window, "lib", configured("/p/build"));
+        assert_eq!(shared, debug);
+        let (release, superseded) = attach(&window, "app", configured("/p/build-rel"));
+        assert_ne!(release, debug);
+        assert!(superseded.is_empty(), "the Debug server still serves lib, so it stays");
+        assert!(lock(&window.sessions)[&debug].projects.contains("lib") && !lock(&window.sessions)[&debug].projects.contains("app"));
+        // lib switches too: the Debug server serves nobody and is retired, never left running beside the new one.
+        let (lib_release, superseded) = attach(&window, "lib", configured("/p/build-rel"));
+        assert_eq!(lib_release, release);
+        assert_eq!(superseded, vec![debug]);
+        assert!(ended(debug), "the superseded server stopped through the normal path and stays findable while it does");
+        assert_eq!(window.registry.len(), 1, "one server for the project, not two");
+        // Back to Debug (configure after opening is the same case): Release is retired in turn.
+        let (back, superseded) = attach(&window, "app", configured("/p/build"));
+        assert!(superseded.is_empty(), "lib is still on Release");
+        let (_, superseded) = attach(&window, "lib", configured("/p/build"));
+        assert_eq!(superseded, vec![release]);
+        assert!(ended(release));
+        assert_eq!(lock(&window.sessions).keys().copied().collect::<Vec<_>>(), vec![back]);
+        manager.close_window_solution("n9");
     }
 
     #[test]

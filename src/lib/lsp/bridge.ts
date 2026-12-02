@@ -2,6 +2,7 @@ import { ProviderRequests, type ProviderReply } from "./requests.ts";
 import { ProviderRegistrations, providerAvailable, signatureCharacters, triggerCharacters, withNotice } from "./providers.ts";
 import { signatureContextToLsp, signatureHelpToMonaco, type MonacoSignatureHelp } from "./signatureHelp.ts";
 import { buildSlots } from "./buildSlots.ts";
+import { moved } from "./launch";
 import { ACCEPT_COMMAND, guardMultiCursor, hasSeveralCursors, registerAcceptCommand, type Entry } from "./completionAccept.ts";
 import { contextToLsp, listToMonaco, type LspItem } from "./completion.ts";
 import { hoverToMonaco } from "./hover.ts";
@@ -56,6 +57,8 @@ interface AttachRouted {
   launched: boolean; server: string; version: string; root: string; notes: string[]; status: StatusRecord;
   /** Absent from a backend before the IDE-run fixes. */
   provisional?: Provisional | null;
+  /** Sessions this attach retired because the project's server configuration changed (IDE run N9). */
+  superseded?: number[];
 }
 type AttachReply = AttachRouted | { kind: "notRouted" | "skipped" | "unavailable"; reason: string } | { kind: "disabled" };
 
@@ -648,7 +651,7 @@ function onActive(): void {
 }
 
 /** Revalidate, then route and get-or-start. A failed revalidation is silent: simply no launch. */
-async function attachActive(reason: "idle" | "timeout"): Promise<void> {
+async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<void> {
   const { activeFileId: fileId, solution, tabs } = useSolution.getState();
   if (!gate.startupDone || !fileId || !solution || !tabs.some((t) => t.fileId === fileId)) return;
   // A read-only navigation tab is bound only by navigation from a live session (decision 51). Routing it would answer
@@ -668,7 +671,7 @@ async function attachActive(reason: "idle" | "timeout"): Promise<void> {
     useLsp.setState((state) => ({ docs: { ...state.docs, [fileId]: info } }));
     return;
   }
-  if (reply.launched) metrics.launched(reason);
+  if (reply.launched && reason !== "revalidate") metrics.launched(reason);
   // The Channel's first status batch can arrive before this reply and create the view: merge, never skip.
   useLsp.setState((state) => ({ sessions: { ...state.sessions, [reply.session]: viewWithAttach(state.sessions[reply.session], {
     generation: reply.session, server: reply.server, version: reply.version, root: reply.root, notes: reply.notes, status: reply.status, provisional: reply.provisional ?? null }) } }));
@@ -676,10 +679,39 @@ async function attachActive(reason: "idle" | "timeout"): Promise<void> {
     projectId: reply.projectId, projectName: reply.projectName, syncKind: "incremental" };
   tracker.bind(fileId, binding);
   refreshDocInfo(fileId);
+  moveProject(binding, reply.superseded ?? []);
   if (!lastStatus.has(reply.session)) onStatus(reply.session, reply.status);
   else void activateBound(fileId);
   // The user moved on while this attached: re-run for the new active document.
   if (useSolution.getState().activeFileId !== fileId) onActive();
+}
+
+/**
+ * IDE run N9: the project's server configuration changed (another build folder, a configure, a toolchain change), so
+ * its identity is now `binding.session`. Its other open documents still bound to a different live session move here:
+ * `bind` closes them on the old server and they open on the new one when next active. Sessions the backend retired
+ * because they serve no project any more end as a restart does. One project, one server, no stale flags.
+ */
+function moveProject(binding: Binding, superseded: number[]): void {
+  for (const fileId of moved(useSolution.getState().tabs.map((t) => t.fileId), binding, (id) => tracker.binding(id),
+    (session) => !isTerminal(lastStatus.get(session)?.phase ?? "exited"))) {
+    tracker.bind(fileId, { ...tracker.binding(fileId)!, session: binding.session, syncKind: "incremental" });
+    refreshDocInfo(fileId);
+  }
+  for (const generation of superseded) afterRestart(generation);
+}
+
+/**
+ * Re-check the active document's server after something that can change its configuration: the selected build
+ * configuration or profile, or a finished build (a configure may have written the database). An unchanged identity
+ * attaches to the same session and sends nothing.
+ */
+function revalidateActive(): void {
+  const fileId = useSolution.getState().activeFileId;
+  if (!gate.startupDone || !useLsp.getState().enabled || !fileId || isNavigationOnly(useSolution.getState().tabs, fileId)) return;
+  const binding = tracker.binding(fileId);
+  if (!binding || isTerminal(lastStatus.get(binding.session)?.phase ?? "exited")) return;
+  void attachActive("revalidate");
 }
 
 /**
@@ -758,6 +790,11 @@ export async function startupComplete(): Promise<void> {
       for (const tab of previous.tabs) if (!open.has(tab.fileId)) void tracker.close(tab.fileId);
     }
     if (state.activeFileId !== previous.activeFileId) onActive();
+  });
+  // IDE run N9: a configuration switch or a build can change a project's server identity; re-check the active document.
+  useBuild.subscribe((state, previous) => {
+    if (state.mainChoices.build !== previous.mainChoices.build || state.selectedProfileName !== previous.selectedProfileName
+      || (state.status === "success" && previous.status !== "success")) revalidateActive();
   });
   useSplit.subscribe((state, previous) => { if (state.sideFileId !== previous.sideFileId && state.sideFileId) void activateBound(state.sideFileId); });
   window.addEventListener("craidd:file-saved", (event) => { void tracker.saved((event as CustomEvent<string>).detail); });

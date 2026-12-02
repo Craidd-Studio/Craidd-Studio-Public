@@ -102,3 +102,15 @@ test("the trigger context maps to LSP and a re-trigger echoes the active help ba
   assert.equal(signatureContextToLsp({ triggerKind: 7, isRetrigger: false }).triggerKind, 1, "unknown kinds are an invocation");
   assert.equal(signatureHelpToLsp(null), null);
 });
+
+// ---- IDE run N9: one project, one server ----
+import { moved } from "../src/lib/lsp/launch.ts";
+
+test("only the project's documents on another live session move to the new one", () => {
+  const bindings = { "/a.cpp": { session: 1, projectId: "app" }, "/b.cpp": { session: 2, projectId: "app" }, "/c.cpp": { session: 1, projectId: "lib" },
+    "/d.cpp": { session: 3, projectId: "app" }, "/e.rs": null };
+  const live = (session) => session !== 3;
+  assert.deepEqual(moved(Object.keys(bindings), { session: 2, projectId: "app" }, (id) => bindings[id], live), ["/a.cpp"],
+    "b is already there, c is another project's, d's session has ended (a restart reattaches it), e is unbound");
+  assert.deepEqual(moved([], { session: 2, projectId: "app" }, () => null, live), []);
+});

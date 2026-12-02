@@ -48,5 +48,5 @@ test("a rebind goes through the unowned route: bind to the navigating session, r
   assert.match(unowned, /refreshDocInfo\(target\.path\);\s*void activateBound\(target\.path\)/, "the bound entry replaces `ended`, then didOpen");
   assert.match(unowned, /if \(!binding\) \{[^}]*revealFile/s, "without a live session an open read-only tab is focused and keeps its note");
   const commands = await src("src-tauri/src/lsp/commands.rs");
-  assert.match(commands, /retired\.insert\(session, tracked\.session\.clone\(\)\)/, "a restarted session stays findable for its acknowledgements");
+  assert.match(commands, /retired\.insert\((session|generation), tracked\.session\.clone\(\)\)/, "a restarted session stays findable for its acknowledgements");
 });
