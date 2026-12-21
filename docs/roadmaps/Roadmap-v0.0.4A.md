@@ -42,7 +42,7 @@ priority; a larger-looking label does not imply that another track has passed.
 | Phases 1–2 | Project declarations, editor/files, configurations, containment and window foundations | Existing foundation; historical milestones are archived |
 | Phase 3 | Language intelligence through discovered external language servers | Rust Stage 1 implementation integrated experimentally; human acceptance incomplete |
 | Phase 3.x | DAP/debugger reliability, ordinary MT, linked native debugging and MT with LDI | Active; implementations and labs exist, acceptance remains scoped |
-| Phase 3.y | Integrated terminal | Deferred design; separate from external-terminal launch |
+| Phase 3.y | Integrated terminal | Linux MVP under review, separate from the release gate |
 | Phase 3.5 | Profiling tools and profile markers | Native/Unity/Gold profiling, CSV metrics and timed perf integrated experimentally; release gates open |
 | Phase 4 | Find and Replace Batch | Existing future plan; preview, conflict and undo decisions must be settled before implementation |
 | Later, unassigned | Request debugging, concurrent LDI invocation coordination, shared native consumers, Git workspaces, assistant/AI panel, Python/ML and GPU expansion | Designs or investigations; no delivery phase or completion claim assigned |
@@ -111,7 +111,7 @@ debugger or LSP support.
 Shared Rust/C# native contexts and truly concurrent LDI invocations need their
 own ownership, arbitration and lifecycle work after single-consumer flows are
 stable. Git workspaces are proposals. Profiling now has an experimental integration candidate with separate acceptance
-gates. The integrated terminal and batch replace remain separate future tracks.
+gates. The integrated terminal MVP is under review outside this gate. Batch replace remains a future track.
 
 **Release evidence:** A clean supported Linux setup, discovered-tool failures,
 editing/LSP/build/debug for the gate languages, packaged editor smoke tests,
@@ -119,5 +119,5 @@ and launch/stop/crash/close cleanup. No completion percentage is assigned.
 
 ---
 
-*Last updated: Phase 3.x / 3.5 release checkpoint, 23 October 2026. Author: ShinkuKira21.*
+*Last updated: Phase 3.y, 21 December 2026. Author: ShinkuKira21.*
 *This document is a record.*

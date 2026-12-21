@@ -191,7 +191,7 @@ no split view. The `tauri-plugin-opener` plugin is already a dependency.
 | Open in Side Window | Opens the file in a second editor group beside the current one (file only). | Needs a split editor group; this is the largest item. See D4. |
 | Open in File Explorer | Reveals the item in the desktop file manager. | Opener `revealItemInDir` (D-Bus `FileManager1`, falling back to `xdg-open` on the parent). |
 | Open in VS Code | Opens the item with `code` when it is found on `PATH`, otherwise hidden. | A discovered tool, not bundled, consistent with [tool discovery](../philosophies/ide_editor/tool-discovery/philosophy-tool-discovery.md). Craidd and VS Code can coexist; Craidd reloads on external edits through its existing disk-state checks. See D5. |
-| Open in Integrated Terminal | Shown disabled as "Coming soon". | Phase 3.y, see [terminal design](../feats/editor/design-terminal.md). |
+| Open in Integrated Terminal | Opens a shell in the selected folder or file parent. | Phase 3.y, see [terminal design](../feats/editor/design-terminal.md). |
 | Copy Path | Copies the absolute path. | |
 | Copy Relative Path | Copies the path relative to the solution root (or the folder root if there is no `.cln`). | |
 
@@ -200,8 +200,8 @@ panel. Failures are reported to the user.
 
 **Delivered (slice C):**
 
-- `PathActions` adds Open in File Explorer, Open in VS Code, the disabled
-  Integrated Terminal item, Copy Path and Copy Relative Path. They appear on
+- `PathActions` adds Open in File Explorer, Open in VS Code, Open in
+  Integrated Terminal, Copy Path and Copy Relative Path. They appear on
   File Discovery files and folders, on Solution Explorer tree rows, and on
   Solution Explorer project rows.
 - VS Code is found once per window through `find_vscode` and started in its own
@@ -393,7 +393,7 @@ recorded here so the D9 behaviour can be revisited when it exists.
 
 - Project → Add → New Blank Project… opens the Solution Explorer's New
   Project dialog, so the README instruction is now true.
-- Add → Existing Project…, File → New Solution… and the terminal item are
+- Add → Existing Project… and File → New Solution… are
   disabled with "(Coming soon)" (D7).
 - Help → About Craidd Studio is a dialog showing the app version.
 
@@ -511,7 +511,7 @@ subagents.
 | --- | --- | --- |
 | A | Shortcut table and fixes (§5) | none |
 | B | Window titles (§1) | none |
-| C | Context menu: copy paths, Explorer, VS Code, terminal placeholder (§4 without Side Window) | none |
+| C | Context menu: copy paths, Explorer, VS Code, integrated terminal (§4 without Side Window) | none |
 | D | Exit escape hatch (§6) | none |
 | E | Debug: expandable variables, then Watch (§2.1–2.2) | none |
 | F | Split editor group and Open in Side Window | none |
@@ -589,5 +589,5 @@ separate from the historical UI sweep results above.
 
 ---
 
-*Last updated: Phase 3.x / 3.5, 17 November 2026. Author(s): ShinkuKira21.*
+*Last updated: Phase 3.y, 21 December 2026. Author(s): ShinkuKira21.*
 *This document is a design.*

@@ -40,7 +40,7 @@ an unqualified build as stable or claim broad Linux distribution support.
 | Phase 3 | External language intelligence; Rust slice integrated, acceptance open |
 | Phase 3.x | Debugger reliability, threads and bounded linked-native workflows |
 | Phase 3.5 | Profiling/analysis implementations and qualification |
-| Phase 3.y | Integrated terminal, deferred |
+| Phase 3.y | [Integrated terminal](../feats/editor/design-terminal.md), Linux MVP under review |
 | Phase 4 | Find and Replace Batch, separate future plan |
 
 Phase labels are work tracks, not a completion percentage or release promise.
@@ -51,5 +51,5 @@ Phase labels are work tracks, not a completion percentage or release promise.
 
 ---
 
-*Last updated: 17 November 2026. Author(s): ShinkuKira21.*
+*Last updated: Phase 3.y, 21 December 2026. Author(s): ShinkuKira21.*
 *This document is a record.*

@@ -323,12 +323,10 @@ export default function AppShell({ startProjectDialog = false, onCloseStartProje
             </div>
             {remoteContext && !remoteEditing && <div className="absolute inset-0 flex flex-col min-h-0"><RemoteEditorPane context={remoteContext} /></div>}
           </div>
-          {bottomPanelVisible && !profilerFocus && (
-            <>
-              <ResizeHandle orientation="horizontal" onDrag={(delta) => setBottomPanelHeight(bottomPanelHeight - delta)} />
-              <div style={{ height: bottomPanelHeight }} className="shrink-0"><BottomPanel /></div>
-            </>
-          )}
+          <div hidden={!bottomPanelVisible || profilerFocus} className="shrink-0">
+            <ResizeHandle orientation="horizontal" onDrag={(delta) => setBottomPanelHeight(bottomPanelHeight - delta)} />
+            <div style={{ height: bottomPanelHeight }} className="shrink-0"><BottomPanel /></div>
+          </div>
         </div>
 
         {rightPanelVisible && !profilerActive && (

@@ -30,6 +30,7 @@ libc = "0.2"
 regex = "1"
 sha2 = "0.10"
 glib = "0.18"
+portable-pty = "=0.9.0"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Same gtk-rs version Tauri uses; window_title.rs reaches the GTK title bar on Wayland.

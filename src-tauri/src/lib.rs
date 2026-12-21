@@ -1,3 +1,4 @@
+pub mod terminal;
 mod commands;
 mod types;
 mod process_supervisor;
@@ -65,6 +66,7 @@ pub fn run() {
     process_supervisor::initialize(&std::env::current_exe().expect("could not find IDE executable"))
         .expect("could not initialize IDE process cleanup supervisor");
     tauri::Builder::default()
+        .manage(terminal::Terminals::default())
         .manage(BuildManager::default())
         .manage(WindowRequests::default())
         .manage(RunnerManager::default())
@@ -82,8 +84,14 @@ pub fn run() {
             app.manage(perf_capture::PerfManager::new(app.path().app_cache_dir()?.join("profiling/perf")));
             Ok(())
         })
+        .on_page_load(|view, payload| {
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                view.state::<terminal::Terminals>().close(view.window().label(), None);
+            }
+        })
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
+                window.state::<terminal::Terminals>().close(window.label(), None);
                 window.state::<commands::metrics::MetricManager>().close(window.label());
                 commands::perf::close(window.app_handle(), window.label());
             }
@@ -110,6 +118,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            terminal::terminal_open, terminal::terminal_control, terminal::terminal_read, terminal::terminal_exit, terminal::terminal_close,
             commands::metrics::metric_action,
             commands::perf::perf_action,
             read_file,

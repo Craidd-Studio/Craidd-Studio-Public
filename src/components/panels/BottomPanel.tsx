@@ -1,3 +1,4 @@
+import TerminalPanel from "./TerminalPanel";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useBuild } from "../../store/buildStore";
@@ -24,6 +25,11 @@ type Tab = typeof tabs[number]["id"];
 
 export default function BottomPanel() {
   const [tab, setTab] = useState<Tab>("output");
+  useEffect(() => {
+    const show = () => setTab("terminal");
+    window.addEventListener("craidd:new-terminal", show);
+    return () => window.removeEventListener("craidd:new-terminal", show);
+  }, []);
   // The Output tab shows one source at a time: build/debug output, or the language servers' logs.
   const [outputView, setOutputView] = useState<"main" | "lsp">("main");
   const lspEnabled = useLsp((state) => state.enabled);
@@ -136,7 +142,8 @@ export default function BottomPanel() {
         </button>}
         <span role="status" className="sr-only">{errorAttention ? `${errors} build errors. Open Problems for details.` : ""}</span>
       </div>
-      <div ref={scrollRef} onScroll={(event) => {
+      <TerminalPanel visible={tab === "terminal"} />
+      <div hidden={tab === "terminal"} ref={scrollRef} onScroll={(event) => {
         if (tab !== "output") return;
         const node = event.currentTarget;
         changeFollow(isAtOutputBottom(node.scrollTop, node.scrollHeight, node.clientHeight));
@@ -202,7 +209,6 @@ export default function BottomPanel() {
             ))}
           </div>
         ))}
-        {tab === "terminal" && "Terminal arrives in a future phase."}
       </div>
     </div>
   );

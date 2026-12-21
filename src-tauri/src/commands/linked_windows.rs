@@ -724,6 +724,9 @@ pub fn update_linked_window(
     let path = update.solution_path.as_deref().and_then(|path| fs::canonicalize(path).ok())
         .filter(|path| path.is_file())
         .map(|path| path.to_string_lossy().into_owned());
+    if previous_selection.as_ref().is_some_and(|old| Some(&old.0) != path.as_ref()) {
+        app.state::<crate::terminal::Terminals>().close(window.label(), None);
+    }
     if let Some(solution_path) = path {
         let staged_status = registry.actions.get(&solution_path)
             .and_then(|group| {
@@ -1046,6 +1049,10 @@ pub fn set_linked_window_visible(
     if source.solution_path != target.solution_path { return Err("Window belongs to another solution".into()); }
     if target.restoring { return Err("That IDE window is still opening".into()); }
     if visible == target.visible { return Ok(()); }
+    // Parking destroys the renderer. Never silently tear down a live shell.
+    if !visible && app.state::<crate::terminal::Terminals>().active(&target_label) {
+        return Err("Close running terminals before hiding this linked window. You can hide its bottom panel instead.".into());
+    }
     if !visible && target.dirty_count > 0 { return Err("Save or discard unsaved files in that IDE window before hiding it".into()); }
     if !visible && registry.windows.values().filter(|item| item.solution_path == source.solution_path && item.visible && !item.restoring).count() <= 1 {
         return Err("Keep at least one IDE window visible for this solution".into());

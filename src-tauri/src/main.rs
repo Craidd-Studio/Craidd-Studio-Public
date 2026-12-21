@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
+    if craidd_studio_lib::terminal::entry() { return; }
     if craidd_studio_lib::process_supervisor_entry() { return; }
     // GTK 3 uses the program name as the Wayland app ID when no GTK app ID is
     // registered. Keep it aligned with the packaged desktop file while still

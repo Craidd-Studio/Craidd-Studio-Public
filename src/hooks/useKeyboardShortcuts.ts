@@ -110,6 +110,7 @@ export function useKeyboardShortcuts(
     // Capture phase, so IDE keys win over Monaco's own bindings and the
     // second half of Ctrl+K Ctrl+O is seen even inside the editor.
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof Element && e.target.closest(".xterm")) { chordAt = 0; return; }
       if (useSessionFeedback.getState().savePrompt) return;
       if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
       // The Markdown surface handles formatting in Preview, block fields and

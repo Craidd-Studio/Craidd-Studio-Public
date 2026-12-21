@@ -1,243 +1,111 @@
-# Design: The Terminal
+# Integrated terminal
 
-**Roadmap track:** Phase 3.y integrated-terminal proposal; earlier terminal tiers are historical. See the [current roadmap](../../roadmaps/Roadmap-v0.0.4A.md).
+**Phase 3.y · Linux MVP · operator review pending**
 
-**Status:** Design locked. External ships in 2.4.4. Integrated ships
-in Phase 3.y.
+This is an optional Alpha feature. The [Linux release gate](../../roadmaps/Roadmap-v0.0.4A.md)
+still requires editing, language services, build and debug evidence. The earlier
+command box and external launcher proposals are separate from this feature.
 
-**Applies to:** Phase 2.4.4 (external), Phase 3.y (integrated).
+## Using the terminal
 
-**Governs:** What "a terminal" means in Craidd, what we build, and
-what we deliberately do not.
+Select **Terminal** in the bottom panel. **+ New terminal** starts a shell
+in the selected configuration's project directory, falling back to the default
+project, workspace root or home when there is no selection. **+ Solution root**
+opens at the root when the project is in a subdirectory. In File Discovery
+or Solution Explorer choose **Open in Integrated Terminal** on a folder,
+project or file. A file uses its parent. A missing directory produces a visible
+failure so the shell never silently starts elsewhere.
 
----
+Each tab has independent working directory, shell state and scrollback.
+Hover its label to see the starting directory. Hiding the panel, viewing
+Output, switching projects within the same solution or entering profiler
+focus preserves existing sessions. A new configuration affects new tabs only.
+The terminal belongs to the physical window even while viewing a linked peer.
+Hiding a whole linked window would destroy its webview. Craidd therefore
+refuses to park it while a session is registered. Exit its shells or hide just
+the panel instead.
 
-## The decision
+Use Ctrl+C for interrupt and Ctrl+Z for shell job control. Select text and use
+Ctrl+Shift+C to copy. Ctrl+Shift+V requests paste. The browser may restrict
+clipboard access. A paste containing line breaks or control characters asks
+for confirmation. Paste at most 16,384 UTF-16 code units at a time.
+While the terminal has focus, IDE shortcuts yield to terminal keys.
 
-Craidd offers three things, in this order of arrival:
+Closing a live tab asks for confirmation. An exited tab retains its screen
+and status until closed. Closing the workspace or destroying its window
+ends its shells and their jobs. Cancelling the IDE exit dialog leaves them
+running. Save work first. There is no reattachment across reloads or restarts.
 
-1. Command box (Phase 2.4.3). A one-line input in the Output panel.
-   Not a terminal.
-2. External terminal (Phase 2.4.4). Ctrl+Shift+` opens the user's
-   terminal emulator in the project folder.
-3. Integrated terminal (Phase 3.y). A real terminal, in the bottom
-   panel, rendered by Craidd. Uses xterm.js and a `craidd-pty-host`
-   subprocess.
+## Process and data flow
 
-The first two are small. The third is a Phase, not a script, and it
-is built last, after LSP and DAP have proven the containment
-foundation on long-running streaming processes.
+The approved direction follows CJB Knowledge
+`15c1dac1-64d6-4b58-9a82-b521549c7f6a`, revision 3 and the operator's
+Linux MVP instructions. The PTY design draws on AgentIShip desktop at
+`e6c458cf`. It uses the same portable-pty 0.9.0 API. No AgentIShip service,
+command approval protocol, transcript reporting or container is involved.
 
----
+1. [TerminalPanel](../../../src/components/panels/TerminalPanel.tsx) mounts
+   one xterm.js instance per tab. The fit addon measures cells after layout.
+   A ResizeObserver sends nonzero sizes to the PTY when the view becomes
+   visible or changes size. The grid is capped at 400 columns and 200 rows.
+2. [The Rust terminal module](../../../src-tauri/src/terminal.rs) takes the
+   caller's Tauri window label and allocates a process-wide session ID.
+   Input, resize, read, exit and close use that pair. Labels are allocated by
+   the IDE. A peer cannot supply the owner's label as an argument. This uses
+   the current one-webview-per-workspace model. Revisit the boundary before
+   granting another webview access inside the same native window.
+3. Craidd's process supervisor launches the current executable in private
+   `--craidd-terminal-host` mode per session. No second installed binary
+   is needed. The helper opens a native PTY, sets the working directory and
+   launches an absolute executable from SHELL, then falls back to /bin/bash
+   or /bin/sh. No shell command string is generated from the directory.
+   TERM is xterm-256color. The shell runs with the user's privileges and
+   normal environment. Only open trusted projects.
+4. Control messages travel over private stdin in order. PTY output travels
+   as bytes over stdout. The shell owns the controlling terminal. xterm.js
+   handles UTF-8, VT sequences, cursor state, alternate screen and input.
+   No second parser, grid serialization or line-oriented Output store is used.
+5. The helper acts as a Linux child subreaper. After shell exit it cleans
+   up adopted jobs and drains output. Closing drops the control pipe, with
+   the supervisor's PID and birth-time checked tree cancellation as fallback.
+   The IDE waits for the helper off the GTK thread. Reload and native
+   destruction clean up by owner. Exited shells report their exit code or
+   128 plus the Linux signal number.
 
-## Why we don't reparent a native terminal
+## Containment and limits
 
-The obvious clever approach: spawn `kitty` or `gnome-terminal` with
-`XReparentWindow()`, so its window renders inside Craidd's bottom
-panel. Crash isolation for free. No renderer to write.
+The terminal renderer shares the workspace webview. Only the PTY host and
+shell have separate processes. A renderer fault can still affect the editor.
+This replaces the earlier child-webview and backend-grid proposal. It avoids
+a custom renderer but every byte must pass through xterm.js. No automatic
+link launching, shell-controlled clipboard addon or transcript logging is
+enabled. Window ownership does not sandbox a shell against the same OS user.
 
-It looks wrong.
+The frontend pulls at most 16 KiB at a time per tab. The next read waits for
+the xterm.js write callback. A stalled consumer fills bounded pipes and
+eventually blocks the producer. Interrupts and close use a separate control
+path. Scrollback is 5,000 lines. There are up to eight tabs per window
+and 32 registered sessions per IDE. These bounds do not establish a fixed
+RSS ceiling. There is no memory watchdog in this MVP.
 
-Every native terminal emulator has its own headerbar, its own padding,
-its own fonts, its own scrollbars, its own titlebar buttons. When
-reparented into a Craidd panel, it looks like a window-in-a-window,
-because it is one. Gedit with a terminal plugin, Bluefish, older
-Eclipse: every IDE that tried this has the same result.
+## Verification
 
-The constraint that kills it: the terminal must look like Craidd.
-Same font rendering, same colour theme, same padding, same scrollbar.
-Any native emulator carries its own look. So we render it ourselves.
+Build from the repository root with `npm ci` and `npm run test:ui:build`.
+With tauri-driver, WebKitWebDriver, Bash, Git, Vim, GDB and a Linux desktop
+available, run `node --test tests/ui/terminal.test.mjs`. The harness uses
+a scratch home. Inspect test-results/ui for screenshots and driver logs
+on failure. Check the first failing step, remove only confirmed stale test
+processes, then rerun the affected scenario.
 
-Wayland compounds the problem. Window reparenting has no clean
-equivalent. On GNOME Wayland, the default on Ubuntu 24.04+ and Fedora
-40+, this path largely does not work at all.
-
-We do not pursue it. The command box and external terminal cover the
-gap.
-
----
-
-## Why we don't write our own VT parser
-
-The opposite temptation: write a full terminal emulator from scratch.
-Escape sequences, grid, cursor, alt-screen, mouse tracking, DEC
-private modes. It is a 10,000-line project with bugs at every corner.
-
-Nobody writes their own VT parser in 2026. The right answer is to use
-the one that already exists and is battle-tested.
-
-xterm.js. It is what VS Code ships, what Hyper ships, what
-JupyterLab ships, what every cloud IDE ships. Apache-2.0. Its
-escape-sequence handling is correct because four million daily users
-have exercised it. It is the right renderer.
-
-The alternative, `alacritty_terminal` as the parser with our own
-renderer, is viable and was considered. It trades a well-tested
-renderer for a well-tested parser plus our own rendering. That is
-more code, not less. xterm.js wins on "use what exists."
-
----
-
-## Why xterm.js does not imply VS Code's bugs
-
-VS Code's "terminal eats all the RAM" issue is real. It is also not
-xterm.js's fault. The bug lives in the surrounding architecture:
-
-- Unbounded scrollback, 100,000 lines per terminal, twenty terminals.
-- Node-pty buffering in V8's heap without backpressure.
-- Chromium's compositor queue growing under sustained output.
-- The event loop backing up under a 1000-plugin install.
-
-None of these are xterm.js. They are all "the surrounding code did not
-bound itself." We bound it. Six rules:
-
-### The six rules
-
-1. Scrollback capped at 5000 lines. Not configurable above 10,000.
-   5000 lines is roughly 120 KB per terminal. Twenty terminals is
-   2.4 MB. VS Code's default is 1000, but users raise it to 100,000.
-   We do not let them.
-
-2. Bounded ring buffer between PTY and IDE. 1 MB fixed size. When
-   the shell writes faster than we consume, we stop reading from the
-   PTY. The kernel's own PTY buffer fills. The shell blocks in
-   `write()`. This is what a real terminal does. VS Code does not do
-   this; node-pty reads as fast as it can and buffers in V8.
-
-3. One renderer mode: canvas. No auto-selection, no WebGL, no DOM.
-   Canvas is predictable: GPU-accelerated by WebKitGTK's compositor,
-   no separate WebGL context, no DOM explosion.
-
-4. Terminal runs in a child webview. A separate WebKitGTK process. A
-   crash in the terminal renderer does not touch the main UI. Tauri's
-   `WebviewBuilder` supports this; Electron's model does not.
-
-5. Shell runs in a `craidd-pty-host` subprocess. A separate OS
-   process. Its crash is a dead socket, not a dead IDE.
-
-6. Memory watchdog. Each terminal reports its usage. Over 100 MB, the
-   IDE shows a banner: "Terminal 2 is using 120 MB (limit 100 MB).
-   [Trim scrollback] [Kill terminal]." Not silent. The user decides.
-
-With these rules, xterm.js cannot OOM the IDE. The buffer sizes are
-fixed. The PTY cannot outrun us. The webview crash is contained. The
-subprocess crash is contained.
-
-On an 8 GB laptop: ten terminals is roughly 160 MB total. That is
-the ceiling. It does not grow.
-
-### What we do not use
-
-xterm.js ships addons: `attachAddon`, `fitAddon`, and others. We do
-not use them. They are convenience wrappers where VS Code's specific
-behaviours live. We write the resize and data plumbing ourselves,
-against xterm.js's documented primitives: `resize()`, `write()`,
-`onData()`.
-
-The renderer is correct. The plumbing is where the discipline goes.
+Use foreground `yes flood` for a supervised stress test. Verify the editor
+responds, hide and restore the panel, interrupt with Ctrl+C and check the
+prompt returns. A detached Docker command would leave the producer outside
+the terminal output path. Extended resource qualification, physical clipboard
+checks across desktop environments and authenticated agent sessions remain
+separate acceptance work. Windows, macOS, split panes, remote transports,
+shell integration and persistent sessions are outside this scope.
 
 ---
 
-## The three-tier design
-
-### Tier 1 — Command box (ships 2.4.3)
-
-One line, one command, output into the panel above. Runs
-`sh -c "<command>"` in the solution root. Uses the existing
-`RunnerManager`. No PTY, no escape sequences, no `bash -i`. History
-with arrow keys, in-memory for the session.
-
-This is what "run a command in this project" means 90% of the time.
-It ships early because it is ten lines of Rust and twenty of
-TypeScript.
-
-### Tier 2 — External terminal (ships 2.4.4)
-
-Ctrl+Shift+` spawns the user's terminal in the solution root.
-
-Detection: `$TERMINAL` env var, then `x-terminal-emulator`, the
-Debian/Ubuntu alternatives system, then the first of `alacritty`,
-`kitty`, `wezterm`, `foot`, `gnome-terminal`, `konsole`,
-`xfce4-terminal`, `xterm` found on `PATH`.
-
-Each terminal has its own `--working-directory` flag or equivalent.
-A small per-emulator adapter table.
-
-Configurable in preferences: "Preferred external terminal: auto".
-
-This is what "I want my own terminal" means. Ships early because it
-is twenty lines of Rust and a menu item.
-
-### Tier 3 — Integrated terminal (Phase 3.y)
-
-A real terminal in the bottom panel, rendered by Craidd. This is the
-phase, not the script.
-
-Architecture:
-
-craidd-studio
-  main webview (React UI, editor, panels)
-  terminal webview (child, one per terminal)
-        |
-        | IPC (Tauri commands + events)
-        |
-  craidd-pty-host (one per terminal, Rust binary)
-        xterm.js renderer state (grid, cursor, alt-screen)
-        $SHELL (PTY child)
-
-The pty-host spawns the user's `$SHELL` in a PTY, reads bytes, feeds
-them through its own copy of the terminal state, and sends grid
-deltas to the IDE, not raw escape sequences. Only changed cells go
-over the wire. Bandwidth is capped at grid-size per frame regardless
-of how fast the shell writes.
-
-The IDE forwards deltas to the terminal webview, which renders them
-onto a canvas. User keystrokes go the other way.
-
-Why grid deltas. A shell flooding 1 GB/sec still produces a grid of
-fixed size. The IDE never holds the raw bytes. Memory does not move.
-This is the containment guarantee made structural.
-
-Test case. The acceptance test for the integrated terminal is:
-
-docker run -d alpine sh -c 'yes'
-
-The container prints "y" forever. The terminal must stay alive.
-Memory must not grow past a fixed ceiling. The user must be able to
-Ctrl+C, scroll, and close the tab. Craidd must survive.
-
-If Craidd survives that, the terminal cannot kill the IDE.
-
----
-
-## Where the terminal lives
-
-Bottom panel, Terminal tab. Multiple terminals as tabs within that
-panel. Each terminal persists per solution for the session. Close the
-solution, the terminals close. This is not tmux; this is not
-persistent sessions; this is "a shell, in this window, for this
-solution."
-
----
-
-## What this defers
-
-- Remote terminals. Not now.
-- Session persistence. Not now.
-- Split terminals within the panel. Not now.
-- Terminal search and copy modes. Not now.
-
-None of these are foreclosed. All are downstream of a working Tier 3.
-
----
-
-## The rule that governs everything
-
-The terminal must look like Craidd, behave like a real terminal, and
-be unable to take down the IDE. Renderer from xterm.js, containment
-from us.
-
----
-
-*Last updated: Phase 3.x. Author: ShinkuKira21.*
+*Last updated: Phase 3.y, 21 December 2026. Author(s): ShinkuKira21.*
 *This document is a design.*
