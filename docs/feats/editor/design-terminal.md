@@ -8,10 +8,10 @@ command box and external launcher proposals are separate from this feature.
 
 ## Using the terminal
 
-Select **Terminal** in the bottom panel. **+ New terminal** starts a shell
+Select **Terminal** in the bottom panel. **+ New** starts a shell
 in the selected configuration's project directory, falling back to the default
-project, workspace root or home when there is no selection. **+ Solution root**
-opens at the root when the project is in a subdirectory. In File Discovery
+project, workspace root or home when there is no selection. Choose **Solution root**
+in the directory list before pressing **+ New** to start there instead. In File Discovery
 or Solution Explorer choose **Open in Integrated Terminal** on a folder,
 project or file. A file uses its parent. A missing directory produces a visible
 failure so the shell never silently starts elsewhere.
@@ -35,6 +35,25 @@ Closing a live tab asks for confirmation. An exited tab retains its screen
 and status until closed. Closing the workspace or destroying its window
 ends its shells and their jobs. Cancelling the IDE exit dialog leaves them
 running. Save work first. There is no reattachment across reloads or restarts.
+
+## Appearance and controls
+
+The style follows approved CJB Knowledge `96392948-5a1f-4230-bf9d-8058f96d748d`,
+revision 1. The terminal follows the IDE palette, including light mode.
+Change the terminal type size between 13, 14 (default) and 16 px in the
+status strip. The selection applies to all tabs in that window. The bar cursor
+respects reduced motion on startup. Green dots mark live tabs. The directory
+label shows the launch location, not subsequent shell directory changes.
+
+**Clear** clears xterm scrollback and keeps the current input line. Maximise
+and Restore resize the active screen without restarting the shell. Use the
+Restore button to leave full-screen terminal mode. Escape belongs to the TUI.
+
+Bash receives an initial coloured prompt when neither PS1 nor NO_COLOR is
+inherited. Green identifies the account, cyan the current directory and
+blue the prompt symbol. Normal shell startup files can override this.
+No dotfiles are changed. Craidd preserves command output and the ANSI codes
+chosen by programs. It does not try to infer errors from uncoloured text.
 
 ## Process and data flow
 

@@ -61,6 +61,19 @@ fn host(args: &[std::ffi::OsString]) -> std::result::Result<i32, Box<dyn std::er
         args[4].to_string_lossy().parse()?,
     ))?;
     let mut cmd = CommandBuilder::new(&args[2]);
+    // Seed only the interactive Bash default. Normal startup files still
+    // decide the final prompt. Readline must not count SGR bytes as cells.
+    if std::path::Path::new(&args[2])
+        .file_name()
+        .is_some_and(|n| n == "bash")
+        && std::env::var_os("PS1").is_none()
+        && std::env::var_os("NO_COLOR").is_none()
+    {
+        cmd.env(
+            "PS1",
+            r"\[\e[90m\][\[\e[32m\]\u@\h \[\e[36m\]\W\[\e[90m\]]\[\e[94m\]\$\[\e[0m\] ",
+        );
+    }
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     cmd.cwd(std::env::current_dir()?);

@@ -325,7 +325,7 @@ export default function AppShell({ startProjectDialog = false, onCloseStartProje
           </div>
           <div hidden={!bottomPanelVisible || profilerFocus} className="shrink-0">
             <ResizeHandle orientation="horizontal" onDrag={(delta) => setBottomPanelHeight(bottomPanelHeight - delta)} />
-            <div style={{ height: bottomPanelHeight }} className="shrink-0"><BottomPanel /></div>
+            <div style={{ height: bottomPanelHeight }} className="shrink-0 bottom-panel-frame"><BottomPanel /></div>
           </div>
         </div>
 

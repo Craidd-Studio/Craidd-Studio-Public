@@ -1,3 +1,5 @@
+import { usePreferences, type IdeTheme } from "../../store/preferencesStore";
+import "./terminal.css";
 import { useBuild } from "../../store/buildStore";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -8,6 +10,29 @@ import { useSolution } from "../../store/solutionStore";
 
 type Tab = { key: number; cwd: string | null; title: string; ended?: boolean };
 let next = 0;
+
+function palette(theme: IdeTheme) {
+  if (theme === "light") return {
+    background: "#ffffff", foreground: "#253346", cursor: "#176eaf", selectionBackground: "#cce3f8",
+    black: "#172538", red: "#ae2234", green: "#11683e", yellow: "#89500b", blue: "#1959a1",
+    magenta: "#823999", cyan: "#006a75", white: "#4c5a6b", brightBlack: "#5c687b",
+    brightRed: "#c12541", brightGreen: "#137445", brightYellow: "#935a00", brightBlue: "#075fbc",
+    brightMagenta: "#9036a3", brightCyan: "#00737c", brightWhite: "#172538",
+  };
+  const classic = theme === "classic-dark";
+  return {
+    background: classic ? "#1e1e1e" : "#0e1117", foreground: classic ? "#eeeeee" : "#e4e9f1",
+    cursor: "#80bcff", selectionBackground: "#314e71", black: "#293343",
+    red: "#ff8e94", green: "#84dba7", yellow: "#f5ca7a", blue: "#80bcff",
+    magenta: "#c9a6ff", cyan: "#6adce0", white: "#d4dbe5", brightBlack: "#939eae",
+    brightRed: "#ffa7a9", brightGreen: "#a3edba", brightYellow: "#ffe097", brightBlue: "#96caff",
+    brightMagenta: "#ddc0ff", brightCyan: "#9debf0", brightWhite: "#ffffff",
+  };
+}
+
+function basename(path: string | null) {
+  return path ? path.split("/").filter(Boolean).pop() ?? "/" : "Home";
+}
 
 export default function TerminalPanel({ visible }: { visible: boolean }) {
   const root = useSolution(s => s.rootPath);
@@ -21,6 +46,20 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     ? (folder.startsWith("/") ? folder : root + "/" + folder) : null;
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [active, select] = useState(0);
+  const tabStrip = useRef<HTMLDivElement>(null);
+  const [large, maximise] = useState(false);
+  const [size, setSize] = useState(14);
+  const [solutionStart, setSolutionStart] = useState(false);
+  const selected = tabs.find(t => t.key === active);
+  const terminals = useRef(new Map<number, Terminal>());
+  const theme = usePreferences(s => s.ideTheme);
+  useEffect(() => {
+    if (!visible) maximise(false);
+    else tabStrip.current?.querySelector(".selected")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [visible, active]);
+  useEffect(() => {
+    setSolutionStart(false);
+  }, [projectDir, root]);
   function create(cwd: string | null) {
     if (tabs.length >= 8) { alert("Close a terminal first. Each window supports eight tabs."); return; }
     const key = ++next;
@@ -45,33 +84,78 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     setTabs(rest);
     if (active === tab.key) select(rest[rest.length - 1]?.key ?? 0);
   }
-  return <div hidden={!visible} className="flex flex-col min-h-0 flex-1 bg-zinc-950" data-terminal-panel>
-    <div className="flex items-center gap-1 px-2 h-7 shrink-0 overflow-x-auto bg-zinc-900 text-xs text-zinc-400">
-      {tabs.map(t => <div key={t.key} className={active === t.key ? "flex bg-zinc-800 text-white" : "flex"}>
-        <button className="px-2 whitespace-nowrap" aria-pressed={active === t.key} title={t.cwd ?? "Home"} onClick={event => {
-          select(t.key);
-          if (t.key === active) event.currentTarget.closest("[data-terminal-panel]")?.querySelector<HTMLElement>("[data-session]:not([hidden]) textarea")?.focus();
-        }}>{t.key} · {t.title}</button>
-        <button className="px-1 hover:bg-red-900" title="Close terminal" onClick={() => close(t)}>×</button>
-      </div>)}
-      <button className="px-2 hover:text-white whitespace-nowrap" title={projectDir ?? root ?? "Home"} onClick={() => create(projectDir ?? root)}>+ New terminal</button>
-      {projectDir && <button className="px-2 hover:text-white whitespace-nowrap" title={root ?? ""} onClick={() => create(root)}>+ Solution root</button>}
-      <span className="ml-auto whitespace-nowrap pr-2 text-zinc-500">Ctrl+Shift+C / V</span>
+  return <div hidden={!visible} data-terminal-panel className={"term-panel" + (large ? " expanded" : "")}>
+    <div className="term-bar">
+      <div className="term-tabs scroll-thin" ref={tabStrip}>
+        {tabs.map(t => <div key={t.key} className={"term-tab" + (active === t.key ? " selected" : "")}>
+          <button aria-pressed={active === t.key} title={t.cwd ?? "Home"} onClick={() => {
+            select(t.key);
+            terminals.current.get(t.key)?.focus();
+          }}>
+            <i className={t.ended ? "ended" : ""} />{t.title} · {basename(t.cwd)}
+          </button>
+          <button className="term-close" title="Close terminal" aria-label={"Close terminal " + t.key} onClick={() => close(t)}>×</button>
+        </div>)}
+      </div>
+      <button title="New terminal" onClick={() => create(solutionStart ? root : projectDir ?? root)}>+ New</button>
+      {projectDir && <select aria-label="New terminal directory" value={solutionStart ? "root" : "project"}
+        onChange={e => setSolutionStart(e.target.value === "root")}>
+        <option value="project">{basename(projectDir)}</option>
+        <option value="root">Solution root</option>
+      </select>}
+      <button className="term-clear" disabled={!selected} onClick={() => {
+        const term = terminals.current.get(active);
+        term?.clear();
+        term?.focus();
+      }}>Clear</button>
+      <button aria-label={large ? "Restore terminal" : "Maximise terminal"} title={large ? "Restore terminal" : "Maximise terminal"}
+        onClick={() => { maximise(!large); terminals.current.get(active)?.focus(); }}>
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d={large ? "M1 5h4V1m6 0v4h4M1 11h4v4m6 0v-4h4" : "M1 6V1h5m4 0h5v5M1 10v5h5m4 0h5v-5"} />
+        </svg>
+      </button>
     </div>
     {tabs.map(t => <Session key={t.key} cwd={t.cwd} visible={visible && active === t.key}
+      size={size} theme={theme} register={term => {
+        if (term) terminals.current.set(t.key, term);
+        else terminals.current.delete(t.key);
+      }}
       report={(title, ended) => setTabs(all => all.map(item => item.key === t.key ? { ...item, title, ended } : item))} />)}
+    <div className="term-status">
+      <span className={selected?.ended ? "stopped" : "running"}>{!selected ? "No terminals" : selected.ended ? "Ended" : selected.title === "Starting…" ? "Starting" : "Running"}</span>
+      <span className="truncate" title={selected?.cwd ?? "Starting directory"}>{selected?.cwd?.split("/").filter(Boolean).slice(-2).join("/") || (selected ? basename(selected.cwd) : "")}</span>
+      <span className="term-keys">Ctrl+Shift+C / V</span>
+      <select aria-label="Terminal font size" value={size} onChange={e => setSize(Number(e.target.value))}>
+        {[13,14,16].map(n => <option key={n} value={n}>{n}px</option>)}
+      </select>
+      UTF-8
+    </div>
   </div>;
 }
 
-function Session({ cwd, visible, report }: { cwd: string | null; visible: boolean; report: (name: string, ended: boolean) => void }) {
+function Session({ cwd, visible, report, size, theme, register }: {
+  cwd: string | null; visible: boolean; size: number; theme: IdeTheme;
+  report: (name: string, ended: boolean) => void;
+  register: (term: Terminal | null) => void;
+}) {
+  const view = useRef<{ term: Terminal; resize: () => void } | null>(null);
+  useEffect(() => {
+    if (!view.current) return;
+    view.current.term.options.theme = palette(theme);
+    view.current.term.options.fontSize = size;
+    const frame = requestAnimationFrame(view.current.resize);
+    return () => cancelAnimationFrame(frame);
+  }, [theme, size]);
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = host.current!;
     const term = new Terminal({
-      scrollback: 5000, fontSize: 13, lineHeight: 1.15, fontFamily: "monospace", cursorBlink: true,
+      scrollback: 5000, fontSize: size, lineHeight: 1.3,
+      fontFamily: '"JetBrains Mono", "Adwaita Mono", "Liberation Mono", monospace',
+      cursorStyle: "bar", cursorWidth: 2, cursorBlink: !matchMedia("(prefers-reduced-motion: reduce)").matches,
       // OSC 8 links in untrusted process output must not launch external apps.
       linkHandler: { activate: () => {} },
-      theme: { background: "#09090b", foreground: "#e4e4e7", cursor: "#60a5fa" } });
+      theme: palette(theme) });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(node);
@@ -144,6 +228,8 @@ function Session({ cwd, visible, report }: { cwd: string | null; visible: boolea
       const d = fit.proposeDimensions();
       if (d) term.resize(Math.min(400, d.cols), Math.min(200, Math.max(2, d.rows)));
     }
+    view.current = { term, resize };
+    register(term);
     let wasHidden = true;
     const observer = new ResizeObserver(() => {
       resize();
@@ -189,6 +275,8 @@ function Session({ cwd, visible, report }: { cwd: string | null; visible: boolea
       node.removeEventListener("paste", onPaste, true);
       observer.disconnect();
       close();
+      register(null);
+      view.current = null;
       term.dispose();
     };
   }, [cwd]);

@@ -44,7 +44,8 @@ test("interactive Linux terminal", { timeout: 120000 }, async t => {
   await wait(/[$#]\s*$/);
   await type("export LANE=alpha");
   const ownerId = await w.execute('return Number(document.querySelector("[data-session]").dataset.session)');
-  await click("+ Solution root");
+  await w.execute(`const s=document.querySelector('[aria-label="New terminal directory"]');s.value="root";s.dispatchEvent(new Event("change",{bubbles:true}));`);
+  await click("+ New");
   await wait(/[$#]\s*$/);
   await type("echo x${LANE:-independent}");
   await wait(/xindependent/);
@@ -52,7 +53,7 @@ test("interactive Linux terminal", { timeout: 120000 }, async t => {
   await wait(/mt-lab\s*\n/);
   await type("exit 3");
   await wait(/exited with code 3/);
-  await click("1 · bash");
+  await click("bash · CSharpConsole");
   await type("echo $LANE-ready"); await wait(/alpha-ready/);
   await type("yes flood");
   await wait(/flood\s*flood/);
@@ -169,4 +170,37 @@ test("explorer terminal, Unicode, ANSI, job control and hidden panel", {timeout:
   await w.keys(..."echo $CHECK-ok","\uE007");
   await wait(/kept-ok/);
   await app.screenshot("terminal");
+});
+
+test("terminal theme, prompt and controls preserve the shell", {timeout:60000}, async t => {
+  const app = await launch("terminal-style", {environment:{SHELL:"/bin/bash", NO_COLOR:undefined, PS1:undefined}});
+  t.after(()=>app.close());
+  const w = app.wd;
+  await openLab(app,"mt-lab");
+  const click = selector => w.execute("document.querySelector(arguments[0]).click()", [selector]);
+  const until = (label, expression) => app.waitFor(label, async()=>({done:await w.execute("return "+expression)}),5000);
+  await w.execute('Array.from(document.querySelectorAll("button")).find(b=>b.innerText==="Terminal").click()');
+  await until("coloured directory", 'document.querySelector(".xterm-fg-6")?.textContent.includes("CSharpConsole")');
+  const session = () => w.execute("return document.querySelector('[data-session]').dataset.session");
+  const before = await session();
+  await w.keys(..."echo testing","\uE007");
+  await until("sample output", 'document.querySelector(".xterm-rows").innerText.includes("testing")');
+  await app.screenshot("portico");
+  await w.execute(`localStorage.setItem("craidd:ide-theme","classic-dark");
+    window.dispatchEvent(new StorageEvent("storage",{key:"craidd:ide-theme",newValue:"classic-dark"}));`);
+  await until("classic palette", 'getComputedStyle(document.querySelector(".xterm-rows")).color==="rgb(238, 238, 238)"');
+  await click('[aria-label="Maximise terminal"]');
+  await until("expanded", 'document.querySelector(".xterm").offsetHeight > innerHeight/2');
+  await w.execute(`const size=document.querySelector('[aria-label="Terminal font size"]');
+    size.value="16";size.dispatchEvent(new Event("change",{bubbles:true}));
+    localStorage.setItem("craidd:ide-theme","light");
+    window.dispatchEvent(new StorageEvent("storage",{key:"craidd:ide-theme",newValue:"light"}));`);
+  await until("light palette and 16px", 'getComputedStyle(document.querySelector(".xterm-rows")).fontSize==="16px" && getComputedStyle(document.querySelector(".xterm-rows")).color==="rgb(37, 51, 70)"');
+  await app.screenshot("light");
+  await click('[aria-label="Restore terminal"]');
+  await click(".term-clear");
+  await until("screen cleared", '!document.querySelector(".xterm-rows").innerText.includes("testing")');
+  assert.equal(await session(),before);
+  await w.keys(..."echo $((37+42))","\uE007");
+  await until("same shell accepts input", 'document.querySelector(".xterm-rows").innerText.includes("79")');
 });
