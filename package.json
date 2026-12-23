@@ -37,7 +37,8 @@
     "test:ui:metric-editor": "CRAIDD_TEST_METRIC_EDITOR=1 node --test tests/ui/metric-editor-quality.test.mjs",
     "test:ui:perf-leaf": "CRAIDD_TEST_PERF_LEAF=1 node --test tests/ui/perf-leaf-coverage.test.mjs",
     "test:ui:perf-symbols": "CRAIDD_TEST_PERF_SYMBOLS=1 node --test tests/ui/perf-symbol-locations.test.mjs",
-    "test:project-wizard": "node tests/projectWizard.test.mjs"
+    "test:project-wizard": "node tests/projectWizard.test.mjs",
+    "test:ui:project-wizard": "CRAIDD_TEST_PROJECT_WIZARD=1 node --test tests/ui/project-wizard-steps.test.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
