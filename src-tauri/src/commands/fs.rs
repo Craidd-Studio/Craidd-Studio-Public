@@ -441,6 +441,25 @@ pub fn stat_files(paths: Vec<String>) -> Vec<FileStat> {
         .collect()
 }
 
+/// Make a finished rename survive a power cut, where the filesystem allows it.
+/// The new text is already in place, so a folder that cannot be opened for
+/// reading or synced (VirtualBox shares answer EINVAL) is not a failed save.
+/// Real faults, such as an I/O error, are still reported.
+fn sync_directory(directory: &Path) -> io::Result<()> {
+    let handle = match fs::File::open(directory) {
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => return Ok(()),
+        opened => opened?,
+    };
+    match handle.sync_all() {
+        Err(error) if directory_sync_unsupported(&error) => Ok(()),
+        synced => synced,
+    }
+}
+
+fn directory_sync_unsupported(error: &io::Error) -> bool {
+    matches!(error.kind(), io::ErrorKind::InvalidInput | io::ErrorKind::Unsupported)
+}
+
 /// Overwrite (or create) a file with the given content. Used for save
 /// and save-as, where the file may or may not already exist.
 fn atomic_overwrite(path: &Path, content: &[u8]) -> io::Result<()> {
@@ -467,8 +486,7 @@ fn atomic_overwrite(path: &Path, content: &[u8]) -> io::Result<()> {
         file.sync_all()?;
         drop(file);
         fs::rename(&temporary, &target)?;
-        fs::File::open(parent)?.sync_all()?;
-        Ok(())
+        sync_directory(parent)
     })();
     if result.is_err() { let _ = fs::remove_file(&temporary); }
     result
@@ -661,6 +679,43 @@ mod discovery_tests {
         overwrite_file(project.to_string_lossy().into_owned(), "fn main() { 1; }".into()).unwrap();
         assert_eq!(fs::read_to_string(&project).unwrap(), "fn main() { 1; }", "an ordinary file still saves");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_synced_is_not_a_failed_save() {
+        use std::os::unix::fs::PermissionsExt;
+        // procfs answers a directory fsync with EINVAL, like a VirtualBox share.
+        let proc = Path::new("/proc");
+        assert_eq!(fs::File::open(proc).unwrap().sync_all().unwrap_err().kind(), io::ErrorKind::InvalidInput);
+        sync_directory(proc).unwrap();
+        for (code, unsupported) in [(libc::EINVAL, true), (libc::ENOTSUP, true), (libc::EIO, false), (libc::ENOSPC, false)] {
+            assert_eq!(directory_sync_unsupported(&io::Error::from_raw_os_error(code)), unsupported, "errno {code}");
+        }
+
+        // The whole save: this folder accepts files but cannot be opened to sync.
+        let root = std::env::temp_dir().join(format!("craidd-sync-{}-{}", std::process::id(),
+            SAVE_NONCE.fetch_add(1, Ordering::Relaxed)));
+        fs::create_dir_all(&root).unwrap();
+        let file = root.join("main.rs");
+        fs::write(&file, "before").unwrap();
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o300)).unwrap();
+        let saved = atomic_overwrite(&file, b"after");
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
+        saved.unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "after");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_failed_write_or_rename_is_still_reported() {
+        let root = std::env::temp_dir().join(format!("craidd-save-fail-{}-{}", std::process::id(),
+            SAVE_NONCE.fetch_add(1, Ordering::Relaxed)));
+        let folder = root.join("folder");
+        fs::create_dir_all(&folder).unwrap();
+        assert!(atomic_overwrite(&folder, b"text").is_err(), "a file cannot replace a folder");
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 1, "no temporary file is left");
+        assert!(atomic_overwrite(Path::new("/proc/craidd-save"), b"text").is_err(), "nothing can be written here");
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

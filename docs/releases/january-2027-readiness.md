@@ -20,8 +20,8 @@ checks below. It isn't a release candidate yet, because:
 | Install and upgrade tests | No package of this code has been installed on any supported distribution. An upgrade between versions has never been tested | `9569c896` |
 | Frozen release build | No release package of this code exists. This is the last step, after the others | `5720d736` |
 
-One High bug should also be fixed first: Craidd reports "Save failed" on
-VirtualBox shared folders although the text was saved (`1d32acc9`).
+The false "Save failed" on VirtualBox shared folders is
+[fixed](#fixed-after-this-report), but still needs a check on a real share.
 
 The three-language Alpha goal also needs C#, where no server has been chosen
 (`14ddabbd`). The roadmap gate accepts C++ in its place.
@@ -110,12 +110,25 @@ code and seen working on the host, not retested on that distribution. See the
   failures, native sessions ending after 30 to 45 seconds, breakpoints leaking
   between linked windows, the missing terminal questions, wrong-project
   actions and 24-bit terminal colours.
-- **Still present, High:** the false "Save failed" (`1d32acc9`), and the
-  repository's own C# debugger, which works only where it was built
-  (`573368b6`).
+- **Still present, High:** the repository's own C# debugger, which works only
+  where it was built (`573368b6`). The false "Save failed" was also present
+  then and has been [fixed since](#fixed-after-this-report).
 - **Changed since `d254801`:** the new Escape defect (X1) is fixed by
   `b89ab48`. The IBus fix (T3) is now merged, but its Mint test ran on its own
   branch, not on this master.
+
+### Fixed after this report
+
+**False "Save failed" (`1d32acc9`, Debian F2).** Craidd writes the text, moves
+it into place, then asks the folder to sync. VirtualBox shares refuse that last
+step (`EINVAL`), and Craidd reported a failed save. A folder that can't be
+synced no longer counts as a failure. Real errors, such as a disk fault or a
+failed write, are still reported.
+
+Checked on the Arch host with the fault simulated: the old code alerts and
+leaves the tab unsaved, and the fixed code saves cleanly. The new Rust test
+fails without the fix. Rust library tests: 373 pass, and the same one needs
+`netcoredbg`. Not yet checked on a real share.
 
 ## Release gates
 
@@ -133,7 +146,7 @@ From the [quality gates](../uiux/public-release-quality-gates.md).
 | PR-08 Imported metrics | Editor passes | Two outdated suites (`a4185232`); a person's review |
 | PR-09 Profiling at scale | Not run | Release build needed |
 | PR-10 Layout and keyboard | Menus pass | Scaling, sizes and accessibility |
-| PR-11 Data safety | Save checks pass | False "Save failed" on shared folders (see VM bugs) |
+| PR-11 Data safety | Save checks pass | Check the shared-folder fix on a real VirtualBox share (`9f917374`) |
 | PR-12 Honest claims | Open | The README mentions published prerelease builds; there are none (`c3ad3a81`) |
 
 ## Cleanup
@@ -176,7 +189,6 @@ Blockers are the five in the [verdict](#verdict).
 | `6e419b4c` | Blocker | Licence, notices, package details, `.rpm` launcher |
 | `9569c896` | Blocker | Install, upgrade, downgrade and uninstall tests |
 | `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
-| `1d32acc9` | High | False "Save failed" on shared folders |
 | `9f917374` | High | Retest in the VMs what the host could not settle |
 | `124c4c36`, `5f78f234`, `697ce4d7` | High | Release assets and checksums; one version number everywhere; pinned tools and a clean build machine |
 | `14ddabbd` | High | Choose and probe the C# language server |
