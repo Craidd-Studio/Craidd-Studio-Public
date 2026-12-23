@@ -1,7 +1,7 @@
 # TypeScript debugging: investigation and proposed January slice
 
 **Roadmap track:** Wider Linux IDE release gate.
-**Status:** Proposal, revised 23 December 2026 after a scratch prototype. No product code exists and the build is not approved. js-debug has not been downloaded or run.
+**Status:** Approved for January by the operator on 23 December 2026, after a scratch prototype. No product code exists yet. js-debug has not been downloaded or run.
 
 CJB job `4e727cdc-09ff-48d3-9228-4d78afb26447`. The language server is separate:
 job `60da341a-ad9a-4d1f-a3f6-ec831c1dc227`. Prototype: job
@@ -158,9 +158,11 @@ and multi-thread features.
 
 **Order.** After the language server, so two changes don't compete for review.
 
-## Decisions for the operator
+## Decisions
 
-| # | Decision | Recommendation |
+All settled by the operator on 23 December 2026, as recommended.
+
+| # | Decision | Outcome |
 | --- | --- | --- |
 | D-1 | Build Node debugging for January? | Yes |
 | D-2 | Option A or B? | B |
@@ -189,4 +191,4 @@ and multi-thread features.
 ---
 
 *Last updated: Phase 3.y, 23 December 2026. Author(s): ShinkuKira21.*
-*This document is a proposal.*
+*This document is a design.*
