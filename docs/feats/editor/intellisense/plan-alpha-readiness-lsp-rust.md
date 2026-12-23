@@ -6,6 +6,8 @@
 
 **Status:** Draft for the architect's review. It proposes exit conditions; it decides nothing, and it accepts no gate. **Stage 1 is not accepted.** "Alpha" here means a public build that ships Rust IntelliSense with known rough edges that are named, and never with unnamed risk to the user's files.
 
+**Update, 30 November 2026:** the architect's directive for the Alpha MVP is recorded in the [three-language plan](plan-alpha-intellisense-three-languages.md). Rust's gates below are **no longer a prerequisite for C/C++ or C#**. Nothing in this plan is accepted or removed by that: deferral is not acceptance.
+
 **Assessment at `44c235d` (23 November 2026), from the written record only. No new test was run for this plan.** Rust IntelliSense is not yet good enough for a public Alpha as a default-on feature. As an opt-in, labelled experimental feature it is close. The conditions below say what separates the two.
 
 ---
