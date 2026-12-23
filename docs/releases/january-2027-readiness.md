@@ -1,0 +1,174 @@
+# January 2027 public release: readiness
+
+**Roadmap track:** Wider Linux IDE release gate.
+**Status:** Record, 23 December 2026. **Not ready for public release.** Finished work is consolidated on local `master`; five release blockers are open.
+
+[Release index](README.md) · [Shipping policy](policy-shipping.md) ·
+[Quality gates](../uiux/public-release-quality-gates.md) ·
+[Roadmap](../roadmaps/Roadmap-v0.0.4A.md)
+
+## Verdict
+
+Local `master` is in better shape than before and shows no regression in the
+checks below. It isn't a release candidate yet, because:
+
+| Blocker | Why it blocks | Job |
+| --- | --- | --- |
+| TypeScript language server | The roadmap gate asks for Rust, TypeScript and C++ (or C#) with a language server. Only Rust and C/C++ have one | `60da341a` |
+| Human acceptance | Everything here was run by scripts. No person has accepted this build, and Stage 1 IntelliSense gate G1 is a recorded Fail awaiting a rerun | `1fa256d1` |
+| Package contents | No licence, notices or full metadata in the packages; the `.rpm` launcher is incomplete | `6e419b4c` |
+| Install and upgrade tests | No package of this code has been installed on any supported distribution. An upgrade between versions has never been tested | `9569c896` |
+| Frozen release build | No release package of this code exists. This is the last step, after the others | `5720d736` |
+
+VM_PLACEHOLDER_VERDICT
+
+The three-language Alpha goal also needs C#, where no server has been chosen
+(`14ddabbd`). The roadmap gate accepts C++ in its place.
+
+## Master before and after
+
+| Reference | Before | After |
+| --- | --- | --- |
+| Local `master` | `cae342f` | `15d5953`, then this record |
+| `origin/master` (staging) | `4072c16` | Unchanged; nothing pushed |
+| `public/master` | `18af390` | Unchanged; nothing pushed |
+
+Local `master` moved by fast-forward. Pushing it needs the operator's approval.
+
+## What was merged
+
+| Branch | Tip | What it adds |
+| --- | --- | --- |
+| `claude/merge-fix-branches-393a9b` | `cc2cdf0` | Styled editor in packages, native debugger readiness, Output kept after a session, clearer debugger-path messages, breakpoints and profiling kept to their own linked session |
+| `fix/lsp-stage-2-ide-issues` | `1feb3f9` | C/C++ IntelliSense through clangd, signature help (Rust too), safer save conflicts, reload of files changed outside the IDE, no lost typing during a save |
+| `verify/lsp-stage-2-results`, `verify/lsp-stage-2-probes`, `verify/lsp-lifecycle-results`, `docs/lsp-alpha-three-languages`, `claude/bug-one-thread-step-lldb-version`, `claude/bug-rust-comment-colour`, `verify/terminal-mint-x11` | | Records only |
+| `fix/terminal-ibus-input` | `6105226` | Symbols typed through IBus reach the terminal once; Enter after AltGr is kept |
+| `claude/release-shipping-policy-b4f527` | `9744d7d` | The draft [shipping policy](policy-shipping.md) |
+
+The integrated terminal and Rust IntelliSense Stage 1 were already in master.
+
+Two bugs were found while checking the combined code, and fixed:
+
+- `003fa35`: a closed, renamed or Saved As file kept its old error markers.
+  Neither branch had this alone; it came from combining them.
+- `b89ab48`: pressing Escape in a terminal question also typed Escape into
+  the shell, so Bash lost the next letter. This was already in master.
+
+**For the operator to know:** a directive of 1 December 2026 kept the fix
+branches apart until review, ahead of a consolidation step. This assignment
+was taken to be that step. The IntelliSense
+[decision register](../feats/editor/intellisense/decisions-lsp-alpha-grouped.md)
+is still unreviewed, including signature help now being on for Rust (C-12).
+
+## Checks
+
+All on the Arch host (`sk27`), 23 December 2026. Desktop checks used private
+displays, not the live desktop. Results are script-observed and wait for a
+person's review.
+
+| Check | Code | Result |
+| --- | --- | --- |
+| TypeScript check, frontend build | `15d5953` | Pass |
+| Node tests | `15d5953` | 310 of 310 |
+| Rust library tests | `b9a0b58` (same Rust code) | 371 pass, 1 fail: `ldi_pair_requires_selected_managed_debug_and_library_build_slots` needs `netcoredbg`, which this host lacks |
+| Rust integration, real clangd | `b9a0b58` | 7 of 7, 1 of 1 |
+| Desktop: terminal, confirmations, exit, titles, menus, profiler workspace, project wizard | `15d5953` | 10 of 10. The wizard test failed once on an earlier build by clicking too early, and has passed every run since |
+| Desktop: metric editor, metric source change | `15d5953` | 2 of 2 |
+| Desktop: metric import, metric UX, profiler analysis, symbol locations | `b89ab48` and old master | **Fail on both**, at the same point: outdated tests, not a regression (`a4185232`) |
+| clangd in the IDE: features, provisional errors, database, build folder and configuration changes (N1, N2, N5, N6, N9, N10) | `b9a0b58` | Pass |
+| Error markers after Save As and rename (N3, N8), Rust and C++ | `003fa35` | Pass |
+| Saving: Ctrl+S, 30 keys typed during saves, outside changes, Save As | `b9a0b58` | Pass, nothing lost |
+| Linked windows: servers stop with their own window | `b9a0b58` | 3 of 3 |
+
+The embedded debug build of `15d5953` has SHA-256 `862fab78…1104ed1a7`.
+The IBus fix was tested with real IBus keys on Mint by the session that wrote
+it. Here only its unit tests and the ordinary terminal suite ran.
+
+**Not run:** C# debugging in the IDE (no `netcoredbg`), any VM, any package of
+this code, Unity, performance targets and the live desktop.
+
+One Rust test, `a_forced_writer_overflow_desyncs_then_resyncs_to_the_model_text_exactly_once`,
+failed once under load and then passed 16 of 16 (`d2cb1a0a`).
+
+## Reported VM bugs
+
+VM_PLACEHOLDER_TABLE
+
+## Release gates
+
+From the [quality gates](../uiux/public-release-quality-gates.md).
+
+| Gate | State | What is missing |
+| --- | --- | --- |
+| PR-01 One candidate | Partly | Source is consolidated; no frozen release build (`5720d736`) |
+| PR-02 Install and first launch | Open | Install tests (`9569c896`), package details (`6e419b4c`) |
+| PR-03 Create, edit, build, debug | Open | TypeScript server (`60da341a`); a person's first-use run (`1fa256d1`) |
+| PR-04 Project creation | Scripted pass for Rust | Other templates and a person's review |
+| PR-05 Debugger | Not rerun | C# needs `netcoredbg`; hover exists in the code but was not exercised here |
+| PR-06 Linked windows | Scripted pass for servers and exit | Debug pairing in a VM |
+| PR-07 Standard profiling | Workspace passes | Unity event loss K01 and layout items (`4f797fc4`) |
+| PR-08 Imported metrics | Editor passes | Two outdated suites (`a4185232`); a person's review |
+| PR-09 Profiling at scale | Not run | Release build needed |
+| PR-10 Layout and keyboard | Menus pass | Scaling, sizes and accessibility |
+| PR-11 Data safety | Save checks pass | False "Save failed" on shared folders (see VM bugs) |
+| PR-12 Honest claims | Open | The README mentions published prerelease builds; there are none (`c3ad3a81`) |
+
+## Cleanup
+
+- **Branches deleted: 124**, all listed with their commits in the
+  [recovery record](evidence/2026-12-23/january-consolidation/deleted-branches.md).
+  119 were fully in master; 5 had the same changes in master.
+- **Worktrees removed: 3** (`bug-one-thread-step-lldb-version`,
+  `bug-rust-comment-colour`, `intellisense-impl-f2ed97`): no uncommitted work,
+  only build output. Ten entries for folders that no longer existed were
+  cleared too.
+- **Stash kept:** `9ef0ccf4`, one Unity package-settings file from
+  `feat/unity/profiling-a-to-p`. The operator decides.
+
+### Branches kept
+
+| Branch | Why |
+| --- | --- |
+| `claude/lane-ubuntu-worktree-setup-34898c`, `claude/debian-13-vm-setup-18dd37`, `claude/linux-mint-vm-setup-ed91d8`, `claude/lane-setup-fedora-vbox-5c44e4` | The only VM evidence. The Debian and Ubuntu worktrees also hold uncommitted work (`26135ea2`) |
+| `claude/angry-neumann-4e8757` | Patched C# debugger, draft for review (`573368b6`) |
+| `docs/lsp-rust-switch` | IntelliSense on/off switch, not approved (`82499bd8`) |
+| `verify/lsp-lifecycle-tools`, `-combined`, `-combined2`, `verify/lsp-stage-1b`, `-jobb`, `-crashfix-tools` | Test tools and fixtures, not product code |
+| `docs/intellisense-plan`, `feat/intellisense-impl`, `feat/intellisense-verify`, `exp/lsp-1c-v18`, `fix/lsp-1b-toolchain`, `verify/dataloss-repro`, `verify/lsp-1c-step89-results`, `verify/lsp-1c-sticky-results`, `codex/profiling-metric-csv-m1` | Older or superseded, but each holds something not in master |
+| `feat/integrated-console`, `fix/terminal-ibus-input`, `fix/confirmations-and-project-ids`, `verify/terminal-mint-x11`, `verify/buffer-identity-results`, `codex/public-release-readme`, `claude/new-lane-prompt-access-8ffded` | In master, but recent or open in another worktree |
+
+Worktrees kept: the four VM lanes' worktrees (including `lane-ubuntu-build-cc2cdf0`,
+which holds uncommitted lane scripts), `terminal-mint-x11`,
+`new-lane-prompt-access-8ffded`, `intellisense-verify-0b263b`,
+`Craidd-Studio-integrated-console` and all Codex worktrees.
+
+## Outstanding jobs on CJB
+
+Blockers are the five in the [verdict](#verdict).
+
+| Job | Priority | Work |
+| --- | --- | --- |
+| `60da341a` | Blocker | TypeScript language server, or a written scope change |
+| `1fa256d1` | Blocker | Human acceptance on the candidate |
+| `6e419b4c` | Blocker | Licence, notices, package details, `.rpm` launcher |
+| `9569c896` | Blocker | Install, upgrade, downgrade and uninstall tests |
+| `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
+| `124c4c36`, `5f78f234`, `697ce4d7` | High | Release assets and checksums; one version number everywhere; pinned tools and a clean build machine |
+| `14ddabbd` | High | Choose and probe the C# language server |
+| `4f797fc4` | High if Unity is advertised | Unity event loss, replay and profiler layout |
+| `26135ea2` | Medium | Merge the four VM lanes' evidence |
+| `82499bd8` | Medium | IntelliSense on/off switch and the other open decisions |
+| `573368b6` | Medium | Review the patched C# debugger |
+| `a4185232`, `88f19747` | Medium | Outdated profiling suites; terminal test tied to the Arch prompt |
+| `fe3a5a64` | Medium | Getting Started window after the last solution closes |
+| `67382ec8`, `171a0fe1`, `0a72c18f` | Medium | Terminal: Ctrl+Shift+V on Mint, middle click, 24-bit colours |
+| `5d22fec2` | Medium | Terminal in the Fedora VM (use current master, not `0d04535`) |
+| `c3ad3a81` | Low, before release | README claim about published builds |
+| `ffee31f3`, `d2cb1a0a` | Low | Two clangd gaps; one timing-dependent test |
+| `3453631a` | Close | An earlier version of this consolidation; the operator can cancel it |
+
+VM_PLACEHOLDER_JOBS
+
+---
+
+*Last updated: 23 December 2026. Author(s): ShinkuKira21.*
+*This document is a record.*

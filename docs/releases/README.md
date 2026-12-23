@@ -8,8 +8,10 @@ local Debian package is a debug/internal-test artifact, and human acceptance,
 optimized performance and clean-machine installation remain open.
 
 **Roadmap track:** Wider Linux IDE release gate.
-**Status:** Updated 17 November 2026. Public source alpha; no public binary-release sign-off.
+**Status:** Updated 23 December 2026. Public source alpha; no public binary-release sign-off.
 
+- [January 2027 readiness](january-2027-readiness.md): what was merged,
+  checks, blockers and outstanding jobs. **Not ready.**
 - [Shipping policy for GitHub Releases](policy-shipping.md): formats,
   platforms, versioning, provenance, checksums, install tests, approval and
   rollback. Draft for the operator's review.
