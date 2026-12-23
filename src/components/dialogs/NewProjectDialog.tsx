@@ -230,7 +230,9 @@ export default function NewProjectDialog({ onClose, standalone = false, onCreate
       <footer className="pw-footer"><div aria-live="polite">{busy ? step === 1 ? "Checking destination and preparing preview…" : "Creating files and opening solution…" : step === 0 ? !templates.length ? "Adjust your search to choose a template." : template.available ? "Select a template to continue." : "Planned · not available for creation" : created ? "Your files are saved." : "Nothing is written until you choose Create project."}</div>
         <div className="pw-footer-actions"><button type="button" className="pw-button" onClick={() => onClose()} disabled={busy}>Cancel</button>
           {step > 0 && !created && <button type="button" className="pw-button pw-button-outline" onClick={() => { setStep(step - 1); setError(null); setPlan(null); }} disabled={busy}>Back</button>}
-          <button type={step === 1 ? "submit" : "button"} form={step === 1 ? "project-wizard-form" : undefined} className="pw-button pw-button-primary" onClick={step === 1 ? undefined : next} disabled={busy || !template.available || (step === 0 && !templates.length) || (step === 1 && (!!nameError || !parent.trim()))}>
+          {/* A new button for each step: React updates the step before the browser finishes a click, so a reused
+              Next button would already be Configure's submit button, and the same click would submit the form. */}
+          <button key={step} type={step === 1 ? "submit" : "button"} form={step === 1 ? "project-wizard-form" : undefined} className="pw-button pw-button-primary" onClick={step === 1 ? undefined : next} disabled={busy || !template.available || (step === 0 && !templates.length) || (step === 1 && (!!nameError || !parent.trim()))}>
             {busy ? "Working…" : created ? "Open project" : step === 2 ? "Create project" : step === 1 ? "Review project" : "Next"}<span aria-hidden="true">{step === 2 ? "+" : "→"}</span>
           </button></div>
       </footer>
