@@ -20,7 +20,8 @@ checks below. It isn't a release candidate yet, because:
 | Install and upgrade tests | No package of this code has been installed on any supported distribution. An upgrade between versions has never been tested | `9569c896` |
 | Frozen release build | No release package of this code exists. This is the last step, after the others | `5720d736` |
 
-VM_PLACEHOLDER_VERDICT
+One High bug should also be fixed first: Craidd reports "Save failed" on
+VirtualBox shared folders although the text was saved (`1d32acc9`).
 
 The three-language Alpha goal also needs C#, where no server has been chosen
 (`14ddabbd`). The roadmap gate accepts C++ in its place.
@@ -29,7 +30,7 @@ The three-language Alpha goal also needs C#, where no server has been chosen
 
 | Reference | Before | After |
 | --- | --- | --- |
-| Local `master` | `cae342f` | `15d5953`, then this record |
+| Local `master` | `cae342f` | `15d5953` (code), then records only |
 | `origin/master` (staging) | `4072c16` | Unchanged; nothing pushed |
 | `public/master` | `18af390` | Unchanged; nothing pushed |
 
@@ -43,6 +44,7 @@ Local `master` moved by fast-forward. Pushing it needs the operator's approval.
 | `fix/lsp-stage-2-ide-issues` | `1feb3f9` | C/C++ IntelliSense through clangd, signature help (Rust too), safer save conflicts, reload of files changed outside the IDE, no lost typing during a save |
 | `verify/lsp-stage-2-results`, `verify/lsp-stage-2-probes`, `verify/lsp-lifecycle-results`, `docs/lsp-alpha-three-languages`, `claude/bug-one-thread-step-lldb-version`, `claude/bug-rust-comment-colour`, `verify/terminal-mint-x11` | | Records only |
 | `fix/terminal-ibus-input` | `6105226` | Symbols typed through IBus reach the terminal once; Enter after AltGr is kept |
+| `claude/release-vm-verification-9def23` | `e73ad30` | The [VM bug check](evidence/2026-12-23/vm-bug-verification/README.md) |
 | `claude/release-shipping-policy-b4f527` | `9744d7d` | The draft [shipping policy](policy-shipping.md) |
 
 The integrated terminal and Rust IntelliSense Stage 1 were already in master.
@@ -84,7 +86,7 @@ The embedded debug build of `15d5953` has SHA-256 `862fab78…1104ed1a7`.
 The IBus fix was tested with real IBus keys on Mint by the session that wrote
 it. Here only its unit tests and the ordinary terminal suite ran.
 
-**Not run:** C# debugging in the IDE (no `netcoredbg`), any VM, any package of
+**Not run in this table:** C# debugging in the IDE (no `netcoredbg`), any VM, any package of
 this code, Unity, performance targets and the live desktop.
 
 One Rust test, `a_forced_writer_overflow_desyncs_then_resyncs_to_the_model_text_exactly_once`,
@@ -92,7 +94,28 @@ failed once under load and then passed 16 of 16 (`d2cb1a0a`).
 
 ## Reported VM bugs
 
-VM_PLACEHOLDER_TABLE
+**Verdict: FAIL.** An independent session checked all 74 reported entries on
+`d254801`, from the Arch host. No VM was used, so "fixed" means fixed in the
+code and seen working on the host, not retested on that distribution. See the
+[full record](evidence/2026-12-23/vm-bug-verification/README.md).
+
+| Verdict | Count |
+| --- | --- |
+| Fixed | 12 |
+| Still present | 38, of which 5 are by design or decision |
+| Not verified | 24, most needing a VM, a C# debugger or a real desktop |
+| Regressed | 0 |
+
+- **Fixed:** the unstyled packaged editor, lost Output, silent debugger
+  failures, native sessions ending after 30 to 45 seconds, breakpoints leaking
+  between linked windows, the missing terminal questions, wrong-project
+  actions and 24-bit terminal colours.
+- **Still present, High:** the false "Save failed" (`1d32acc9`), and the
+  repository's own C# debugger, which works only where it was built
+  (`573368b6`).
+- **Changed since `d254801`:** the new Escape defect (X1) is fixed by
+  `b89ab48`. The IBus fix (T3) is now merged, but its Mint test ran on its own
+  branch, not on this master.
 
 ## Release gates
 
@@ -104,7 +127,7 @@ From the [quality gates](../uiux/public-release-quality-gates.md).
 | PR-02 Install and first launch | Open | Install tests (`9569c896`), package details (`6e419b4c`) |
 | PR-03 Create, edit, build, debug | Open | TypeScript server (`60da341a`); a person's first-use run (`1fa256d1`) |
 | PR-04 Project creation | Scripted pass for Rust | Other templates and a person's review |
-| PR-05 Debugger | Not rerun | C# needs `netcoredbg`; hover exists in the code but was not exercised here |
+| PR-05 Debugger | Native checks pass | C# needs `netcoredbg`; hover exists in the code but was not exercised here |
 | PR-06 Linked windows | Scripted pass for servers and exit | Debug pairing in a VM |
 | PR-07 Standard profiling | Workspace passes | Unity event loss K01 and layout items (`4f797fc4`) |
 | PR-08 Imported metrics | Editor passes | Two outdated suites (`a4185232`); a person's review |
@@ -134,11 +157,12 @@ From the [quality gates](../uiux/public-release-quality-gates.md).
 | `docs/lsp-rust-switch` | IntelliSense on/off switch, not approved (`82499bd8`) |
 | `verify/lsp-lifecycle-tools`, `-combined`, `-combined2`, `verify/lsp-stage-1b`, `-jobb`, `-crashfix-tools` | Test tools and fixtures, not product code |
 | `docs/intellisense-plan`, `feat/intellisense-impl`, `feat/intellisense-verify`, `exp/lsp-1c-v18`, `fix/lsp-1b-toolchain`, `verify/dataloss-repro`, `verify/lsp-1c-step89-results`, `verify/lsp-1c-sticky-results`, `codex/profiling-metric-csv-m1` | Older or superseded, but each holds something not in master |
-| `feat/integrated-console`, `fix/terminal-ibus-input`, `fix/confirmations-and-project-ids`, `verify/terminal-mint-x11`, `verify/buffer-identity-results`, `codex/public-release-readme`, `claude/new-lane-prompt-access-8ffded` | In master, but recent or open in another worktree |
+| `feat/integrated-console`, `fix/terminal-ibus-input`, `fix/confirmations-and-project-ids`, `verify/terminal-mint-x11`, `verify/buffer-identity-results`, `codex/public-release-readme`, `claude/release-shipping-policy-b4f527`, `claude/release-vm-verification-9def23`, `claude/new-lane-prompt-access-8ffded` | In master, but recent or open in another worktree |
 
 Worktrees kept: the four VM lanes' worktrees (including `lane-ubuntu-build-cc2cdf0`,
 which holds uncommitted lane scripts), `terminal-mint-x11`,
-`new-lane-prompt-access-8ffded`, `intellisense-verify-0b263b`,
+`new-lane-prompt-access-8ffded`, the two worker sessions' worktrees,
+`intellisense-verify-0b263b`,
 `Craidd-Studio-integrated-console` and all Codex worktrees.
 
 ## Outstanding jobs on CJB
@@ -152,21 +176,25 @@ Blockers are the five in the [verdict](#verdict).
 | `6e419b4c` | Blocker | Licence, notices, package details, `.rpm` launcher |
 | `9569c896` | Blocker | Install, upgrade, downgrade and uninstall tests |
 | `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
+| `1d32acc9` | High | False "Save failed" on shared folders |
+| `9f917374` | High | Retest in the VMs what the host could not settle |
 | `124c4c36`, `5f78f234`, `697ce4d7` | High | Release assets and checksums; one version number everywhere; pinned tools and a clean build machine |
 | `14ddabbd` | High | Choose and probe the C# language server |
 | `4f797fc4` | High if Unity is advertised | Unity event loss, replay and profiler layout |
 | `26135ea2` | Medium | Merge the four VM lanes' evidence |
 | `82499bd8` | Medium | IntelliSense on/off switch and the other open decisions |
 | `573368b6` | Medium | Review the patched C# debugger |
+| `6abb0518`, `59642eb4`, `78fcd3a9` | Medium | Debugger discovery and LLDB versions; outside edits unnoticed while the window has focus; keyboard access and short screens |
+| `510f1af3`, `d6d7bdd7` | Low to Medium | Small message and colour faults; test and contributor set-up gaps |
 | `a4185232`, `88f19747` | Medium | Outdated profiling suites; terminal test tied to the Arch prompt |
 | `fe3a5a64` | Medium | Getting Started window after the last solution closes |
-| `67382ec8`, `171a0fe1`, `0a72c18f` | Medium | Terminal: Ctrl+Shift+V on Mint, middle click, 24-bit colours |
+| `67382ec8`, `171a0fe1` | Medium | Terminal: Ctrl+Shift+V on Mint, middle click |
+| `0a72c18f` | Close after a check | 24-bit colours; seen fixed on the host |
 | `5d22fec2` | Medium | Terminal in the Fedora VM (use current master, not `0d04535`) |
 | `c3ad3a81` | Low, before release | README claim about published builds |
 | `ffee31f3`, `d2cb1a0a` | Low | Two clangd gaps; one timing-dependent test |
 | `3453631a` | Close | An earlier version of this consolidation; the operator can cancel it |
 
-VM_PLACEHOLDER_JOBS
 
 ---
 
