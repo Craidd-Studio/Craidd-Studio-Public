@@ -43,7 +43,10 @@ import {useStore} from ${JSON.stringify(zustand)};
 export function create(init){ const api=createStore(init); api.getInitialState=api.getState;
   return Object.assign((selector)=>useStore(api,selector), api); }`);
 const prefs = url(`import {create} from ${JSON.stringify(zustand)}; export const usePreferences=create(()=>({wordWrap:false,fontSize:13}));`);
-const build = url(`import {create} from ${JSON.stringify(zustand)}; export const useBuild=create(()=>({problems:[]}));`);
+// One build store per bridge instance: each instance subscribes to it, and a shared one would wake every earlier instance.
+const buildFor = (n) => url(`// instance ${n}\nimport {create} from ${JSON.stringify(zustand)}; export const useBuild=create(()=>({problems:[],mainChoices:{build:null,run:null,debug:null},selectedProfileName:null}));
+export function resolveSpec(){ return null; }`);
+const build = buildFor(0);
 
 async function fresh() {
   instance += 1;
@@ -61,20 +64,24 @@ async function fresh() {
   const completionAccept = await load("../src/lib/lsp/completionAccept.ts", { "./completion.ts": completion });
   const hover = await load("../src/lib/lsp/hover.ts", { "./protocol.ts": protocol });
   const languages = await load("../src/lib/languages.ts", {});
+  const ownBuild = buildFor(instance);
+  const signatureHelp = await load("../src/lib/lsp/signatureHelp.ts", {});
+  const buildSlots = await load("../src/lib/lsp/buildSlots.ts", {});
   const store = await load("../src/store/lspStore.ts", { zustand: liveZustand });
   const types = await load("../src/types/project.ts", {});
   const bridge = await load("../src/lib/lsp/bridge.ts", {
     "../../types/project": types, "@tauri-apps/api/core": core, "../../store/solutionStore": solution, "../../store/splitStore": split,
     "../../store/lspStore": store, "../languages": languages, "./documents": documents, "./diagnostics": diagnostics,
     "./pulls": pulls, "./protocol": protocol, "./metrics": metrics, "./launch": launch, "./requests.ts": requests, "./providers.ts": providersMod, "./hover.ts": hover, "./symbols.ts": symbols, "./navigation.ts": navigation, "./completion.ts": completion, "./completionAccept.ts": completionAccept,
+    "./signatureHelp.ts": signatureHelp, "./buildSlots.ts": buildSlots, "../../store/buildStore": ownBuild,
   });
   const boundary = await load("../src/components/layout/ChipBoundary.tsx", {});
   const statusBar = await load("../src/components/layout/StatusBar.tsx", {
     "../../types/project": types,
-    "../../store/solutionStore": solution, "../../store/preferencesStore": prefs, "../../store/buildStore": build,
+    "../../store/solutionStore": solution, "../../store/preferencesStore": prefs, "../../store/buildStore": ownBuild,
     "../../store/lspStore": store, "../../lib/lsp/bridge": bridge, "./ChipBoundary": boundary,
   });
-  return { bridge: await import(bridge), lsp: await import(store), StatusBar: (await import(statusBar)).default };
+  return { bridge: await import(bridge), lsp: await import(store), StatusBar: (await import(statusBar)).default, build: await import(ownBuild) };
 }
 
 const status = (phase, revision) => ({ generation: 1, phase, terminalReason: null, caps: null, resync: [], refresh: 0, writerRoom: 0,
@@ -94,12 +101,15 @@ async function started() {
   g.invoke = async (command, args) => {
     calls.push(command);
     if (command === "lsp_enabled") return true;
-    if (command === "lsp_attach") return attached;
+    if (command === "lsp_attach") { attachArgs = args; return attached; }
     return null;
   };
+  let attachArgs = null;
   await env.bridge.startupComplete();
   for (let i = 0; i < 5 && !calls.includes("lsp_attach"); i += 1) await settle();
   assert.ok(calls.includes("lsp_attach"), "the active .rs tab attaches");
+  // Stage 2 (S2-12): the attach always carries the selected CMake slots; this solution has none.
+  assert.deepEqual(attachArgs.builds, []);
   return { ...env, calls, release, deliver: (event) => g.channel.onmessage(event) };
 }
 
@@ -258,7 +268,8 @@ test("the ended note is sticky: routing never attaches a read-only tab, however 
 test("closing the solution clears the ended sessions' Monaco markers on every model, not only on models a tab still maps to (design: Semantics)", async () => {
   const env = await started();
   const set = [];
-  const model = { uri: { toString: () => FILE }, isDisposed: () => false, onDidChangeContent: () => ({ dispose() {} }), onWillDispose: () => ({ dispose() {} }) };
+  const model = { uri: { toString: () => FILE }, isDisposed: () => false, onDidChangeContent: () => ({ dispose() {} }), onWillDispose: () => ({ dispose() {} }),
+    getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" };
   const noop = () => ({ dispose() {} });
   const monaco = {
     editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, registerCommand: noop,
@@ -283,4 +294,173 @@ test("a symlinked path whose real file is not project-owned shows its reason on 
   assert.match(markup, /opened through a symlink; open the real path for language features/);
   env.lsp.useLsp.setState((state) => ({ docs: { ...state.docs, [FILE]: { kind: "notRouted", reason: "no owning project" } } }));
   assert.doesNotMatch(renderToStaticMarkup(createElement(env.StatusBar)), /symlink/, "an ordinary unowned file still shows no chip");
+});
+
+test("Save As: the old path's model loses the markers the store cleared, though no tab maps to it any more (IDE run N3)", async (t) => {
+  globalThis.requestAnimationFrame ??= (run) => setTimeout(run, 0);
+  const env = await started();
+  const COPY = "/lab/fx/src/main_copy.rs";
+  const set = [];
+  const noop = () => ({ dispose() {} });
+  const makeModel = (path) => ({ path, uri: { toString: () => path }, isDisposed: () => false, onDidChangeContent: noop, onWillDispose: noop,
+    getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" });
+  const models = new Map([[FILE, makeModel(FILE)], [COPY, makeModel(COPY)]]);
+  const monaco = {
+    editor: { getModels: () => [...models.values()], getModel: (uri) => models.get(uri.toString()) ?? null, onDidCreateModel: noop,
+      registerEditorOpener: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([m.path, owner, markers.length]) },
+    languages: new Proxy({}, { get: () => noop }),
+    Uri: { parse: (text) => ({ toString: () => text }) },
+  };
+  env.bridge.attachMonaco(monaco);
+  env.deliver({ session: 1, batch: { status: status("ready", 3), events: [], logs: [], droppedLogs: 0 } });
+  const uri = `file://${FILE}`;
+  const error = { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 2 } }, severity: 1, message: "Expected unqualified-id", source: "clang" };
+  env.deliver({ session: 1, batch: { status: null, events: [{ kind: "diagnostics", uri, version: 1, diagnostics: [error] }], logs: [], droppedLogs: 0 } });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.ok(set.some(([path, owner, n]) => path === FILE && owner === "lsp:1:push" && n === 1), "the marker was shown on the original");
+  // Save As: the tab moves to the copy; the old path's model stays alive with no tab.
+  const { useSolution } = await import(solution);
+  const original = useSolution.getState();
+  t.after(() => useSolution.setState({ tabs: original.tabs, activeFileId: original.activeFileId }));
+  useSolution.setState((state) => ({ tabs: state.tabs.map((t) => ({ ...t, fileId: COPY, name: "main_copy.rs" })), activeFileId: COPY }));
+  set.length = 0;
+  // The server clears the old path after didClose.
+  env.deliver({ session: 1, batch: { status: null, events: [{ kind: "diagnostics", uri, version: null, diagnostics: [] }], logs: [], droppedLogs: 0 } });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(set.filter(([path]) => path === FILE), [[FILE, "lsp:1:push", 0]], "the old model's marker is cleared with the store");
+  assert.equal(env.lsp.useLsp.getState().problems.length, 0, "Problems agrees with the editor");
+  assert.ok(!set.some(([path]) => path === COPY), "the copy's model is not touched by the old path's publish");
+});
+
+test("close then reopen: a closed tab's model follows the store, and the reopened tab shows only current markers (IDE run N3)", async () => {
+  globalThis.requestAnimationFrame ??= (run) => setTimeout(run, 0);
+  const env = await started();
+  const set = [];
+  const noop = () => ({ dispose() {} });
+  const model = { path: FILE, uri: { toString: () => FILE }, isDisposed: () => false, onDidChangeContent: noop, onWillDispose: noop,
+    getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" };
+  const monaco = {
+    editor: { getModels: () => [model], getModel: (uri) => uri.toString() === FILE ? model : null, onDidCreateModel: noop,
+      registerEditorOpener: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([owner, markers.length]) },
+    languages: new Proxy({}, { get: () => noop }),
+    Uri: { parse: (text) => ({ toString: () => text }) },
+  };
+  env.bridge.attachMonaco(monaco);
+  env.deliver({ session: 1, batch: { status: status("ready", 3), events: [], logs: [], droppedLogs: 0 } });
+  const uri = `file://${FILE}`;
+  const publish = (diagnostics) => env.deliver({ session: 1, batch: { status: null, events: [{ kind: "diagnostics", uri, version: null, diagnostics }], logs: [], droppedLogs: 0 } });
+  const error = (message) => ({ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } }, severity: 1, message });
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 5));
+  publish([error("old")]);
+  await frame();
+  const { useSolution } = await import(solution);
+  const tabs = useSolution.getState().tabs;
+  useSolution.setState({ tabs: [], activeFileId: null });   // closed; the editor keeps the model by path
+  set.length = 0;
+  publish([]);
+  await frame();
+  assert.deepEqual(set, [["lsp:1:push", 0]], "the closed tab's model is cleared with the store");
+  useSolution.setState({ tabs, activeFileId: FILE });       // reopened on the same model
+  set.length = 0;
+  publish([error("new")]);
+  await frame();
+  assert.deepEqual(set, [["lsp:1:push", 1]]);
+  assert.deepEqual(env.lsp.useLsp.getState().problems.map((p) => p.message ?? p.diagnostic?.message), ["new"], "Problems agrees");
+});
+
+const PROVISIONAL = { missing: "compile_commands.json in /lab/c/app/build", consequence: "clangd is guessing the compiler flags, so its diagnostics are provisional",
+  fix: "Turn on the export in the project: set(CMAKE_EXPORT_COMPILE_COMMANDS ON) in CMakeLists.txt; then Build the selected configuration and press ↻ Restart" };
+
+test("no compilation database: the chip is amber with ⚠, says what is missing and how to fix it, and offers ↻ Restart (IDE run N1)", async () => {
+  const env = await started();
+  env.release({ ...reply(status("ready", 1)), provisional: PROVISIONAL });
+  await settle();
+  env.deliver(batch({ ...status("ready", 2), workspaceReady: true }));
+  const html = renderToStaticMarkup(createElement(env.StatusBar));
+  assert.match(html, /text-amber-400/, "a warning state, not plain grey");
+  assert.match(html, /provisional ⚠/);
+  assert.match(html, /title="Diagnostics are provisional\. Missing compile_commands\.json in \/lab\/c\/app\/build: clangd is guessing/, "the first line of the detail");
+  assert.match(html, /CMAKE_EXPORT_COMPILE_COMMANDS/);
+  assert.match(html, /Restart rust-analyzer/, "the restart that picks up a new database is offered");
+  assert.equal(env.lsp.useLsp.getState().sessions[1].provisional.missing, PROVISIONAL.missing, "kept on the session view");
+  assert.deepEqual(env.lsp.provisionalNotices(env.lsp.useLsp.getState().sessions).map((n) => n.generation), [1], "one Problems notice");
+  // A later reply without the flag (a database appeared after ↻ Restart) clears it.
+  env.lsp.useLsp.setState((state) => ({ sessions: { ...state.sessions, 1: env.lsp.viewWithAttach(state.sessions[1], { generation: 1, server: "s", version: "v", root: "r", notes: [], status: status("ready", 3) }) } }));
+  assert.equal(env.lsp.useLsp.getState().sessions[1].provisional, null);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(env.StatusBar)), /provisional/);
+  assert.equal(env.lsp.restartOffered("ready", "ok", null, PROVISIONAL), true);
+  assert.equal(env.lsp.restartOffered("ready", "ok", null, null), false);
+  // An ended session's notice goes away with it.
+  env.deliver(batch(status("exited", 4)));
+  env.lsp.useLsp.setState((state) => ({ sessions: { ...state.sessions, 1: { ...state.sessions[1], provisional: PROVISIONAL } } }));
+  assert.deepEqual(env.lsp.provisionalNotices(env.lsp.useLsp.getState().sessions), []);
+});
+
+test("a provisional session's markers carry a provisional source; severity stays the server's (IDE run N1)", async () => {
+  globalThis.requestAnimationFrame ??= (run) => setTimeout(run, 0);
+  const env = await started();
+  env.release({ ...reply(status("ready", 1)), provisional: PROVISIONAL });
+  await settle();
+  const markers = [];
+  const noop = () => ({ dispose() {} });
+  const model = { uri: { toString: () => FILE }, isDisposed: () => false, onDidChangeContent: noop, onWillDispose: noop,
+    getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" };
+  env.bridge.attachMonaco({
+    editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, registerCommand: noop,
+      setModelMarkers: (m, owner, list) => markers.push(...list) },
+    languages: new Proxy({}, { get: () => noop }),
+    Uri: { parse: (text) => ({ toString: () => text }) },
+  });
+  const error = { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 9 } }, severity: 1, message: "'shared.h' file not found", source: "clang" };
+  env.deliver({ session: 1, batch: { status: null, events: [{ kind: "diagnostics", uri: `file://${FILE}`, version: 1, diagnostics: [error] }], logs: [], droppedLogs: 0 } });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(markers.length, 1);
+  assert.equal(markers[0].source, "clang · provisional");
+  assert.equal(markers[0].severity, 8, "an error stays an error: nothing real is hidden");
+  assert.equal(env.lsp.provisionalSource(undefined), "language server · provisional");
+});
+
+test("a renamed or Saved As path leaves the docs bookkeeping; the new path is the only one bound (IDE run N8)", async (t) => {
+  const env = await started();
+  env.release(reply(status("ready", 1)));
+  await settle();
+  assert.equal(env.lsp.useLsp.getState().docs[FILE]?.kind, "bound", "bound before the rename");
+  const { useSolution } = await import(solution);
+  const original = useSolution.getState();
+  t.after(() => useSolution.setState({ tabs: original.tabs, activeFileId: original.activeFileId }));
+  const RENAMED = "/lab/fx/src/main_renamed.rs";
+  useSolution.setState((state) => ({ tabs: state.tabs.map((tab) => ({ ...tab, fileId: RENAMED, name: "main_renamed.rs" })), activeFileId: RENAMED }));
+  await settle();
+  assert.equal(FILE in env.lsp.useLsp.getState().docs, false, "the old path is no longer bound");
+  useSolution.setState({ tabs: [], activeFileId: null });
+  await settle();
+  assert.equal(RENAMED in env.lsp.useLsp.getState().docs, false, "closing a tab drops its entry too");
+});
+
+test("a configuration switch re-checks the active document; a superseded server ends and the project moves (IDE run N9)", async () => {
+  const env = await started();
+  env.release(reply(status("ready", 1)));
+  await settle();
+  env.deliver(batch({ ...status("ready", 2), workspaceReady: true }));
+  const attaches = [];
+  g.invoke = async (command, args) => {
+    // The backend retires a superseded session once: later attaches find the new one and supersede nothing.
+    if (command === "lsp_attach") { attaches.push(args); return { ...reply({ ...status("ready", 1), generation: 2 }), session: 2, superseded: attaches.length === 1 ? [1] : [] }; }
+    return null;
+  };
+  const { useBuild } = env.build;
+  useBuild.setState({ mainChoices: { build: "Release", run: null, debug: null } });
+  for (let i = 0; i < 5 && attaches.length === 0; i += 1) await settle();
+  assert.equal(attaches.length, 1, "switching the Build configuration re-attaches the active document");
+  for (let i = 0; i < 5; i += 1) await settle();
+  const docs = env.lsp.useLsp.getState().docs;
+  assert.equal(docs[FILE]?.kind, "bound");
+  assert.equal(docs[FILE]?.session, 2, "the document is on the new server");
+  assert.ok(!Object.values(docs).some((d) => d.kind === "bound" && d.session === 1), "nothing is left on the superseded one");
+  // A finished build re-checks too; an unchanged identity simply attaches to the same session.
+  const before = attaches.length;
+  useBuild.setState({ status: "running" });
+  useBuild.setState({ status: "success" });
+  for (let i = 0; i < 5 && attaches.length === before; i += 1) await settle();
+  assert.equal(attaches.length, before + 1, "a successful build (a configure may have written the database) re-checks once");
 });

@@ -8,7 +8,19 @@ use serde_json::Value;
 use super::session::LaunchSpec;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct ProjectRef { pub id: String, pub name: String, pub language: String, pub folder: PathBuf }
+pub(crate) struct ProjectRef {
+    pub id: String, pub name: String, pub language: String, pub folder: PathBuf,
+    /// The selected configuration's build directory, already contained within
+    /// its slot (S2-12); `None` when the project has none. Adapters that do
+    /// not use a build tree ignore it.
+    pub build_dir: Option<PathBuf>,
+    /// The canonical folder the build directory was contained in (the slot's
+    /// working directory); the same bound applies to the CMake source root.
+    pub build_root: Option<PathBuf>,
+    /// Why the selected slot was refused (it escapes its project), so the
+    /// adapter can say so instead of "no build directory is selected".
+    pub build_refused: Option<String>,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ToolRef { pub path: PathBuf, pub version: String }
@@ -22,7 +34,10 @@ pub(crate) struct ServerContext {
     pub projects: Vec<ProjectRef>,
     pub init_options: Value,
     pub env: Vec<(String, String)>,
+    /// The `didOpen` language id when the adapter has no per-file rule.
     pub lsp_language_id: &'static str,
+    /// The `workspace/configuration` section the server asks for.
+    pub section: &'static str,
     /// Client `experimental` capabilities this adapter's server understands.
     pub experimental: Value,
     /// A request asking the server to reload its workspace, if it has one.
@@ -30,9 +45,22 @@ pub(crate) struct ServerContext {
     /// Manifests that belong to the resolved workspace; `None` when they
     /// could not be resolved (for example a broken manifest).
     pub manifests: Option<Vec<PathBuf>>,
-    /// Non-fatal notes, for example a fallback root.
+    /// Non-fatal notes, for example a fallback root (shown in the status chip).
     pub notes: Vec<String>,
+    /// Lines written to Output when this context launches a server, for
+    /// example which compilers clangd may query (S2-5).
+    pub launch_lines: Vec<String>,
+    /// Set when the server runs without the project information it needs,
+    /// so its diagnostics are guesses (clangd without a compilation
+    /// database). Not part of the identity.
+    pub provisional: Option<Provisional>,
 }
+
+/// What is missing, what that means for the diagnostics, and how to fix it;
+/// shown on the chip, in Problems and on each marker's source.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Provisional { pub missing: String, pub consequence: String, pub fix: String }
 
 /// Non-fatal: the file opens, it just has no intelligence, and the reason
 /// is shown in the language-server status.
@@ -51,6 +79,13 @@ pub(crate) trait LanguageAdapter: Send + Sync {
     /// The workspace root and its manifests as resolved now (cached by the
     /// adapter); `None` when they cannot be resolved (a broken manifest).
     fn workspace_layout(&self, _project: &ProjectRef) -> Option<(PathBuf, Vec<PathBuf>)> { None }
+    /// The `didOpen` language id for one document; `None` uses the context's.
+    fn language_id(&self, _path: &Path) -> Option<&'static str> { None }
+    /// Whether saving `path` is a workspace-manifest change this adapter's
+    /// server must hear about (decision 21). Optional: most adapters have none.
+    fn is_manifest(&self, _path: &Path) -> bool { false }
+    /// A user restart: drop any cached discovery for this folder.
+    fn forget(&self, _folder: &Path) {}
 }
 
 /// `( implementation id, resolved root, configuration identity )`.
@@ -63,11 +98,12 @@ pub(crate) struct ServerIdentity {
 }
 
 /// Stable across runs: FNV-1a over canonical JSON (serde_json maps are
-/// sorted) and the sorted environment overrides.
-pub(crate) fn configuration_identity(init_options: &Value, env: &[(String, String)]) -> u64 {
+/// sorted), the command-line arguments in order, and the sorted environment
+/// overrides.
+pub(crate) fn configuration_identity(init_options: &Value, args: &[String], env: &[(String, String)]) -> u64 {
     let mut env = env.to_vec();
     env.sort();
-    let text = format!("{init_options}\u{0}{env:?}");
+    let text = format!("{init_options}\u{0}{args:?}\u{0}{env:?}");
     text.bytes().fold(0xcbf29ce484222325, |hash, byte| (hash ^ byte as u64).wrapping_mul(0x100000001b3))
 }
 
@@ -88,12 +124,19 @@ impl ServerContext {
             program: self.implementation.path.clone(),
             version: self.implementation.version.clone(),
             root: self.root.clone(),
-            configuration: configuration_identity(&self.init_options, &self.env),
+            configuration: configuration_identity(&self.init_options, &self.args, &self.env),
         }
     }
 
     /// `section` answers `workspace/configuration` (for rust-analyzer, "rust-analyzer").
     pub(crate) fn launch_spec(&self, section: &str) -> LaunchSpec {
+        self.spec_for(section)
+    }
+
+    /// The launch spec with this context's own section.
+    pub(crate) fn own_launch_spec(&self) -> LaunchSpec { self.spec_for(self.section) }
+
+    fn spec_for(&self, section: &str) -> LaunchSpec {
         LaunchSpec {
             program: self.implementation.path.clone(),
             args: self.args.clone(),
@@ -118,7 +161,7 @@ mod tests {
 
     fn context(path: &str, version: &str, root: &str, options: Value) -> ServerContext {
         ServerContext { implementation: ToolRef { path: path.into(), version: version.into() }, args: vec![], root: root.into(),
-            projects: vec![], init_options: options, env: vec![], lsp_language_id: "rust", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![] }
+            projects: vec![], init_options: options, env: vec![], lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
     }
 
     #[test]
@@ -132,6 +175,17 @@ mod tests {
         let mut env = base.clone();
         env.env = vec![("RA_LOG".into(), "info".into())];
         assert_ne!(base.identity(), env.identity());
+        // Stage 2: the argument list (for clangd, the database directory) is configuration.
+        let mut args = base.clone();
+        args.args = vec!["--compile-commands-dir=/ws/build".into()];
+        assert_ne!(base.identity(), args.identity());
+        let mut other_dir = base.clone();
+        other_dir.args = vec!["--compile-commands-dir=/ws/release".into()];
+        assert_ne!(args.identity(), other_dir.identity());
+        let mut notes = args.clone();
+        notes.notes = vec!["unrelated".into()];
+        notes.launch_lines = vec!["unrelated".into()];
+        assert_eq!(args.identity(), notes.identity(), "notes and Output lines are not configuration");
     }
 
     #[test]

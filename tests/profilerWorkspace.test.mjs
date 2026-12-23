@@ -19,6 +19,7 @@ const core = url(`export async function invoke(command,args){globalThis.__worksp
  if(command==='read_file')return 'saved source';
  if(command==='stat_files')return args.paths.map(path=>({path,exists:true,readable:true,mtimeMs:1,size:12}));}`);
 const solutionURL = await load('../src/store/solutionStore.ts', {
+  '../lib/diskIdentity': await load('../src/lib/diskIdentity.ts'),
   '../types/project': types, '../lib/languages': languages,
   './buildStore': url('export const seedMainChoices=()=>{};export const syncMainChoices=()=>{};'),
   '@tauri-apps/api/core': core,
@@ -73,7 +74,9 @@ test('Disk and save paths exclude workspace tabs, including when Profiler is the
   assert.equal(await s.saveFile(PROFILER_TAB_ID), 'error'); assert.equal(calls.length, 0);
   await s.openFile('/test/a.txt', 'a.txt'); s.openProfiler(); calls.length = 0;
   await s.refreshDiskStates();
-  assert.deepEqual(calls.map(c => c.args.paths), [['/test/a.txt']]);
+  // One stat for the file tab, then the clean tab's content check; the workspace tab reaches neither.
+  assert.deepEqual(calls.filter(c => c.command === 'stat_files').map(c => c.args.paths), [['/test/a.txt']]);
+  assert.deepEqual(calls.filter(c => c.command !== 'stat_files'), [{ command: 'read_file', args: { path: '/test/a.txt' } }]);
   s.closeTab('/test/a.txt'); assert.equal(useSolution.getState().activeTabId, PROFILER_TAB_ID);
   s.closeTab(PROFILER_TAB_ID); assert.equal(useSolution.getState().activeTabId, null);
 });

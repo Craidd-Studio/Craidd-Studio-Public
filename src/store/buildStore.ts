@@ -388,7 +388,7 @@ export const useBuild = create<BuildState>((set, get) => ({
     // A sibling window may have saved shared source during this session.
     // Refresh clean copies before rebuilding so the editor shows the source
     // corresponding to the new executable; dirty copies were checked above.
-    await useSolution.getState().refreshDiskStates();
+    await useSolution.getState().refreshDiskStates({ verifyContent: true });
     for (const tab of useSolution.getState().tabs.filter(isFileTab).filter((tab) => !tab.dirty && tab.diskState === "newer")) {
       await useSolution.getState().reloadTabFromDisk(tab.fileId, { ifClean: true });
     }

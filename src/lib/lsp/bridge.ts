@@ -1,5 +1,8 @@
 import { ProviderRequests, type ProviderReply } from "./requests.ts";
-import { ProviderRegistrations, providerAvailable, triggerCharacters, withNotice } from "./providers.ts";
+import { ProviderRegistrations, providerAvailable, signatureCharacters, triggerCharacters, withNotice } from "./providers.ts";
+import { signatureContextToLsp, signatureHelpToMonaco, type MonacoSignatureHelp } from "./signatureHelp.ts";
+import { buildSlots } from "./buildSlots.ts";
+import { moved } from "./launch";
 import { ACCEPT_COMMAND, guardMultiCursor, hasSeveralCursors, registerAcceptCommand, type Entry } from "./completionAccept.ts";
 import { contextToLsp, listToMonaco, type LspItem } from "./completion.ts";
 import { hoverToMonaco } from "./hover.ts";
@@ -11,8 +14,9 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { isFileTab } from "../../types/project";
 import { useSolution } from "../../store/solutionStore";
 import { useSplit } from "../../store/splitStore";
-import { appendLspOutput, endedDocs, isNavigationOnly, serverName, useLsp, viewWithAttach, viewWithStatus, type LspSessionView } from "../../store/lspStore";
-import { LANGUAGES } from "../languages";
+import { appendLspOutput, endedDocs, isNavigationOnly, provisionalSource, serverName, useLsp, viewWithAttach, viewWithStatus, type LspSessionView, type Provisional } from "../../store/lspStore";
+import { LANGUAGES, monacoLanguageForFilename } from "../languages";
+import { resolveSpec, useBuild } from "../../store/buildStore";
 import { DocumentTracker, type Binding, type DocTransport } from "./documents";
 import { DiagnosticsModel, gateOpen, isAuthoritative, type Attribution, type Route } from "./diagnostics";
 import { gateOpened, PullScheduler, type PullReply, type PullReport } from "./pulls";
@@ -27,8 +31,25 @@ import { LaunchGate } from "./launch";
  * startup and session restore have finished.
  */
 
-/** Extensions some adapter treats as documents; a cheap pre-filter, routing still decides. */
-const DOCUMENT_EXTENSIONS = ["rs"];
+/** Extensions some adapter treats as documents; a cheap pre-filter, routing still decides. Stage 2 adds the `cpp`
+ * project language's extensions (clangd). */
+const DOCUMENT_EXTENSIONS = ["rs", "cpp", "cc", "cxx", "c", "h", "hpp", "hxx"];
+/**
+ * Monaco language ids providers are registered on: every Craidd language id, plus the lexer id of each document
+ * extension (`.c` and `.h` models are Monaco's `c`, not `cpp`). Providers check the model's session at call time.
+ */
+const MONACO_IDS = [...new Set([...LANGUAGES.map((l) => l.id), ...DOCUMENT_EXTENSIONS.map((ext) => monacoLanguageForFilename(`x.${ext}`))])];
+/** The Monaco language a tab's model uses, for the registrations Monaco fixes per language (trigger characters). */
+const monacoIdOf = (fileId: string) => useSolution.getState().tabs.filter(isFileTab).find((t) => t.fileId === fileId)?.monacoLanguage ?? monacoLanguageForFilename(fileId);
+
+/** Each C/C++ project's selected CMake slot (S2-12); the backend validates containment. */
+function selectedBuildSlots() {
+  const { solution, rootPath, clnPath } = useSolution.getState();
+  if (!solution || !rootPath) return [];
+  const { mainChoices, selectedProfileName } = useBuild.getState();
+  try { return buildSlots(solution, mainChoices.build, (config) => resolveSpec(config, rootPath, solution, selectedProfileName, clnPath)); }
+  catch (error) { console.warn("[lsp] build slots unavailable:", error); return []; }
+}
 /** ◇ The deferred launch's maximum wait for idle time (design: "Launch trigger"). */
 export const LAUNCH_MAX_WAIT_MS = 1500;
 
@@ -37,6 +58,10 @@ interface AttachRouted {
   launched: boolean; server: string; version: string; root: string; notes: string[]; status: StatusRecord;
   /** Unowned only because of a symlink; registered by its owned canonical path (decision 52). */
   viaSymlink?: boolean;
+  /** Absent from a backend before the IDE-run fixes. */
+  provisional?: Provisional | null;
+  /** Sessions this attach retired because the project's server configuration changed (IDE run N9). */
+  superseded?: number[];
 }
 type AttachReply = AttachRouted | { kind: "notRouted" | "skipped" | "unavailable" | "symlinked"; reason: string } | { kind: "disabled" };
 
@@ -61,6 +86,18 @@ function modelFor(fileId: string): editor.ITextModel | null {
   if (!monaco) return null;
   const model = monaco.editor.getModel(monaco.Uri.parse(fileId));
   return model && !model.isDisposed() ? model : null;
+}
+
+/**
+ * The live model for a document uri, whether or not a tab still maps to it. Markers mirror the diagnostics store per
+ * uri, so they must reach a model that has lost its tab: Save As moves the tab to the new path but leaves the old
+ * path's model alive (the editor keeps models by path), and a closed tab's model is reused when the file reopens.
+ * Looking the model up only through a tab left the old model with markers the store no longer had (IDE run N3).
+ */
+function modelForUri(uri: string): editor.ITextModel | null {
+  const tab = useSolution.getState().tabs.filter(isFileTab).find((t) => fileUri(t.fileId) === uri);
+  if (tab) return modelFor(tab.fileId);
+  return uri.startsWith("file://") ? modelFor(uriToPath(uri)) : null;
 }
 
 /** The tab a model belongs to; a model with no tab (a diff, say) is never registered. */
@@ -199,15 +236,16 @@ const MARKER_SEVERITY = [8, 8, 4, 2, 1];
 
 function setMarkers(session: number, uri: string, route: Route): void {
   const monaco = monacoRef;
-  const fileId = useSolution.getState().tabs.filter(isFileTab).find((tab) => fileUri(tab.fileId) === uri)?.fileId;
-  const model = fileId ? modelFor(fileId) : null;
+  const model = modelForUri(uri);
   if (!monaco || !model) return;
   metrics.markerCall();
+  // IDE run N1: a provisional session's markers say so in their source; severity is the server's, unchanged.
+  const provisional = Boolean(useLsp.getState().sessions[session]?.provisional);
   monaco.editor.setModelMarkers(model, `lsp:${session}:${route}`, diagnostics.get(session, uri, route).map((item) => ({
     ...toMonacoRange(item.range),
     severity: MARKER_SEVERITY[item.severity ?? 1] ?? 8,
     message: item.message,
-    source: item.source,
+    source: provisional ? provisionalSource(item.source) : item.source,
     code: typeof item.code === "object" ? String(item.code.value) : item.code === undefined ? undefined : String(item.code),
     tags: item.tags?.filter((t) => t === 1 || t === 2),
     relatedInformation: item.relatedInformation?.map((r) => ({ resource: monaco.Uri.parse(r.location.uri), message: r.message, ...toMonacoRange(r.location.range) })),
@@ -237,8 +275,7 @@ function clearSessionDiagnostics(session: number): void {
   publishProblems();
   if (!monaco) return;
   for (const uri of uris) {
-    const fileId = useSolution.getState().tabs.filter(isFileTab).find((tab) => fileUri(tab.fileId) === uri)?.fileId;
-    const model = fileId ? modelFor(fileId) : null;
+    const model = modelForUri(uri);
     if (model) for (const route of ["push", "pull"]) monaco.editor.setModelMarkers(model, `lsp:${session}:${route}`, []);
   }
 }
@@ -376,7 +413,8 @@ function sessionCaps(fileId: string) {
 }
 
 function registerProviders(monaco: Monaco): void {
-  for (const language of LANGUAGES) {
+  for (const id of MONACO_IDS) {
+    const language = { id };
     registrations.ensure(language.id, "hover", "", () => monaco.languages.registerHoverProvider(language.id, {
       async provideHover(model: editor.ITextModel, position: Position, token: CancellationToken) {
         const fileId = fileIdOf(model);
@@ -543,6 +581,28 @@ function ensureCompletion(monaco: Monaco, languageId: string, caps: NegotiatedCa
   }));
 }
 
+/**
+ * Signature help (Stage 2, every adapter): registered per Monaco language when a ready session reports its trigger
+ * characters, re-registered only if a later session reports different ones; capability-checked per call.
+ */
+function ensureSignatureHelp(monaco: Monaco, languageId: string, caps: NegotiatedCaps | null): void {
+  if (!providerAvailable(caps, "signatureHelp")) return;
+  const { trigger, retrigger } = signatureCharacters(caps);
+  registrations.ensure(languageId, "signatureHelp", `${trigger.join("\u0000")}\u0001${retrigger.join("\u0000")}`, () => monaco.languages.registerSignatureHelpProvider(languageId, {
+    signatureHelpTriggerCharacters: trigger,
+    signatureHelpRetriggerCharacters: retrigger,
+    async provideSignatureHelp(model: editor.ITextModel, position: Position, token: CancellationToken, context: languages.SignatureHelpContext) {
+      const fileId = fileIdOf(model);
+      if (!fileId || !providerAvailable(sessionCaps(fileId), "signatureHelp")) return null;
+      const { line, character } = toLspPosition(position.lineNumber, position.column);
+      const lspContext = signatureContextToLsp({ triggerKind: context.triggerKind, triggerCharacter: context.triggerCharacter,
+        isRetrigger: context.isRetrigger, activeSignatureHelp: context.activeSignatureHelp as unknown as MonacoSignatureHelp | undefined });
+      const value = signatureHelpToMonaco(await providerRequests.request("signatureHelp", fileId, { line, character, ...lspContext }, token));
+      return value ? { value: value as unknown as languages.SignatureHelp, dispose() {} } : null;
+    },
+  }));
+}
+
 // ---- Documents and the deferred launch ----
 
 function refreshDocInfo(fileId: string): void {
@@ -559,7 +619,10 @@ async function activateBound(fileId: string): Promise<void> {
   if (caps?.syncUnusable) return;
   binding.syncKind = caps?.sync === "full" ? "full" : "incremental";
   await tracker.activate(fileId);
-  if (monacoRef) ensureCompletion(monacoRef, binding.languageId, caps ?? null);
+  if (monacoRef) {
+    ensureCompletion(monacoRef, monacoIdOf(fileId), caps ?? null);
+    ensureSignatureHelp(monacoRef, monacoIdOf(fileId), caps ?? null);
+  }
   refreshDocInfo(fileId);
   for (const scheduler of schedulers.values()) scheduler.activated(fileId);
 }
@@ -592,7 +655,7 @@ function onActive(): void {
 }
 
 /** Revalidate, then route and get-or-start. A failed revalidation is silent: simply no launch. */
-async function attachActive(reason: "idle" | "timeout"): Promise<void> {
+async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<void> {
   const { activeFileId: fileId, solution } = useSolution.getState();
   const tabs = useSolution.getState().tabs.filter(isFileTab);
   if (!gate.startupDone || !fileId || !solution || !tabs.some((t) => t.fileId === fileId)) return;
@@ -603,7 +666,7 @@ async function attachActive(reason: "idle" | "timeout"): Promise<void> {
   useLsp.setState((state) => ({ docs: { ...state.docs, [fileId]: { kind: "waiting" } } }));
   const languages = languageTable();
   let reply: AttachReply;
-  try { reply = await invoke<AttachReply>("lsp_attach", { file: fileId, solution, languages, reason }); }
+  try { reply = await invoke<AttachReply>("lsp_attach", { file: fileId, solution, languages, reason, builds: selectedBuildSlots() }); }
   catch (error) { console.warn("[lsp] attach failed:", error); return; }
   // Revalidate after the await: same solution, tab still open.
   if (key !== solutionKey || !useSolution.getState().tabs.filter(isFileTab).some((t) => t.fileId === fileId)) return;
@@ -613,20 +676,49 @@ async function attachActive(reason: "idle" | "timeout"): Promise<void> {
     useLsp.setState((state) => ({ docs: { ...state.docs, [fileId]: info } }));
     return;
   }
-  if (reply.launched) metrics.launched(reason);
+  if (reply.launched && reason !== "revalidate") metrics.launched(reason);
   // Option B (decision 52): the tab reached the owned file through a symlink, so it is an alias view of it (read-only, decision 12).
   if (reply.viaSymlink) useSolution.getState().markReadOnlyIfClean(fileId);
   // The Channel's first status batch can arrive before this reply and create the view: merge, never skip.
   useLsp.setState((state) => ({ sessions: { ...state.sessions, [reply.session]: viewWithAttach(state.sessions[reply.session], {
-    generation: reply.session, server: reply.server, version: reply.version, root: reply.root, notes: reply.notes, status: reply.status }) } }));
+    generation: reply.session, server: reply.server, version: reply.version, root: reply.root, notes: reply.notes, status: reply.status, provisional: reply.provisional ?? null }) } }));
   const binding: Binding = { session: reply.session, uri: reply.uri, canonical: reply.canonical, languageId: reply.languageId,
     projectId: reply.projectId, projectName: reply.projectName, syncKind: "incremental" };
   tracker.bind(fileId, binding);
   refreshDocInfo(fileId);
+  moveProject(binding, reply.superseded ?? []);
   if (!lastStatus.has(reply.session)) onStatus(reply.session, reply.status);
   else void activateBound(fileId);
   // The user moved on while this attached: re-run for the new active document.
   if (useSolution.getState().activeFileId !== fileId) onActive();
+}
+
+/**
+ * IDE run N9: the project's server configuration changed (another build folder, a configure, a toolchain change), so
+ * its identity is now `binding.session`. Its other open documents still bound to a different live session move here:
+ * `bind` closes them on the old server and they open on the new one when next active. Sessions the backend retired
+ * because they serve no project any more end as a restart does. One project, one server, no stale flags.
+ */
+function moveProject(binding: Binding, superseded: number[]): void {
+  for (const fileId of moved(useSolution.getState().tabs.filter(isFileTab).map((t) => t.fileId), binding, (id) => tracker.binding(id),
+    (session) => !isTerminal(lastStatus.get(session)?.phase ?? "exited"))) {
+    tracker.bind(fileId, { ...tracker.binding(fileId)!, session: binding.session, syncKind: "incremental" });
+    refreshDocInfo(fileId);
+  }
+  for (const generation of superseded) afterRestart(generation);
+}
+
+/**
+ * Re-check the active document's server after something that can change its configuration: the selected build
+ * configuration or profile, or a finished build (a configure may have written the database). An unchanged identity
+ * attaches to the same session and sends nothing.
+ */
+function revalidateActive(): void {
+  const fileId = useSolution.getState().activeFileId;
+  if (!gate.startupDone || !useLsp.getState().enabled || !fileId || isNavigationOnly(useSolution.getState().tabs.filter(isFileTab), fileId)) return;
+  const binding = tracker.binding(fileId);
+  if (!binding || isTerminal(lastStatus.get(binding.session)?.phase ?? "exited")) return;
+  void attachActive("revalidate");
 }
 
 /**
@@ -702,9 +794,22 @@ export async function startupComplete(): Promise<void> {
     if (key !== solutionKey) { solutionKey = key; closeSolution(); }
     if (state.tabs !== previous.tabs) {
       const open = new Set(state.tabs.filter(isFileTab).map((t) => t.fileId));
-      for (const tab of previous.tabs.filter(isFileTab)) if (!open.has(tab.fileId)) void tracker.close(tab.fileId);
+      const gone = previous.tabs.filter(isFileTab).map((t) => t.fileId).filter((fileId) => !open.has(fileId));
+      for (const fileId of gone) void tracker.close(fileId);
+      // IDE run N8: a closed, renamed or Saved As path leaves the docs bookkeeping too, not only the tracker.
+      if (gone.length > 0) useLsp.setState((lsp) => {
+        if (!gone.some((fileId) => fileId in lsp.docs)) return lsp;
+        const docs = { ...lsp.docs };
+        for (const fileId of gone) delete docs[fileId];
+        return { docs };
+      });
     }
     if (state.activeFileId !== previous.activeFileId) onActive();
+  });
+  // IDE run N9: a configuration switch or a build can change a project's server identity; re-check the active document.
+  useBuild.subscribe((state, previous) => {
+    if (state.mainChoices.build !== previous.mainChoices.build || state.selectedProfileName !== previous.selectedProfileName
+      || (state.status === "success" && previous.status !== "success")) revalidateActive();
   });
   useSplit.subscribe((state, previous) => { if (state.sideFileId !== previous.sideFileId && state.sideFileId) void activateBound(state.sideFileId); });
   window.addEventListener("craidd:file-saved", (event) => { void tracker.saved((event as CustomEvent<string>).detail); });

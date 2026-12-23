@@ -33,11 +33,14 @@ test('project names reject traversal and command/markup characters before previe
 const languageSource = await readFile(new URL('../src/lib/languages.ts', import.meta.url), 'utf8');
 const languageModule = dataModule(transpile(languageSource));
 const typesModule = dataModule(transpile(await readFile(new URL('../src/types/project.ts', import.meta.url), 'utf8')));
+const identityModule = dataModule(transpile(await readFile(new URL('../src/lib/diskIdentity.ts', import.meta.url), 'utf8')));
+const { identityOf } = await import(identityModule);
 const buildModule = dataModule('export function seedMainChoices() {} export function syncMainChoices() {}');
 const ipcModule = dataModule('export async function invoke(command, args) { return globalThis.__craiddWizardTestInvoke(command, args); }');
 let storeSource = await readFile(new URL('../src/store/solutionStore.ts', import.meta.url), 'utf8');
 storeSource = storeSource.replace('from "zustand"', `from ${JSON.stringify(import.meta.resolve('zustand'))}`)
   .replaceAll('from "../types/project"', `from ${JSON.stringify(typesModule)}`)
+  .replace('from "../lib/diskIdentity"', `from ${JSON.stringify(identityModule)}`)
   .replace('from "../lib/languages"', `from ${JSON.stringify(languageModule)}`)
   .replace('from "./buildStore"', `from ${JSON.stringify(buildModule)}`)
   .replaceAll('import("@tauri-apps/api/core")', `import(${JSON.stringify(ipcModule)})`);
@@ -66,7 +69,7 @@ test('same-solution reload preserves unsaved tabs; switching solutions clears th
 });
 
 test('automatic disk reload preserves an edit arriving during the pending read', async () => {
-  const tab = { kind: 'file', id: '/lab/race.rs', fileId: '/lab/race.rs', name: 'race.rs', content: 'old disk', originalContent: 'old disk', dirty: false, diskState: 'newer', mtimeAtLastSync: 1 };
+  const tab = { kind: 'file', id: '/lab/race.rs', fileId: '/lab/race.rs', name: 'race.rs', content: 'old disk', originalContent: 'old disk', dirty: false, diskState: 'newer', diskIdentity: await identityOf('old disk', { mtimeMs: 1, size: 8 }) };
   let release;
   const disk = new Promise(resolve => { release = resolve; });
   globalThis.__craiddWizardTestInvoke = (command) => command === 'read_file' ? disk : [{ mtimeMs: 2 }];
@@ -84,7 +87,7 @@ test('automatic disk reload preserves an edit arriving during the pending read',
 });
 
 test('automatic reload updates an unchanged clean file and never reloads read-only source', async () => {
-  const tab = { kind: 'file', id: '/lab/clean.rs', fileId: '/lab/clean.rs', name: 'clean.rs', content: 'old', originalContent: 'old', dirty: false, mtimeAtLastSync: 1 };
+  const tab = { kind: 'file', id: '/lab/clean.rs', fileId: '/lab/clean.rs', name: 'clean.rs', content: 'old', originalContent: 'old', dirty: false, diskIdentity: await identityOf('old', { mtimeMs: 1, size: 3 }) };
   const calls = [];
   globalThis.__craiddWizardTestInvoke = (command) => { calls.push(command); return command === 'read_file' ? 'new disk' : [{ mtimeMs: 2 }]; };
   try {
@@ -101,7 +104,7 @@ test('automatic reload updates an unchanged clean file and never reloads read-on
 });
 
 for (const saveAs of [false, true]) test(`edits during ${saveAs ? 'Save As' : 'Save'} remain dirty against the bytes actually written`, async () => {
-  const tab = { kind: 'file', id: '/lab/pending.rs', fileId: '/lab/pending.rs', name: 'pending.rs', content: 'submitted version', originalContent: 'old disk', dirty: true, mtimeAtLastSync: 1 };
+  const tab = { kind: 'file', id: '/lab/pending.rs', fileId: '/lab/pending.rs', name: 'pending.rs', content: 'submitted version', originalContent: 'old disk', dirty: true, diskIdentity: await identityOf('old disk', { mtimeMs: 1, size: 8 }) };
   let finishWrite, started;
   const writing = new Promise(resolve => { started = resolve; });
   const pendingWrite = new Promise(resolve => { finishWrite = resolve; });
@@ -109,7 +112,8 @@ for (const saveAs of [false, true]) test(`edits during ${saveAs ? 'Save As' : 'S
   globalThis.window = new EventTarget();
   globalThis.__craiddWizardTestInvoke = (command, args) => {
     if (command === 'overwrite_file') { writes.push(args); started(); return pendingWrite; }
-    if (command === 'stat_files') return [{ mtimeMs: writes.length ? 2 : 1 }];
+    if (command === 'stat_files') return [{ exists: true, mtimeMs: writes.length ? 2 : 1, size: 8 }];
+    if (command === 'read_file') return 'old disk';
     throw new Error(command);
   };
   try {

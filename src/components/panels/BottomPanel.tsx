@@ -7,13 +7,16 @@ import { useSolution } from "../../store/solutionStore";
 import { useLinkedWindows, revealLinkedProblem } from "../../store/linkedWindowsStore";
 import { appendOutput, cleanOutput, currentLog, currentOutput, isAtOutputBottom } from "../../lib/outputPresentation";
 import { formatBuildOutput } from "../../lib/buildDiagnostics";
-import { useLsp } from "../../store/lspStore";
+import { provisionalNotices, provisionalSource, useLsp } from "../../store/lspStore";
+import { restartSession } from "../../lib/lsp/bridge";
 
 /** ◇ Rows rendered at once; stored and counted totals stay exact. */
 const PROBLEM_ROWS = 500;
 
 type Row = { key: string; file: string; line: number; column: number; severity: string; message: string; code?: string;
-  windowLabel: string; projectName: string | null; origin: "build" | "push" | "pull"; source?: string; external?: boolean };
+  windowLabel: string; projectName: string | null; origin: "build" | "push" | "pull"; source?: string; external?: boolean;
+  /** From a session whose diagnostics are guesses (IDE run N1). */
+  provisional?: boolean };
 
 const tabs = [
   { id: "output", label: "Output" },
@@ -39,6 +42,8 @@ export default function BottomPanel() {
   const evictedFiles = useLsp((state) => state.evictedFiles);
   const notRetained = useLsp((state) => state.notRetained);
   const pullUnknown = useLsp((state) => state.pullUnknown);
+  const lspSessions = useLsp((state) => state.sessions);
+  const notices = provisionalNotices(lspSessions);
   useEffect(() => {
     const show = (event: Event) => { setTab("output"); setOutputView((event as CustomEvent<string>).detail === "lsp" ? "lsp" : "main"); };
     window.addEventListener("craidd:show-output", show);
@@ -65,7 +70,8 @@ export default function BottomPanel() {
   // Build problems and live language-server diagnostics stay separate sources, merged only here.
   const liveRows: Row[] = remote ? [] : lspProblems.map((p) => ({ key: p.key, file: p.file, line: p.line, column: p.column,
     severity: p.severity, message: p.message, code: p.code, windowLabel: "", projectName: p.projectName, origin: p.route,
-    source: p.source, external: p.external }));
+    source: lspSessions[p.session]?.provisional ? provisionalSource(p.source) : p.source, external: p.external,
+    provisional: Boolean(lspSessions[p.session]?.provisional) }));
   const rows: Row[] = [...shownProblems.map((p, index) => ({ ...p, key: `b:${p.windowLabel}:${p.file}:${p.line}:${p.column}:${index}`,
     origin: "build" as const })), ...liveRows];
   const count = (list: { severity: string }[], severity: string) => list.filter((p) => p.severity === severity).length;
@@ -163,6 +169,15 @@ export default function BottomPanel() {
             {!remote && artifact && debugStatus === "idle" && !output.includes(artifact) ? `\nArtifact: ${artifact}` : ""}
           </pre>
         )}
+        {tab === "problems" && !remote && notices.map(({ generation, name, provisional }) => (
+          <div key={`provisional:${generation}`} role="status" className="mb-1 rounded border border-amber-700/60 bg-amber-950/40 px-2 py-1.5 text-amber-200">
+            <div className="font-medium">⚠ {name}: diagnostics are provisional — missing {provisional.missing}</div>
+            <div className="text-[11px] text-amber-200/80">{provisional.consequence}.</div>
+            <div className="text-[11px] text-amber-100">To fix: {provisional.fix}.</div>
+            <button type="button" onClick={() => void restartSession(generation).catch((error) => console.warn("[lsp] restart failed:", error))}
+              className="mt-1 rounded bg-amber-900/60 px-2 py-0.5 text-[11px] text-amber-100 hover:bg-amber-800">↻ Restart {name}</button>
+          </div>
+        ))}
         {tab === "problems" && (rows.length === 0 ? (
           <div className="text-zinc-500">{pullUnknown > 0 ? `No build problems. Language-server results are not available yet for ${pullUnknown} open file${pullUnknown === 1 ? "" : "s"} (the workspace is still loading or has not been checked).`
             : lspEnabled ? "No problems from the last build or the language server." : "No build problems for this run."}</div>
@@ -172,6 +187,7 @@ export default function BottomPanel() {
             <div className="text-[10px] text-zinc-500 px-2 pb-1">
               Build (last build): {count(shownProblems, "error")} errors, {count(shownProblems, "warning")} warnings
               {!remote && <> · Language server (live): {count(liveRows, "error")} errors, {count(liveRows, "warning")} warnings</>}
+              {!remote && liveRows.some((row) => row.provisional) && <span className="text-amber-400"> ({liveRows.filter((row) => row.provisional).length} provisional)</span>}
               {" · "}the same error can appear once per source
               {pullUnknown > 0 && <span className="text-zinc-400"> · results pending for {pullUnknown} open file{pullUnknown === 1 ? "" : "s"}</span>}
               {(evictedFiles > 0 || notRetained > 0) && <span className="text-amber-400"> · counts are at least: diagnostics for {evictedFiles} files
@@ -196,8 +212,11 @@ export default function BottomPanel() {
                 title={`${problem.file}:${problem.line}:${problem.column}`}
               >
                 <span className={problem.severity === "error" ? "text-red-400" : problem.severity === "warning" ? "text-amber-400" : "text-blue-400"}>●</span>
-                <span title={problem.origin === "build" ? "From the last build" : `Live language-server result (${problem.origin === "pull" ? "pulled" : "pushed"})`}
-                  className={"shrink-0 rounded px-1 text-[9px] uppercase tracking-wide " + (problem.origin === "build" ? "bg-zinc-800 text-zinc-400" : "bg-blue-950 text-blue-300")}>
+                <span title={problem.origin === "build" ? "From the last build"
+                  : problem.provisional ? "Provisional: the language server is guessing the compiler flags (see the notice above)"
+                  : `Live language-server result (${problem.origin === "pull" ? "pulled" : "pushed"})`}
+                  className={"shrink-0 rounded px-1 text-[9px] uppercase tracking-wide " + (problem.origin === "build" ? "bg-zinc-800 text-zinc-400"
+                    : problem.provisional ? "bg-amber-950 text-amber-300" : "bg-blue-950 text-blue-300")}>
                   {problem.origin === "build" ? "Build" : `Live · ${problem.source}`}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-zinc-200 break-words">{problem.message}</span>

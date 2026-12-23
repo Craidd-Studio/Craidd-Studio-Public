@@ -50,7 +50,9 @@ fn catalog(language: &str) -> Result<&'static [(&'static str, &'static str)], St
             ("build_system", "ninja"), ("build_system", "make"),
             ("debugger", "lldb-dap"), ("debugger", "lldb-dap-19"),
             ("debugger", "lldb-dap-18"), ("debugger", "lldb-dap-17"),
-            ("debugger", "lldb-vscode")]),
+            ("debugger", "lldb-vscode"),
+            // Stage 2: detected on PATH like every role, never installed.
+            ("language_server", "clangd")]),
         "csharp" => Ok(&[("sdk", "dotnet"), ("debugger", "netcoredbg"), ("unity_debugger", "monodbg.dll")]),
         "python" => Ok(&[("runtime", "python3"), ("package_manager", "uv"), ("package_manager", "poetry"), ("package_manager", "pdm"), ("package_manager", "pip3")]),
         "config" => Ok(&[]),
@@ -64,8 +66,18 @@ fn catalog(language: &str) -> Result<&'static [(&'static str, &'static str)], St
 fn identity_prefix(language: &str, role: &str) -> Option<&'static str> {
     match (language, role) {
         ("rust", "language_server") => Some("rust-analyzer"),
+        ("cpp", "language_server") => Some("clangd version"),
         _ => None,
     }
+}
+
+/// The identity check. Distribution builds of clangd prefix a vendor name
+/// (`Ubuntu clangd version 18…`), so for clangd the text may follow one
+/// leading word; rust-analyzer must begin with its name.
+fn identity_matches(language: &str, role: &str, version: &str, prefix: &str) -> bool {
+    if version.starts_with(prefix) { return true; }
+    (language, role) == ("cpp", "language_server")
+        && version.split_once(' ').is_some_and(|(vendor, rest)| !vendor.is_empty() && rest.starts_with(prefix))
 }
 
 fn prefs_path() -> Result<PathBuf, String> {
@@ -165,7 +177,7 @@ fn probe_usable(language: &str, role: &str, name: &str, path: &Path) -> Result<T
     }
     let version = String::from_utf8_lossy(&output.stdout).lines().next().unwrap_or("Version unavailable").trim().to_string();
     if let Some(prefix) = identity_prefix(language, role) {
-        if !version.starts_with(prefix) {
+        if !identity_matches(language, role, &version, prefix) {
             return Err(format!("Not usable: this looks like a different tool ({version})"));
         }
     }
@@ -695,7 +707,21 @@ mod tests {
     #[test]
     fn rust_catalog_offers_a_language_server_role() {
         assert!(catalog("rust").unwrap().contains(&("language_server", "rust-analyzer")));
-        assert!(!catalog("cpp").unwrap().iter().any(|(role, _)| *role == "language_server"), "Stage 1 is Rust only");
+    }
+
+    #[test]
+    fn cpp_catalog_offers_clangd_as_its_language_server() {
+        assert!(catalog("cpp").unwrap().contains(&("language_server", "clangd")), "Stage 2 adds clangd");
+        assert_eq!(identity_prefix("cpp", "language_server"), Some("clangd version"));
+        let ok = script("clangd-ok", "echo 'clangd version 23.1.5'; echo 'Features: linux'");
+        assert_eq!(probe_usable("cpp", "language_server", "clangd", &ok).unwrap().version, "clangd version 23.1.5");
+        let vendor = script("clangd-vendor", "echo 'Ubuntu clangd version 18.1.3 (1ubuntu1)'");
+        assert!(probe_usable("cpp", "language_server", "clangd", &vendor).is_ok(), "a distribution prefix is accepted");
+        let other = script("clangd-other", "echo 'clang version 23.1.5'");
+        assert!(probe_usable("cpp", "language_server", "clangd", &other).is_err(), "clang itself is not clangd");
+        let two = script("clangd-two", "echo 'my fork clangd version 1'");
+        assert!(probe_usable("cpp", "language_server", "clangd", &two).is_err(), "only one leading word");
+        assert!(!identity_matches("rust", "language_server", "x rust-analyzer 1", "rust-analyzer"), "Rust keeps the strict prefix");
     }
 
     #[test]

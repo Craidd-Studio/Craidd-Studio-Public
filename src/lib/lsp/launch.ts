@@ -55,3 +55,15 @@ export class LaunchGate {
 
   cancel(): void { this.pending?.cancel(); this.pending = null; }
 }
+
+/**
+ * IDE run N9: the open documents of `to`'s project that are bound to another live session. Pure, for the bridge and
+ * its tests: those documents move to `to.session` when the project's server identity changes.
+ */
+export function moved(fileIds: string[], to: { session: number; projectId: string },
+  bindingOf: (fileId: string) => { session: number; projectId: string } | null, live: (session: number) => boolean): string[] {
+  return fileIds.filter((fileId) => {
+    const binding = bindingOf(fileId);
+    return binding !== null && binding.projectId === to.projectId && binding.session !== to.session && live(binding.session);
+  });
+}

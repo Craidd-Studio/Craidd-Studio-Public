@@ -8,5 +8,11 @@ export function editorRouting(monaco: { Uri: { parse(path: string): { toString()
     tabs: () => useSolution.getState().tabs.filter(isFileTab),
     uriOf: (fileId) => monaco.Uri.parse(fileId).toString(),
     update: (fileId, content) => useSolution.getState().updateTabContent(fileId, content),
+    subscribe: (listener) => useSolution.subscribe((state, previous) => {
+      if (state.tabs === previous.tabs) return;
+      const before = new Map(previous.tabs.filter(isFileTab).map((tab) => [tab.fileId, tab.content]));
+      const changed = state.tabs.filter(isFileTab).filter((tab) => before.get(tab.fileId) !== tab.content).map((tab) => tab.fileId);
+      if (changed.length > 0) listener(changed);
+    }),
   };
 }

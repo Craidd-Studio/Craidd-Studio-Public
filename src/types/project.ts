@@ -76,6 +76,8 @@ export interface FileNode {
   children?: FileNode[];
 }
 
+import type { DiskIdentity } from "../lib/diskIdentity";
+
 export type DiskState = "inSync" | "deleted" | "newer";
 
 export interface FileEditorTab {
@@ -89,7 +91,8 @@ export interface FileEditorTab {
   originalContent: string;
   dirty: boolean;
   diskState: DiskState;
-  mtimeAtLastSync: number;
+  /** What was last read from or written to disk; null for a read-only navigation target. */
+  diskIdentity: DiskIdentity | null;
   /** Set for a navigation target outside every project (decision 50): never edited, saved, dirty or disk-checked. */
   readOnly?: boolean;
 }

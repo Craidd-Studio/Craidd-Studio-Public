@@ -660,8 +660,7 @@ pub fn stop_solution_sessions(window: WebviewWindow, app: AppHandle, state: taur
         if registry.windows.values().any(|item| item.solution_path == solution && (item.dirty_count > 0 || item.restoring)) {
             return Err("Save every window in this solution and wait for opening windows before exiting".into());
         }
-        let labels = registry.windows.iter().filter(|(_, item)| item.solution_path == solution)
-            .map(|(label, _)| label.clone()).collect::<Vec<_>>();
+        let labels = solution_labels(&registry, &solution);
         registry.actions.remove(&solution);
         registry.sequence += 1;
         broadcast(&app, &registry);
@@ -672,8 +671,15 @@ pub fn stop_solution_sessions(window: WebviewWindow, app: AppHandle, state: taur
         super::build::cancel_build_by_label(&app, &label);
         super::runner::cancel_run_by_label(&app, &label);
         super::debug::cancel_debug_by_label(&app, &label);
+        // A parked window has no webview, so neither its close hook nor its frontend stops its language servers.
+        crate::lsp::commands::stop_window_sessions(&app, &label);
     }
     Ok(())
+}
+
+/// Every window label of `solution`, parked windows included.
+fn solution_labels(registry: &Registry, solution: &str) -> Vec<String> {
+    registry.windows.iter().filter(|(_, item)| item.solution_path == solution).map(|(label, _)| label.clone()).collect()
 }
 
 fn reconcile(registry: &mut Registry) {
@@ -1347,6 +1353,8 @@ fn close_linked_window_inner(
         super::build::cancel_build_by_label(&app, &target_label);
         super::runner::cancel_run_by_label(&app, &target_label);
         super::debug::cancel_closing_window_debug_by_label(&app, &target_label);
+        // The parked entry is dropped: its window has no webview and no close hook left to stop its servers.
+        crate::lsp::commands::close_window(&app, &target_label);
         return Ok(());
     }
     registry.allowed_closes.insert(target_label.clone());
@@ -1375,6 +1383,7 @@ fn close_linked_window_inner(
     super::build::cancel_build_by_label(&app, &target_label);
     super::runner::cancel_run_by_label(&app, &target_label);
     super::debug::cancel_closing_window_debug_by_label(&app, &target_label);
+    crate::lsp::commands::close_window(&app, &target_label);
 
     let Some(window) = app.get_webview_window(&target_label) else { return Ok(()); };
     window.destroy().map_err(|e| e.to_string())
@@ -2313,6 +2322,38 @@ pub fn reset_linked_action(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_solution_close_reaches_every_window_label_of_that_solution_parked_ones_included() {
+        let mut registry = Registry::default();
+        registry.windows.insert("a".into(), participant("/lab/lab.cln", "/lab/Server", "application"));
+        let mut parked = participant("/lab/lab.cln", "/lab/Client", "application");
+        parked.visible = false;
+        registry.windows.insert("b".into(), parked);
+        registry.windows.insert("c".into(), participant("/other/other.cln", "/other/App", "application"));
+        let mut labels = solution_labels(&registry, "/lab/lab.cln");
+        labels.sort();
+        assert_eq!(labels, vec!["a".to_string(), "b".to_string()]);
+    }
+
+    /// The body of `fn name` in this file, up to the next top-level item.
+    fn body(name: &str) -> &'static str {
+        let source = include_str!("linked_windows.rs");
+        let start = source.find(&format!("fn {name}(")).unwrap_or_else(|| panic!("fn {name} not found"));
+        let end = source[start..].find("\n}\n").map(|end| start + end).unwrap();
+        &source[start..end]
+    }
+
+    #[test]
+    fn language_servers_stop_when_a_solution_closes_or_a_window_is_dropped_but_not_when_it_parks() {
+        assert!(body("stop_solution_sessions").contains("crate::lsp::commands::stop_window_sessions(&app, &label)"));
+        let close = body("close_linked_window_inner");
+        assert_eq!(close.matches("crate::lsp::commands::close_window(&app, &target_label)").count(), 2,
+            "both the parked-entry drop and the destroy() close stop the window's servers");
+        for park in ["set_linked_window_visible", "mark_linked_window_ready"] {
+            assert!(!body(park).contains("lsp::"), "{park} must leave a parked window's servers running");
+        }
+    }
 
     #[test]
     fn exit_blockers_name_only_windows_with_unsaved_files() {

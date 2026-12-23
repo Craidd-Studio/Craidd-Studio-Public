@@ -21,6 +21,7 @@ use super::protocol::{LogLine, Outcome};
 use super::registry::{LaunchDecision, LspRegistry};
 use super::router::{project_ref, route_attach, AttachRoute, NotRouted, Route, SYMLINK_REASON};
 use super::rust_adapter::RustAdapter;
+use super::clangd_adapter::{contained_build_dir, ClangdAdapter};
 use super::providers::ProviderKind;
 use super::session::{Batch, Limits, ProviderError, PullError, RequestError, Session};
 
@@ -49,10 +50,60 @@ struct Tracked {
     members: Option<Vec<PathBuf>>,
     /// Content hash of each manifest when its last reload was sent.
     reloaded_against: HashMap<PathBuf, u64>,
+    /// Every project whose documents attached to this session. A project
+    /// whose identity changes moves to the new session (IDE run N9).
+    projects: std::collections::HashSet<String>,
 }
 
-struct WindowLsp {
-    registry: LspRegistry,
+impl WindowLsp {
+    /// Record that `project` attached to `generation` (creating the entry with
+    /// `make` if needed), then supersede every other session of the same
+    /// language that served this project: its identity no longer matches the
+    /// project's (for clangd, another build directory; for any adapter, a
+    /// changed toolchain). A session left serving no project is retired
+    /// through the normal stop path. Returns the retired generations, whose
+    /// documents the frontend reattaches.
+    fn adopt(&self, generation: u64, project: &str, language: &str, make: impl FnOnce() -> Tracked) -> Vec<u64> {
+        let retiring: Vec<(u64, Tracked)> = {
+            let mut sessions = lock(&self.sessions);
+            sessions.entry(generation).or_insert_with(make).projects.insert(project.to_string());
+            let stale: Vec<u64> = sessions.iter()
+                .filter(|(g, t)| **g != generation && t.language == language && t.projects.contains(project))
+                .map(|(g, _)| *g).collect();
+            let mut retiring = vec![];
+            for old in stale {
+                let tracked = sessions.get_mut(&old).expect("listed");
+                tracked.projects.remove(project);
+                if tracked.projects.is_empty() { retiring.push((old, sessions.remove(&old).expect("listed"))); }
+            }
+            retiring
+        };
+        let mut retired = vec![];
+        for (old, tracked) in retiring {
+            tracked.session.note(&format!("[lsp] superseded by session {generation}: the project's server configuration changed; its documents move there"));
+            self.retire(old, tracked);
+            retired.push(old);
+        }
+        retired
+    }
+
+    /// Stop a tracked session through the normal path, keeping it findable
+    /// while it stops (the delivery of its terminal status needs acknowledgements).
+    fn retire(&self, generation: u64, tracked: Tracked) {
+        {
+            let mut retired = lock(&self.retired);
+            retired.retain(|_, old| !old.status().phase.is_terminal());
+            retired.insert(generation, tracked.session.clone());
+        }
+        if let Some(adapter) = self.adapters.iter().find(|a| a.language() == tracked.language) { adapter.forget(&tracked.project_folder); }
+        self.registry.retire(&tracked.identity);
+        // A session that already ended is no longer in the registry: stopping it again changes nothing.
+        tracked.session.stop();
+    }
+}
+
+pub(super) struct WindowLsp {
+    pub(super) registry: LspRegistry,
     adapters: Vec<Box<dyn LanguageAdapter>>,
     sessions: Mutex<HashMap<u64, Tracked>>,
     /// Sessions a restart took out of `sessions` that are still stopping. Their delivery thread keeps sending until the
@@ -69,32 +120,45 @@ pub(crate) struct LspManager {
     windows: Mutex<HashMap<String, Arc<WindowLsp>>>,
     channels: Arc<Mutex<HashMap<String, Channel<LspEvent>>>>,
     rust: Arc<RustAdapter>,
+    clangd: Arc<ClangdAdapter>,
 }
 
 impl Default for LspManager {
     fn default() -> Self {
-        Self { windows: Mutex::default(), channels: Arc::default(), rust: Arc::new(RustAdapter::new()) }
+        Self { windows: Mutex::default(), channels: Arc::default(), rust: Arc::new(RustAdapter::new()), clangd: Arc::new(ClangdAdapter::new()) }
     }
 }
 
-/// The adapter is shared so its `cargo metadata` cache survives a solution reopen.
-struct SharedRust(Arc<RustAdapter>);
-impl LanguageAdapter for SharedRust {
+/// Adapters are shared across windows so their discovery caches (for Rust,
+/// `cargo metadata`) survive a solution reopen. Sessions are never shared:
+/// each window's registry starts its own servers (S2-14).
+struct Shared<A: LanguageAdapter>(Arc<A>);
+impl<A: LanguageAdapter> LanguageAdapter for Shared<A> {
     fn language(&self) -> &'static str { self.0.language() }
     fn document_extensions(&self) -> &'static [&'static str] { self.0.document_extensions() }
     fn resolve(&self, project: &super::adapter::ProjectRef) -> Result<super::adapter::ServerContext, super::adapter::ResolveNote> { self.0.resolve(project) }
     fn configuration_section(&self) -> &'static str { self.0.configuration_section() }
+    fn workspace_layout(&self, project: &super::adapter::ProjectRef) -> Option<(PathBuf, Vec<PathBuf>)> { self.0.workspace_layout(project) }
+    fn language_id(&self, path: &Path) -> Option<&'static str> { self.0.language_id(path) }
+    fn is_manifest(&self, path: &Path) -> bool { self.0.is_manifest(path) }
+    fn forget(&self, folder: &Path) { self.0.forget(folder) }
 }
+
+/// The selected configuration's CMake slot for one project, from the
+/// frontend (S2-12): `target` is the project's `.craidd` path, `cwd` and
+/// `args` the resolved slot. The backend only validates containment.
+#[derive(Clone, Debug, serde::Deserialize)]
+pub(crate) struct BuildSlot { pub target: String, pub cwd: String, pub args: Vec<String> }
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LspEvent { session: u64, batch: Batch }
 
 impl LspManager {
-    fn window(&self, label: &str) -> Arc<WindowLsp> {
+    pub(super) fn window(&self, label: &str) -> Arc<WindowLsp> {
         lock(&self.windows).entry(label.into()).or_insert_with(|| Arc::new(WindowLsp {
-            registry: LspRegistry::new(Limits::default(), "rust-analyzer"),
-            adapters: vec![Box::new(SharedRust(self.rust.clone()))],
+            registry: LspRegistry::new(Limits::default()),
+            adapters: vec![Box::new(Shared(self.rust.clone())), Box::new(Shared(self.clangd.clone()))],
             sessions: Mutex::default(),
             retired: Mutex::default(),
         })).clone()
@@ -164,6 +228,10 @@ pub(crate) enum AttachReply {
         server: String, version: String, root: String, notes: Vec<String>, status: StatusRecord,
         /// The presented path is unowned only because a symlink is in it; the registration is by its owned canonical path (decision 52).
         via_symlink: bool,
+        /// Present when the session's diagnostics are guesses (IDE run N1).
+        provisional: Option<super::adapter::Provisional>,
+        /// Sessions this attach retired because the project's identity changed (IDE run N9).
+        superseded: Vec<u64>,
     },
     /// Unowned because of a symlink, and the real file is not project-owned either (decision 52, Option A).
     Symlinked { reason: String },
@@ -192,13 +260,14 @@ fn not_routed(reason: NotRouted) -> String {
 /// solution open, document visible and active, startup finished.
 #[tauri::command]
 pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManager>, file: String,
-    solution: CraiddSolution, languages: HashMap<String, LanguageFiles>, reason: String) -> Result<AttachReply, String> {
+    solution: CraiddSolution, languages: HashMap<String, LanguageFiles>, reason: String,
+    builds: Option<Vec<BuildSlot>>) -> Result<AttachReply, String> {
     if !enabled() { return Ok(AttachReply::Disabled); }
     let label = window.label().to_string();
     let lsp = state.window(&label);
     let worker = lsp.clone();
     let started = Instant::now();
-    let reply = tauri::async_runtime::spawn_blocking(move || -> Result<(AttachReply, Option<Session>), String> {
+    let reply = tauri::async_runtime::spawn_blocking(move || -> Result<(AttachReply, Option<(Session, Vec<String>)>), String> {
         let path = PathBuf::from(&file);
         let lookup = |language: &str| languages.get(language).cloned();
         let canonicalize = |p: &Path| std::fs::canonicalize(p).ok();
@@ -208,11 +277,16 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
             AttachRoute::Alias { canonical, project, adapter } => (project, adapter, true, canonical),
             AttachRoute::SymlinkUnowned => return Ok((AttachReply::Symlinked { reason: SYMLINK_REASON.into() }, None)),
         };
-        let reference = project_ref(&solution, project);
+        let mut reference = project_ref(&solution, project);
+        let (build, refused) = build_dir_for(&project.path, builds.as_deref().unwrap_or_default());
+        (reference.build_dir, reference.build_root) = build.map_or((None, None), |(dir, root)| (Some(dir), Some(root)));
+        // The adapter words a refusal itself, so its notes never contradict it (IDE run N5).
+        reference.build_refused = refused;
         let context = adapter.resolve(&reference);
-        let (notes, server, version, root, language_id) = match &context {
+        let (notes, server, version, root, language_id, launch_lines, provisional) = match &context {
             Ok(c) => (c.notes.clone(), c.implementation.path.display().to_string(), c.implementation.version.clone(),
-                c.root.display().to_string(), c.lsp_language_id.to_string()),
+                c.root.display().to_string(), adapter.language_id(&path).unwrap_or(c.lsp_language_id).to_string(), c.launch_lines.clone(),
+                c.provisional.clone()),
             Err(note) => return Ok((AttachReply::Unavailable { reason: note.0.clone() }, None)),
         };
         let identity = context.as_ref().ok().map(|c| c.identity());
@@ -224,22 +298,34 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
             LaunchDecision::Launch(session) => (session, true),
         };
         let generation = session.status().generation;
-        lock(&worker.sessions).entry(generation).or_insert_with(|| Tracked {
+        let superseded = worker.adopt(generation, &reference.id, adapter.language(), || Tracked {
             session: session.clone(), identity: identity.expect("resolved"), project_folder: reference.folder.clone(), root: session_root,
-            project: reference.clone(), language: adapter.language().into(), members, reloaded_against: HashMap::new() });
+            project: reference.clone(), language: adapter.language().into(), members, reloaded_against: HashMap::new(),
+            projects: Default::default() });
         let canonical = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone()).display().to_string();
         Ok((AttachReply::Routed {
             session: generation, uri: file_uri(&path), canonical, language_id,
             project_id: project.id.clone(), project_name: project.name.clone(), launched,
-            server, version, root, notes, status: session.status(), via_symlink,
-        }, launched.then_some(session)))
+            server, version, root, notes, status: session.status(), via_symlink, provisional, superseded,
+        }, launched.then_some((session, launch_lines))))
     }).await.map_err(|e| e.to_string())??;
-    if let (AttachReply::Routed { session: generation, launched: true, .. }, Some(session)) = &reply {
+    if let (AttachReply::Routed { session: generation, launched: true, .. }, Some((session, launch_lines))) = &reply {
         // One log for G1: why the launch fired and how long resolution took.
         session.note(&format!("[lsp] launch {generation} ({reason}) after {} ms of resolution", started.elapsed().as_millis()));
+        for line in launch_lines { session.note(line); }
         state.start_delivery(&label, &lsp, session.clone());
     }
     Ok(reply.0)
+}
+
+/// The contained build directory of the project's selected slot and the
+/// folder it is contained in, or why a slot was refused. No slot is `None`.
+pub(crate) fn build_dir_for(project_path: &str, builds: &[BuildSlot]) -> (Option<(PathBuf, PathBuf)>, Option<String>) {
+    let Some(slot) = builds.iter().find(|slot| slot.target == project_path) else { return (None, None) };
+    match contained_build_dir(Path::new(&slot.cwd), &slot.args) {
+        Ok(found) => (Some(found), None),
+        Err(why) => (None, Some(why)),
+    }
 }
 
 #[derive(Serialize, PartialEq, Debug)]
@@ -438,6 +524,18 @@ pub(crate) async fn lsp_references(window: WebviewWindow, state: State<'_, LspMa
     run_provider(window, state, session, uri, ProviderKind::References, params).await
 }
 
+/// `trigger_kind` is the LSP value (1 invoked, 2 trigger character, 3 content change); `active` is the
+/// signature help Monaco is showing, echoed back on a re-trigger.
+#[tauri::command]
+pub(crate) async fn lsp_signature_help(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, line: u32, character: u32,
+    trigger_kind: u8, trigger_character: Option<String>, is_retrigger: bool, active: Option<Value>) -> Result<ProviderReply, String> {
+    let mut params = at(line, character);
+    params["context"] = json!({ "triggerKind": trigger_kind, "isRetrigger": is_retrigger });
+    if let (2, Some(ch)) = (trigger_kind, trigger_character) { params["context"]["triggerCharacter"] = Value::String(ch); }
+    if let Some(active) = active.filter(Value::is_object) { params["context"]["activeSignatureHelp"] = active; }
+    run_provider(window, state, session, uri, ProviderKind::SignatureHelp, params).await
+}
+
 /// `trigger_kind` is the LSP value (1 invoked, 2 trigger character, 3 re-trigger for an incomplete list).
 #[tauri::command]
 pub(crate) async fn lsp_completion(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, line: u32, character: u32,
@@ -531,11 +629,13 @@ pub(crate) struct ManifestReply { reloaded: Vec<u64>, restarted: Vec<u64> }
 pub(crate) async fn lsp_manifest_changed(window: WebviewWindow, state: State<'_, LspManager>, path: String) -> Result<ManifestReply, String> {
     let Some(lsp) = lock(&state.windows).get(window.label()).cloned() else { return Ok(ManifestReply::default()); };
     let path = PathBuf::from(path);
-    if !is_manifest(&path) { return Ok(ManifestReply::default()); }
-    let rust = state.rust.clone();
+    // Optional adapter hook (decision 21): only an adapter that has manifests reacts; clangd has none.
+    if !lsp.adapters.iter().any(|a| a.is_manifest(&path)) { return Ok(ManifestReply::default()); }
     tauri::async_runtime::spawn_blocking(move || {
-        let content = std::fs::read(&path).ok().map(|bytes| super::adapter::configuration_identity(&Value::String(String::from_utf8_lossy(&bytes).into()), &[]));
+        let content = std::fs::read(&path).ok().map(|bytes| super::adapter::configuration_identity(&Value::String(String::from_utf8_lossy(&bytes).into()), &[], &[]));
+        let watches = |language: &str| lsp.adapters.iter().any(|a| a.language() == language && a.is_manifest(&path));
         let candidates: Vec<(u64, super::adapter::ProjectRef, String)> = lock(&lsp.sessions).iter()
+            .filter(|(_, t)| watches(&t.language))
             .map(|(generation, t)| (*generation, t.project.clone(), t.language.clone())).collect();
         let mut reply = ManifestReply::default();
         for (generation, project, language) in candidates {
@@ -565,7 +665,7 @@ pub(crate) async fn lsp_manifest_changed(window: WebviewWindow, state: State<'_,
                     let tracked = sessions.remove(&generation).expect("present");
                     drop(sessions);
                     tracked.session.note(&format!("[lsp] {} changed the workspace root; restarting with the new identity", path.display()));
-                    rust.forget(&tracked.project_folder);
+                    if let Some(adapter) = lsp.adapters.iter().find(|a| a.language() == tracked.language) { adapter.forget(&tracked.project_folder); }
                     lsp.registry.retire(&tracked.identity);
                     tracked.session.stop();
                     reply.restarted.push(generation);
@@ -605,16 +705,7 @@ pub(crate) fn lsp_logs(window: WebviewWindow, state: State<'_, LspManager>, sess
 pub(crate) fn lsp_restart(window: WebviewWindow, state: State<'_, LspManager>, session: u64) -> Result<(), String> {
     let lsp = lock(&state.windows).get(window.label()).cloned().ok_or("no language-server session for this window")?;
     let tracked = lock(&lsp.sessions).remove(&session).ok_or("that session is gone")?;
-    {
-        // Keep it findable until it has ended (the delivery of its terminal status needs acknowledgements); forget finished ones.
-        let mut retired = lock(&lsp.retired);
-        retired.retain(|_, old| !old.status().phase.is_terminal());
-        retired.insert(session, tracked.session.clone());
-    }
-    state.rust.forget(&tracked.project_folder);
-    lsp.registry.retire(&tracked.identity);
-    // A session that already ended is no longer in the registry: stopping it again changes nothing.
-    tracked.session.stop();
+    lsp.retire(session, tracked);
     Ok(())
 }
 
@@ -623,7 +714,16 @@ pub(crate) fn lsp_close_solution(window: WebviewWindow, state: State<'_, LspMana
     state.close_window_solution(window.label());
 }
 
-/// Window close hook (native event loop): never waits for a server.
+/// The solution closed in the backend (Exit → This Solution) for a window that may be parked, with no webview to
+/// call `lsp_close_solution`: stop its sessions through the normal stop path. The window's channel is kept, as a
+/// visible window stays subscribed. Never waits for a server.
+pub(crate) fn stop_window_sessions(app: &tauri::AppHandle, label: &str) {
+    use tauri::Manager;
+    app.state::<LspManager>().close_window_solution(label);
+}
+
+/// Window close hook (native event loop), and any path that destroys a window without `CloseRequested`: never
+/// waits for a server.
 pub(crate) fn close_window(app: &tauri::AppHandle, label: &str) {
     use tauri::Manager;
     let state = app.state::<LspManager>();
@@ -661,9 +761,13 @@ mod tests {
             session: 1, uri: "u".into(), canonical: "c".into(), language_id: "rust".into(), project_id: "p".into(),
             project_name: "n".into(), launched: true, server: "s".into(), version: "v".into(), root: "r".into(),
             notes: vec![], status: StatusRecord::new(1), via_symlink: false,
+            provisional: Some(super::super::adapter::Provisional { missing: "m".into(), consequence: "c".into(), fix: "f".into() }),
+            superseded: vec![7],
         };
+        let provisional = serde_json::to_value(&routed).unwrap()["provisional"].clone();
+        assert_eq!(provisional, serde_json::json!({"missing": "m", "consequence": "c", "fix": "f"}));
         assert_eq!(keys(routed), ["canonical", "kind", "languageId", "launched", "notes", "projectId", "projectName",
-            "root", "server", "session", "status", "uri", "version", "viaSymlink"]);
+            "provisional", "root", "server", "session", "status", "superseded", "uri", "version", "viaSymlink"]);
         assert_eq!(keys(AttachReply::Symlinked { reason: "r".into() }), ["kind", "reason"]);
         let value = serde_json::to_value(AttachReply::NotRouted { reason: "r".into() }).unwrap();
         assert_eq!(value, serde_json::json!({"kind": "notRouted", "reason": "r"}));
@@ -690,6 +794,103 @@ mod tests {
         // The last successful result is kept; a fresh one adds a new member.
         let added = vec![PathBuf::from("/ws/Cargo.toml"), PathBuf::from("/ws/a/Cargo.toml"), PathBuf::from("/ws/b/Cargo.toml")];
         assert!(manifest_affects(Path::new("/ws/b/Cargo.toml"), root, &[&members, &added]));
+    }
+
+    #[test]
+    fn stage_2_each_window_offers_rust_and_clangd_and_only_rust_has_manifests() {
+        let manager = LspManager::default();
+        let window = manager.window("stage2");
+        let languages: Vec<&str> = window.adapters.iter().map(|a| a.language()).collect();
+        assert_eq!(languages, ["rust", "cpp"]);
+        let cpp = window.adapters.iter().find(|a| a.language() == "cpp").unwrap();
+        assert_eq!(cpp.configuration_section(), "clangd");
+        assert_eq!(cpp.language_id(Path::new("/p/a.c")), Some("c"), "the per-file id passes through the shared wrapper");
+        assert_eq!(cpp.language_id(Path::new("/p/a.hpp")), Some("cpp"));
+        for path in ["/p/CMakeLists.txt", "/p/compile_commands.json", "/p/Cargo.toml"] { assert!(!cpp.is_manifest(Path::new(path)), "{path}"); }
+        let rust = window.adapters.iter().find(|a| a.language() == "rust").unwrap();
+        assert!(rust.is_manifest(Path::new("/p/Cargo.toml")) && !rust.is_manifest(Path::new("/p/Cargo.lock")));
+        assert_eq!(rust.language_id(Path::new("/p/a.rs")), None, "Rust keeps the context's id");
+        manager.close_window_solution("stage2");
+    }
+
+    /// A fake-server context whose arguments stand for clangd's database directory.
+    fn configured(database: &str) -> super::super::adapter::ServerContext {
+        let (program, mut args, env) = super::super::fake_server::command("");
+        args.push(format!("--compile-commands-dir={database}"));
+        super::super::adapter::ServerContext { implementation: super::super::adapter::ToolRef { path: program, version: "fake".into() }, args,
+            root: std::env::temp_dir(), projects: vec![], init_options: json!({}), env, lsp_language_id: "cpp", section: "clangd",
+            experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
+    }
+
+    fn attach(window: &WindowLsp, project: &str, context: super::super::adapter::ServerContext) -> (u64, Vec<u64>) {
+        let identity = context.identity();
+        let session = match window.registry.revalidate_and_ensure(Ok(context)) {
+            LaunchDecision::Launch(s) | LaunchDecision::Attach(s) => s,
+            LaunchDecision::Skip(why) => panic!("{why}"),
+        };
+        let generation = session.status().generation;
+        let reference = super::super::adapter::ProjectRef { id: project.into(), name: project.into(), language: "cpp".into(),
+            folder: std::env::temp_dir(), build_dir: None, build_root: None, build_refused: None };
+        let superseded = window.adopt(generation, project, "cpp", || Tracked { session: session.clone(), identity, project_folder: reference.folder.clone(),
+            root: std::env::temp_dir(), project: reference.clone(), language: "cpp".into(), members: None, reloaded_against: HashMap::new(), projects: Default::default() });
+        (generation, superseded)
+    }
+
+    #[test]
+    fn n9_a_changed_configuration_retires_the_old_server_instead_of_splitting_the_project() {
+        let manager = LspManager::default();
+        let window = manager.window("n9");
+        let ended = |generation: u64| {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            loop {
+                let live = lock(&window.sessions).contains_key(&generation);
+                let phase = lock(&window.retired).get(&generation).map(|s| s.status().phase);
+                if !live && phase.is_some_and(|p| p.is_terminal()) { return true; }
+                if Instant::now() > deadline { return false; }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        let (debug, none) = attach(&window, "app", configured("/p/build"));
+        assert!(none.is_empty());
+        let (same, none) = attach(&window, "app", configured("/p/build"));
+        assert_eq!((same, none), (debug, vec![]), "an unchanged identity attaches to the same server");
+        // Another project shares the Debug server (one build folder, N7), then app switches to Release.
+        let (shared, _) = attach(&window, "lib", configured("/p/build"));
+        assert_eq!(shared, debug);
+        let (release, superseded) = attach(&window, "app", configured("/p/build-rel"));
+        assert_ne!(release, debug);
+        assert!(superseded.is_empty(), "the Debug server still serves lib, so it stays");
+        assert!(lock(&window.sessions)[&debug].projects.contains("lib") && !lock(&window.sessions)[&debug].projects.contains("app"));
+        // lib switches too: the Debug server serves nobody and is retired, never left running beside the new one.
+        let (lib_release, superseded) = attach(&window, "lib", configured("/p/build-rel"));
+        assert_eq!(lib_release, release);
+        assert_eq!(superseded, vec![debug]);
+        assert!(ended(debug), "the superseded server stopped through the normal path and stays findable while it does");
+        assert_eq!(window.registry.len(), 1, "one server for the project, not two");
+        // Back to Debug (configure after opening is the same case): Release is retired in turn.
+        let (back, superseded) = attach(&window, "app", configured("/p/build"));
+        assert!(superseded.is_empty(), "lib is still on Release");
+        let (_, superseded) = attach(&window, "lib", configured("/p/build"));
+        assert_eq!(superseded, vec![release]);
+        assert!(ended(release));
+        assert_eq!(lock(&window.sessions).keys().copied().collect::<Vec<_>>(), vec![back]);
+        manager.close_window_solution("n9");
+    }
+
+    #[test]
+    fn stage_2_the_build_slot_for_a_project_is_contained_or_refused_with_a_note() {
+        let root = std::env::temp_dir().join(format!("craidd-slot-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("build")).unwrap();
+        let root = root.canonicalize().unwrap();
+        let slot = |target: &str, dir: &str| BuildSlot { target: target.into(), cwd: root.display().to_string(), args: vec!["--build".into(), dir.into()] };
+        let builds = vec![slot("app/app.craidd", "build"), slot("bad/bad.craidd", "../escape")];
+        assert_eq!(build_dir_for("app/app.craidd", &builds), (Some((root.join("build"), root.clone())), None));
+        let (dir, note) = build_dir_for("bad/bad.craidd", &builds);
+        assert!(dir.is_none() && note.unwrap().contains("must stay within its project"));
+        assert_eq!(build_dir_for("other/other.craidd", &builds), (None, None), "no slot is no note");
+        let slots: Vec<BuildSlot> = serde_json::from_value(json!([{ "target": "t", "cwd": "/c", "args": ["--build", "b"] }])).unwrap();
+        assert_eq!(slots[0].args, ["--build", "b"], "the keys the frontend sends");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

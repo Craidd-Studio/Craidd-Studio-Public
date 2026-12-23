@@ -259,13 +259,13 @@ fn every_terminal_cause_leaves_the_same_invariants() {
 fn context(script: &str, root: &str) -> ServerContext {
     let (program, args, env) = fake_server::command(script);
     ServerContext { implementation: ToolRef { path: program, version: "fake".into() }, args, root: root.into(),
-        projects: vec![], init_options: json!({}), env, lsp_language_id: "rust", experimental: json!({}), reload_method: None, manifests: None, notes: vec![] }
+        projects: vec![], init_options: json!({}), env, lsp_language_id: "rust", section: "rust-analyzer", experimental: json!({}), reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
 }
 
 #[test]
 fn registry_shares_one_server_per_identity_and_solution_close_stops_all() {
     let root = std::env::temp_dir();
-    let registry = LspRegistry::new(limits(), "rust-analyzer");
+    let registry = LspRegistry::new(limits());
     let LaunchDecision::Launch(first) = registry.revalidate_and_ensure(Ok(context("child", &root.to_string_lossy()))) else { panic!() };
     let LaunchDecision::Attach(same) = registry.revalidate_and_ensure(Ok(context("child", &root.to_string_lossy()))) else { panic!() };
     assert_eq!(first.pid(), same.pid());
@@ -291,7 +291,7 @@ fn registry_shares_one_server_per_identity_and_solution_close_stops_all() {
 #[test]
 fn a_dead_session_is_not_restarted_automatically() {
     let root = std::env::temp_dir().to_string_lossy().into_owned();
-    let registry = LspRegistry::new(limits(), "rust-analyzer");
+    let registry = LspRegistry::new(limits());
     let LaunchDecision::Launch(session) = registry.revalidate_and_ensure(Ok(context("", &root))) else { panic!() };
     assert!(session.wait_until(WAIT, |s| s.phase == Phase::Ready));
     session.notify("test/crash", Value::Null).unwrap();
@@ -578,7 +578,7 @@ fn real_rust_analyzer_smoke() {
     std::fs::write(dir.join("src/util.rs"), "pub fn ok() {}\n").unwrap();
     let tool = (server.clone(), version.clone());
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: tool.0.clone(), version: tool.1.clone() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "rust".into(), folder: dir.clone() };
+    let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     let started = Instant::now();
     let session = Session::start(context.launch_spec(adapter.configuration_section()), Limits::default(), 1);
@@ -660,7 +660,7 @@ fn real_rust_analyzer_broken_at_start_recovers_through_reload() {
     std::fs::write(dir.join("Cargo.toml"), "[package\nname = \"smoke\"\n").unwrap();
     std::fs::write(dir.join("src/main.rs"), "fn main() {}\n").unwrap();
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: server.clone(), version: "installed".into() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "b".into(), name: "b".into(), language: "rust".into(), folder: dir.clone() };
+    let project = ProjectRef { id: "b".into(), name: "b".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let session = Session::start(adapter.resolve(&project).unwrap().launch_spec("rust-analyzer"), Limits::default(), 1);
     assert!(session.wait_until(Duration::from_secs(60), |s| s.phase == Phase::Ready));
     let broke = session.wait_until(Duration::from_secs(60), |s| s.health.as_ref().is_some_and(|h| h.health == "error") || s.ready_fallback);
@@ -773,7 +773,7 @@ fn real_rust_analyzer_v2_watch_limit_warns() {
     eprintln!("[v2] {holding}");
     let started = Instant::now();
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: server.clone(), version: "installed".into() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "v2".into(), name: "v2".into(), language: "rust".into(), folder: dir.clone() };
+    let project = ProjectRef { id: "v2".into(), name: "v2".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let mut spec = adapter.resolve(&project).unwrap().launch_spec("rust-analyzer");
     spec.env.retain(|(k, _)| k != "RA_LOG");
     let session = Session::start(spec, Limits::default(), 1);
@@ -846,7 +846,7 @@ fn real_rust_analyzer_decision_33_broken_root_ignores_a_nested_non_member() {
     std::fs::write(dir.join("Cargo.toml"), "[package\nname = \"d33\"\n").unwrap();
     std::fs::write(dir.join("src/main.rs"), "fn main() {}\n").unwrap();
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: server.clone(), version: "installed".into() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "d33".into(), name: "d33".into(), language: "rust".into(), folder: dir.clone() };
+    let project = ProjectRef { id: "d33".into(), name: "d33".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     assert!(context.manifests.is_none(), "membership was never resolved");
     let (root, members) = (context.root.clone(), context.manifests.clone());
@@ -1130,7 +1130,7 @@ fn real_rust_analyzer_hashmap_completion_end_to_end() {
     let uri = super::adapter::file_uri(&dir.join("src/main.rs"));
     let tool = (server.clone(), version.clone());
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: tool.0.clone(), version: tool.1.clone() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "e2e".into(), name: "e2e".into(), language: "rust".into(), folder: dir.clone() };
+    let project = ProjectRef { id: "e2e".into(), name: "e2e".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     let spec = context.launch_spec(adapter.configuration_section());
     assert!(spec.lazy_additional_edits, "the adapter declares lazy additionalTextEdits (F3)");
@@ -1164,5 +1164,182 @@ fn real_rust_analyzer_hashmap_completion_end_to_end() {
     assert_eq!(merged["label"], item["label"]);
     assert!(merged["additionalTextEdits"][0]["newText"].as_str().unwrap().contains("use std::collections::HashMap;"));
     session.stop();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---- A solution closed with a parked window (lifecycle probe case 4) ----
+
+#[test]
+fn a_solution_close_stops_each_of_its_window_labels_and_leaves_other_windows_running() {
+    // A parked window has no webview: nothing but the backend's solution close reaches its label.
+    let manager = super::commands::LspManager::default();
+    let root = std::env::temp_dir().to_string_lossy().into_owned();
+    let start = |label: &str| {
+        let LaunchDecision::Launch(session) = manager.window(label).registry.revalidate_and_ensure(Ok(context("child", &root))) else { panic!() };
+        assert!(session.wait_until(WAIT, |s| s.phase == Phase::Ready));
+        assert!(eventually(|| log_text(&session, "child ").is_some()));
+        let child: i32 = log_text(&session, "child ").unwrap().trim_start_matches("child ").parse().unwrap();
+        (session, child)
+    };
+    let (visible, visible_child) = start("A");
+    let (parked, parked_child) = start("B");
+    let (other, other_child) = start("C");   // another solution's window
+    // Parking is not a close: the parked window's server keeps running.
+    assert_eq!(parked.status().phase, Phase::Ready);
+    for label in ["A", "B"] { manager.close_window_solution(label); }
+    assert_clean_end(&visible, Phase::Exited, "stop");
+    assert_clean_end(&parked, Phase::Exited, "stop");
+    assert!(eventually(|| !alive(visible_child) && !alive(parked_child)), "a descendant survived the solution close");
+    assert_eq!(other.status().phase, Phase::Ready, "another solution's server is untouched");
+    assert!(alive(other_child));
+    manager.close_window_solution("C");
+    assert_clean_end(&other, Phase::Exited, "stop");
+}
+
+/// Stage 2: a clangd-shaped context (its own section, no reload or status hook) beside Rust's.
+fn clangd_context(root: &str) -> ServerContext {
+    let mut c = context("child", root);
+    c.section = "clangd";
+    c.lsp_language_id = "cpp";
+    c.experimental = Value::Null;
+    c.env.push(("CRAIDD_FAKE_AS".into(), "clangd".into()));
+    c.launch_lines = vec!["[clangd] compilation database: /x/build/compile_commands.json".into()];
+    c
+}
+
+#[test]
+fn stage_2_each_window_runs_its_own_clangd_beside_rust_and_both_close_paths_stop_it() {
+    let manager = super::commands::LspManager::default();
+    let root = std::env::temp_dir().to_string_lossy().into_owned();
+    let launch = |label: &str, context: ServerContext| {
+        let LaunchDecision::Launch(session) = manager.window(label).registry.revalidate_and_ensure(Ok(context)) else { panic!("expected a new server") };
+        assert!(session.wait_until(WAIT, |s| s.phase == Phase::Ready));
+        assert!(eventually(|| log_text(&session, "child ").is_some()));
+        let child: i32 = log_text(&session, "child ").unwrap().trim_start_matches("child ").parse().unwrap();
+        (session, child)
+    };
+    let (rust, _) = launch("A", context("child", &root));
+    let (clangd_a, clangd_a_child) = launch("A", clangd_context(&root));
+    assert_ne!(rust.pid(), clangd_a.pid(), "one server per identity, per adapter");
+    // S2-14: the same project in a second (for example parked) window gets its own clangd; nothing is shared.
+    let (clangd_b, clangd_b_child) = launch("B", clangd_context(&root));
+    assert_ne!(clangd_a.pid(), clangd_b.pid());
+    let (clangd_c, clangd_c_child) = launch("C", clangd_context(&root));
+    // Solution close (the parked-window path) and window drop both stop clangd and its descendants.
+    manager.close_window_solution("A");
+    assert_clean_end(&rust, Phase::Exited, "stop");
+    assert_clean_end(&clangd_a, Phase::Exited, "stop");
+    assert!(eventually(|| !alive(clangd_a_child)));
+    assert_eq!(clangd_b.status().phase, Phase::Ready, "another window's clangd is untouched");
+    manager.close_window_solution("B");
+    assert_clean_end(&clangd_b, Phase::Exited, "stop");
+    assert!(eventually(|| !alive(clangd_b_child)));
+    assert_eq!(clangd_c.status().phase, Phase::Ready);
+    manager.close_window_solution("C");
+    assert_clean_end(&clangd_c, Phase::Exited, "stop");
+    assert!(eventually(|| !alive(clangd_c_child)));
+}
+
+#[test]
+fn stage_2_a_server_with_no_reload_or_status_hook_never_receives_one() {
+    let context = clangd_context(&std::env::temp_dir().to_string_lossy());
+    let spec = context.own_launch_spec();
+    assert_eq!(spec.configuration, json!({ "clangd": {} }), "its own workspace/configuration section");
+    assert_eq!(spec.reload_method, None);
+    let caps = super::caps::client_capabilities(spec.lazy_additional_edits, &spec.experimental);
+    assert!(caps.get("experimental").is_none(), "no serverStatus request is offered");
+    let session = Session::start(spec, limits(), 1);
+    assert!(session.wait_until(WAIT, |s| s.phase == Phase::Ready));
+    assert!(!session.reload_workspace("a manifest changed"), "no reload request exists to send");
+    assert!(session.status().health.is_none());
+    session.stop();
+    assert_clean_end(&session, Phase::Exited, "stop");
+}
+
+/// Opt-in, against the user's own clangd, cmake and ninja (skipped when absent):
+/// `cargo test --lib real_clangd -- --ignored --nocapture`. A CMake + Ninja tree
+/// with the export on; prints what it measured for the Stage 2 record.
+#[test]
+#[ignore]
+fn real_clangd_smoke() {
+    use super::adapter::{LanguageAdapter, ProjectRef};
+    use super::clangd_adapter::ClangdAdapter;
+    use super::providers::ProviderKind;
+    let which = |name: &str| std::process::Command::new("which").arg(name).output().ok()
+        .filter(|o| o.status.success()).map(|o| PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()));
+    let (Some(server), Some(cmake), Some(_)) = (which("clangd"), which("cmake"), which("ninja")) else { eprintln!("clangd, cmake or ninja absent: skipped"); return; };
+    let version = String::from_utf8_lossy(&std::process::Command::new(&server).arg("--version").output().unwrap().stdout).lines().next().unwrap_or("").trim().to_string();
+    let dir = std::env::temp_dir().join(format!("craidd-clangd-smoke-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("CMakeLists.txt"), "cmake_minimum_required(VERSION 3.16)\nproject(smoke CXX)\nadd_executable(smoke src/main.cpp)\n").unwrap();
+    std::fs::write(dir.join("src/util.h"), "#pragma once\n#include <string>\ninline int add(int a, int b) { return a + b; }\n").unwrap();
+    let main = "#include \"util.h\"\nint main() {\n  std::string s = \"x\";\n  return add(1);\n}\n";
+    std::fs::write(dir.join("src/main.cpp"), main).unwrap();
+    // The fixture's own configure (the test writes the database, as the user's export would; Craidd never does).
+    let configured = std::process::Command::new(&cmake).args(["-S", ".", "-B", "build", "-G", "Ninja", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"])
+        .current_dir(&dir).output().unwrap();
+    assert!(configured.status.success(), "{}", String::from_utf8_lossy(&configured.stderr));
+    let build = dir.join("build").canonicalize().unwrap();
+    let dir = dir.canonicalize().unwrap();
+    let tool = (server.clone(), version.clone());
+    let adapter = ClangdAdapter::with(move || Ok(ToolRef { path: tool.0.clone(), version: tool.1.clone() }),
+        || None, crate::commands::toolchain::find_executable);
+    let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "cpp".into(), folder: dir.clone(), build_dir: Some(build.clone()), build_root: Some(dir.clone()), build_refused: None };
+    let context = adapter.resolve(&project).unwrap();
+    assert_eq!(context.root, dir, "root from CMAKE_HOME_DIRECTORY");
+    let started = Instant::now();
+    let session = Session::start(context.own_launch_spec(), Limits::default(), 1);
+    let long = Duration::from_secs(60);
+    assert!(session.wait_until(long, |s| s.phase == Phase::Ready || s.phase.is_terminal()));
+    assert_eq!(session.status().phase, Phase::Ready, "{:?}", session.status().terminal_reason);
+    let ready_ms = started.elapsed().as_millis();
+    let caps = session.caps().unwrap();
+    assert!(caps.pull.is_none(), "clangd advertises no diagnosticProvider on this version: push only");
+    let uri = super::adapter::file_uri(&dir.join("src/main.cpp"));
+    session.open_document(&uri, super::clangd_adapter::language_id_for(&dir.join("src/main.cpp")), main).unwrap();
+    let opened = Instant::now();
+    let mut pushed = None;
+    while pushed.is_none() && opened.elapsed() < long {
+        if let Some(batch) = session.next_batch(256, 1 << 20, 1000) {
+            for event in batch.events {
+                if let Delivered::Diagnostics { uri: u, diagnostics, .. } = event {
+                    if u == uri && !diagnostics.is_empty() { pushed = Some((opened.elapsed().as_millis(), diagnostics.iter().map(|d| d["message"].to_string()).collect::<Vec<_>>())); }
+                }
+            }
+            session.ack_batch();
+        } else { session.wait_for_delivery(Duration::from_millis(200)); }
+    }
+    let (push_ms, messages) = pushed.clone().expect("clangd pushed diagnostics for the opened file");
+    assert!(messages.iter().any(|m| m.contains("matching function for call to")), "the argument-count error: {messages:?}");
+    assert!(!messages.iter().any(|m| m.contains("'string' file not found")), "standard headers resolve: {messages:?}");
+    let ask = |kind: ProviderKind, line: u32, character: u32| {
+        let (request, _) = session.begin_provider(kind, &uri, json!({ "position": { "line": line, "character": character } })).unwrap();
+        request.wait(long)
+    };
+    let hover = ask(ProviderKind::Hover, 3, 10);
+    let definition = ask(ProviderKind::Definition, 3, 10);
+    let signature = ask(ProviderKind::SignatureHelp, 3, 13);
+    let (completion, _) = session.begin_provider(ProviderKind::Completion, &uri, json!({ "position": { "line": 2, "character": 17 }, "context": { "triggerKind": 1 } })).unwrap();
+    let completion = completion.wait(long);
+    let Outcome::Result(hover) = hover else { panic!("hover: {hover:?}") };
+    let Outcome::Result(definition) = definition else { panic!("definition: {definition:?}") };
+    let Outcome::Result(signature) = signature else { panic!("signature help: {signature:?}") };
+    let Outcome::Result(completion) = completion else { panic!("completion: {completion:?}") };
+    assert!(hover.to_string().contains("add"), "{hover}");
+    assert!(definition.to_string().contains("util.h"), "go-to-definition reaches the header: {definition}");
+    assert!(signature["signatures"][0]["label"].as_str().is_some_and(|l| l.contains("int a")), "{signature}");
+    let items = completion["items"].as_array().or_else(|| completion.as_array()).map(Vec::len).unwrap_or(0);
+    eprintln!("[clangd smoke] server: {version}");
+    eprintln!("[clangd smoke] args: {:?}", context.args);
+    eprintln!("[clangd smoke] Output lines: {:?}", context.launch_lines);
+    eprintln!("[clangd smoke] ready after {ready_ms} ms; first push {push_ms} ms after didOpen: {messages:?}");
+    eprintln!("[clangd smoke] caps: {}", caps.summary_line());
+    eprintln!("[clangd smoke] hover, definition ({}), signature help ({}), completion ({items} items) answered",
+        definition.to_string().chars().take(120).collect::<String>(), signature["signatures"][0]["label"]);
+    session.stop();
+    assert_clean_end(&session, Phase::Exited, "stopped");
+    // Craidd wrote nothing beside the fixture: no compile_flags.txt, no .clangd, no database in the source tree.
+    for absent in ["compile_flags.txt", ".clangd", "compile_commands.json", "src/compile_commands.json"] { assert!(!dir.join(absent).exists(), "{absent}"); }
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -31,6 +31,9 @@ pub(crate) fn client_capabilities(lazy_additional_edits: bool, experimental: &Va
             },
             "hover": { "dynamicRegistration": false, "contentFormat": ["markdown", "plaintext"] },
             "definition": { "dynamicRegistration": false, "linkSupport": false },
+            "signatureHelp": { "dynamicRegistration": false, "contextSupport": true,
+                "signatureInformation": { "documentationFormat": ["markdown", "plaintext"],
+                    "parameterInformation": { "labelOffsetSupport": true }, "activeParameterSupport": true } },
             "references": { "dynamicRegistration": false },
             "documentSymbol": { "dynamicRegistration": false, "hierarchicalDocumentSymbolSupport": true },
             "publishDiagnostics": { "relatedInformation": true, "versionSupport": true, "tagSupport": { "valueSet": [1, 2] } },
@@ -69,6 +72,11 @@ pub(crate) struct Pull {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Completion { pub trigger_characters: Vec<String>, pub resolve: bool }
 
+/// Validated `signatureHelpProvider`: the characters come from the server, never hardcoded.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SignatureHelp { pub trigger_characters: Vec<String>, pub retrigger_characters: Vec<String> }
+
 /// The validated, immutable result. Also the frontend summary: booleans
 /// and the trigger-character list, never the raw result.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -84,6 +92,7 @@ pub(crate) struct NegotiatedCaps {
     pub definition: bool,
     pub references: bool,
     pub document_symbol: bool,
+    pub signature_help: Option<SignatureHelp>,
     pub pull: Option<Pull>,
     pub server_name: Option<String>,
     pub server_version: Option<String>,
@@ -102,9 +111,9 @@ impl NegotiatedCaps {
             None => "off".to_string(),
             Some(p) => format!("on (inter-file {})", on(p.inter_file_dependencies)),
         };
-        format!("sync {:?}{}, save {:?}, completion {completion}, hover {}, definition {}, references {}, symbols {}, pull diagnostics {pull}",
+        format!("sync {:?}{}, save {:?}, completion {completion}, hover {}, definition {}, references {}, symbols {}, signature help {}, pull diagnostics {pull}",
             self.sync, self.sync_unusable.as_ref().map(|r| format!(" (unusable: {r})")).unwrap_or_default(),
-            self.save, on(self.hover), on(self.definition), on(self.references), on(self.document_symbol))
+            self.save, on(self.hover), on(self.definition), on(self.references), on(self.document_symbol), on(self.signature_help.is_some()))
     }
 }
 
@@ -181,6 +190,24 @@ pub(crate) fn validate(result: &Value) -> Result<NegotiatedCaps, String> {
     let definition = provider(caps, "definitionProvider", &mut notes);
     let references = provider(caps, "referencesProvider", &mut notes);
     let document_symbol = provider(caps, "documentSymbolProvider", &mut notes);
+    let signature_help = match caps.get("signatureHelpProvider") {
+        None => None,
+        Some(Value::Object(options)) => {
+            let mut characters = |key: &str| match options.get(key) {
+                None => vec![],
+                Some(Value::Array(items)) => {
+                    let valid: Vec<String> = items.iter().filter_map(Value::as_str).filter(|c| !c.is_empty()).map(String::from).collect();
+                    if valid.len() != items.len() { notes.push(format!("signatureHelpProvider.{key}: {} invalid entries dropped", items.len() - valid.len())); }
+                    valid
+                }
+                Some(other) => { notes.push(format!("signatureHelpProvider.{key} is invalid ({other}); none used")); vec![] }
+            };
+            let trigger_characters = characters("triggerCharacters");
+            let retrigger_characters = characters("retriggerCharacters");
+            Some(SignatureHelp { trigger_characters, retrigger_characters })
+        }
+        Some(other) => { notes.push(format!("signatureHelpProvider has an invalid shape ({other}); disabled")); None }
+    };
     let pull = match caps.get("diagnosticProvider") {
         None => { notes.push("server offers no pull diagnostics; push only".into()); None }
         Some(Value::Object(options)) => {
@@ -209,6 +236,7 @@ pub(crate) fn validate(result: &Value) -> Result<NegotiatedCaps, String> {
         completion: completion.filter(|_| documents),
         hover: hover && documents, definition: definition && documents,
         references: references && documents, document_symbol: document_symbol && documents,
+        signature_help: signature_help.filter(|_| documents),
         pull: pull.filter(|_| documents),
         server_name, server_version, notes,
     })
@@ -278,6 +306,20 @@ mod tests {
     }
 
     #[test]
+    fn signature_help_takes_the_servers_characters_and_rejects_bad_shapes() {
+        let caps = ok(json!({"textDocumentSync": 2, "signatureHelpProvider": {"triggerCharacters": ["(", ",", 3], "retriggerCharacters": [")"]}}));
+        assert_eq!(caps.signature_help, Some(SignatureHelp { trigger_characters: vec!["(".into(), ",".into()], retrigger_characters: vec![")".into()] }));
+        assert!(caps.notes.iter().any(|n| n.contains("1 invalid entries dropped")));
+        assert!(caps.summary_line().contains("signature help on"));
+        assert_eq!(ok(json!({"textDocumentSync": 2})).signature_help, None, "absent is off");
+        let bad = ok(json!({"textDocumentSync": 2, "signatureHelpProvider": true}));
+        assert!(bad.signature_help.is_none() && bad.notes.iter().any(|n| n.contains("signatureHelpProvider has an invalid shape")));
+        assert!(ok(json!({"signatureHelpProvider": {}})).signature_help.is_none(), "no document sync, no signature help");
+        let client = client_capabilities(true, &json!({}));
+        assert_eq!(client["textDocument"]["signatureHelp"]["contextSupport"], true);
+    }
+
+    #[test]
     fn the_frontend_summary_has_exactly_the_validated_keys_and_never_the_raw_result() {
         let caps = ok(json!({"textDocumentSync": 2, "completionProvider": {"triggerCharacters": ["."], "resolveProvider": true},
             "hoverProvider": true, "definitionProvider": true, "referencesProvider": false, "documentSymbolProvider": true,
@@ -286,7 +328,7 @@ mod tests {
         let mut keys: Vec<&str> = value.as_object().unwrap().keys().map(String::as_str).collect();
         keys.sort();
         assert_eq!(keys, ["completion", "definition", "documentSymbol", "hover", "notes", "pull", "references", "save", "serverName",
-            "serverVersion", "sync", "syncUnusable"]);
+            "serverVersion", "signatureHelp", "sync", "syncUnusable"]);
         assert_eq!(value["completion"], json!({"triggerCharacters": ["."], "resolve": true}));
         assert_eq!((value["hover"].clone(), value["references"].clone()), (json!(true), json!(false)));
         assert!(!value.to_string().contains("someRawServerField"), "the raw initialize result never reaches the frontend");
