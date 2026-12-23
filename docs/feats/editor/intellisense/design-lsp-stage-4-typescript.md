@@ -4,7 +4,7 @@
 
 **Roadmap track:** Phase 3 language intelligence, Stage 4. See the [current roadmap](../../../roadmaps/Roadmap-v0.0.4A.md).
 
-**Status:** **Approved; slice 1 in implementation.** The operator approved every decision on 23 December 2026, as listed under [Decisions](#decisions-for-the-operator). The real TypeScript 7.1.2 server was [tested](results-lsp-stage-4-qualification.md) outside the IDE and passed. Slice 1 is everything below except server-backed rename (S4-7c), which is slice 2: it is in January's scope and starts after slice 1 is independently verified.
+**Status:** **Approved; slice 1 is built and awaits independent verification** ([results](results-lsp-stage-4-slice-1.md)). The operator approved every decision on 23 December 2026, as listed under [Decisions](#decisions-for-the-operator). The real TypeScript 7.1.2 server was [tested](results-lsp-stage-4-qualification.md) outside the IDE and passed. Slice 1 is everything below except server-backed rename (S4-7c), which is slice 2: it is in January's scope and starts after slice 1 is independently verified.
 
 **Applies to:** projects declared `typescript` or `javascript`, through a server from the user's own install.
 
@@ -236,5 +236,5 @@ Bundling or installing TypeScript; quick fixes that touch other files; formattin
 
 ---
 
-*Last updated: 23 December 2026 (Stage 4 approved; slice 1 in implementation). Author: ShinkuKira21*
+*Last updated: 23 December 2026 (slice 1 built). Author: ShinkuKira21*
 *This document is a design.*
