@@ -1,8 +1,12 @@
 # VM bugs checked on the January 2027 candidate, 23 December 2026
 
 **Roadmap track:** Wider Linux IDE release gate.
-**Status:** FAIL. The recorded fixes in the candidate work, but one High save bug on shared folders remains, and one fix brought a new terminal defect (X1). No release sign-off.
-**Candidate:** `d254801f` (`git log -1` in this worktree). CJB job `aba925c8-b6da-4504-ad51-ff8eca7b43fd`.
+**Status:** FAIL. The recorded fixes in the candidate work, but one High save bug on shared folders remains. The new terminal defect found here (X1) is fixed in `b89ab48`. No release sign-off.
+**Tested:** `d254801` for every row, except T1, T2 and X1, which were rerun on `b89ab48`. CJB job `aba925c8-b6da-4504-ad51-ff8eca7b43fd`.
+
+`b89ab48` differs from `d254801` only in `src/lib/confirmAction.ts` and
+`tests/ui/confirmations.test.mjs`, so the other rows still apply to it. Commits
+after `b89ab48`, including the IBus fix merged in `15d5953`, were not checked.
 
 **All results come from the Arch host. No VM was started or used.** FIXED means
 fixed in the code and seen working here; it is not a retest on that distribution.
@@ -17,7 +21,7 @@ fixed in the code and seen working here; it is not a retest on that distribution
 | NOT VERIFIED | 24 |
 | Total | 74 |
 
-The same bug recorded by two lanes counts twice. X1 is new, so it is not in the count.
+The same bug recorded by two lanes counts twice. X1 was new and is now fixed, so it is not in the count.
 
 **Still present, by severity**
 
@@ -27,14 +31,20 @@ The same bug recorded by two lanes counts twice. X1 is new, so it is not in the 
 
 Some of these are by design or decision: D-F7, F-F4, M8, M9 and M10.
 
-## New defect
+## New defect, fixed in `b89ab48`
 
-**X1. Escape on a terminal question also reaches the shell.** Medium, a side
-effect of `33e2bb1`. Escape closes the question, focus returns to the terminal,
-and the same key press then arrives there: `cat -v` shows `^[`. The next
-character typed in Bash is lost, and Vim leaves insert mode
+**X1. Escape on a terminal question also reached the shell.** Medium, a side
+effect of `33e2bb1`, seen on `d254801`. Escape closed the question, focus
+returned to the terminal, and the same key press then arrived there: `cat -v`
+showed `^[`. The next character typed in Bash was lost, and Vim left insert mode
 ([screenshot](images/escape-leaves-vim-insert.png)). Seen with real X11 keys
-and with WebDriver. Enter does not leak. Scripts: `leak.mjs`, `vim.mjs`.
+and with WebDriver. Enter did not leak. Scripts: `leak.mjs`, `vim.mjs`.
+
+| Check | `b89ab48` | `b89ab48` with the fix reversed |
+| --- | --- | --- |
+| `cat -v` after Escape, X11 keys and WebDriver | nothing arrives | `^[` arrives |
+| Vim insert mode after Escape | kept | lost |
+| `confirmations.test.mjs`, unmodified | passes | fails at "focus returned to a live shell" |
 
 ## Ubuntu 26.04
 
@@ -124,8 +134,8 @@ and with WebDriver. Enter does not leak. Scripts: `leak.mjs`, `vim.mjs`.
 
 | ID | Bug | Severity | Fix | In candidate | Regression test | Check and evidence | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | Terminal confirmations never appear | High | `33e2bb1` | yes | `confirmAction.test.mjs`: fails when reverted | `confirmations.test.mjs`, two waits adapted, passes; it fails at "paste asks" when reverted. But see X1. `conf2.mjs` | **FIXED** |
-| T2 | Solution Explorer acts on the wrong project | High | `cae342f` | yes | `projects_get_distinct_ids_whatever_their_names`: fails when reverted | Same UI run: Delete and the terminal hit C++ and C# correctly | **FIXED** |
+| T1 | Terminal confirmations never appear | High | `33e2bb1` | yes | `confirmAction.test.mjs`: fails when reverted | On `b89ab48`: `confirmations.test.mjs` passes unmodified. On `d254801`: passes with two waits adapted (`conf2.mjs`), and fails at "paste asks" when `33e2bb1` is reverted | **FIXED** |
+| T2 | Solution Explorer acts on the wrong project | High | `cae342f` | yes | `projects_get_distinct_ids_whatever_their_names`: fails when reverted | Same UI runs, on both hashes: Delete and the terminal hit C++ and C# correctly | **FIXED** |
 | T3 | IBus repeats £ and € | High | `6105226`, on another branch | **no** | none | The candidate does not have the fix. Private IBus, US engine, remapped £ key: `££x££` arrived correctly, so the bug did not appear here and this proves nothing about Mint. `term2.mjs` | **NOT VERIFIED** |
 | T4 | 24-bit colours lost | Medium | `4908ecb` | yes | as D-F1 | `#ff8000` shows as `rgb(255, 128, 0)`, 0 violations. Reverted: default colour. `term.mjs` | **FIXED** |
 | T5 | Ctrl+Shift+V opens a box | Medium | none | — | none | Still opens "Paste terminal input" (WebDriver keys). `term.mjs` | **STILL PRESENT** |
@@ -142,10 +152,10 @@ and with WebDriver. Enter does not leak. Scripts: `leak.mjs`, `vim.mjs`.
 
 ## How it was checked
 
-- **Build:** `git archive d254801` into memory-backed `/tmp`, `npm ci --prefer-offline`, then `tauri build --debug --no-bundle`. App SHA-256 `2b58c642…a8d9`.
+- **Build:** `git archive d254801` into memory-backed `/tmp`, `npm ci --prefer-offline`, then `tauri build --debug --no-bundle`. App SHA-256 `2b58c642…a8d9`. The `b89ab48` app was built the same way (`c30efe7b…f2ce`); reversing its one source change gave back `2b58c642…a8d9` exactly.
 - **Host:** Arch, WebKitGTK 2.54.5, LLDB 23.1.7, Node 24.21, .NET SDK 11.0.101, no netcoredbg.
 - **Display:** the repository's UI harness on a private Xwayland inside headless weston, never the live desktop.
-- **Baseline:** Node 306 of 306 pass. Rust 371 pass, 1 fails (U-F3), 22 ignored.
+- **Baseline:** Node 306 of 306 pass, on both hashes. Rust was run on `d254801` only. There, 371 pass, 1 fails (U-F3), 22 ignored.
 - **Reverting fixes:** each fix was reversed in a scratch copy and its test run. A second app with `4908ecb`, `6066577` (interface part), `33e2bb1` and `cae342f` reversed (`d05c08d3…4f9b`) ran the same UI scripts. In Rust, some fixes were undone by a one-line edit (`rust.sh`).
 - **Packages:** `.deb` and `.rpm` were bundled from a debug build and unpacked, not installed. Their contents are valid evidence; their size is not.
 
@@ -172,7 +182,6 @@ corrected and repeated.
 - **F-F10's test does not run by default.** It takes about 3 minutes and is marked `ignored`.
 - **`003fa35` (editor markers) is only half guarded.** Removing its call from `EditorPane.tsx` leaves `releaseModel.test.mjs` passing. It is not a VM bug.
 - **`50f5003` did not reverse cleanly**, because later work changed the same lines. Its tests failed on the partial revert, which is weaker evidence.
-- **`confirmations.test.mjs` fails unmodified on this host.** Here `sh` is Bash, which holds pasted lines until Enter; X1 then eats a character.
 
 ---
 
