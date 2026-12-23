@@ -1,7 +1,7 @@
 # TypeScript debugging: investigation and proposed January slice
 
 **Roadmap track:** Wider Linux IDE release gate.
-**Status:** Proposal, 23 December 2026. Nothing is implemented or approved. Based on source code and documentation; no debugger was downloaded or run.
+**Status:** Proposal, revised 23 December 2026 after practical probes. Nothing is implemented or approved. js-debug has not been downloaded or run.
 
 CJB job `4e727cdc-09ff-48d3-9228-4d78afb26447`. The language server is separate:
 job `60da341a-ad9a-4d1f-a3f6-ec831c1dc227`.
@@ -10,18 +10,46 @@ job `60da341a-ad9a-4d1f-a3f6-ec831c1dc227`.
 
 | What the user debugs | January? | Why |
 | --- | --- | --- |
-| Node programs and scripts, `.ts` and `.js` | **Feasible** | Microsoft's js-debug adapter supports it. Craidd's debug client needs the work [below](#what-craidd-lacks) |
-| Web frontend in a Chromium browser | Feasible with limits; propose for later | The same adapter supports it, but Craidd would also have to manage a dev server, a browser and a profile |
-| Frontend inside a Tauri window on Linux | **Not feasible for January** | Tauri uses WebKitGTK on Linux. js-debug doesn't support it, and no other adapter was found |
+| Node programs and scripts, `.ts` and `.js` | **Feasible** | Probed: breakpoint, variables and step work on the right `.ts` lines |
+| Frontend inside a Tauri window on Linux | **Possible, but larger.** Decide after a prototype | Probed: breakpoint, variables and step work in a WebKitGTK window. No existing adapter was found, so Craidd would write one |
+| Web frontend in a Chromium browser | Propose for later | Craidd would also have to manage a dev server, a browser and a profile |
 
-A Tauri app's Rust side can already be debugged with LLDB. For its frontend,
-Tauri debug builds include WebKit's own inspector, which has a script debugger.
-That is a workaround outside Craidd, not Craidd support.
+**Correction.** The first version of this document called the Tauri window "not
+feasible", from documentation alone. A probe showed the engine allows it.
 
-Opening a Tauri frontend in a browser isn't a full substitute either: calls to
-the Rust side don't work there.
+## What the probes showed
 
-## The adapter
+Run on the Arch host with Node 24.21 and WebKitGTK 2.54.5. Scripts are in
+[evidence](evidence/2026-12-23-typescript/).
+
+| Probe | Result |
+| --- | --- |
+| Node runs `app.ts` directly; breakpoint on line 7 (`cdp.mjs`) | Stops at `app.ts:7` in `add`, with `item` and `sum` readable; step goes to line 6. No source map is needed, because Node removes types without moving code |
+| Same program compiled with `tsc --sourceMap` | Stops in `app.js`. Craidd must read the source map to show the `.ts` line |
+| `enum` and parameter properties | Node refuses them by default. `--experimental-transform-types` runs them and adds an inline source map |
+| `.tsx` in Node | Not supported by Node itself |
+| WebKitGTK window with `WEBKIT_INSPECTOR_HTTP_SERVER` (`win.py`, `page.html`, `wk.mjs`) | Opens a local WebSocket. Breakpoint hit in `tick`, `n` and `doubled` readable, step to the next line, resume |
+
+Node and WebKit speak nearly the same language here: JSON over a WebSocket,
+with a `Debugger` part using the same message names. WebKit wraps each message
+in a `Target` envelope.
+
+## Two ways to build it
+
+| | A. Use js-debug | B. A small Craidd adapter |
+| --- | --- | --- |
+| Covers | Node, Chromium browsers | Node and the Tauri window; browsers later |
+| Craidd's debug client | Needs sockets, adapter requests and child connections ([below](#what-craidd-lacks)); shared by every language | Unchanged: the adapter speaks the normal protocol over standard input and output |
+| Source maps | Included, mature | Craidd must write or add this. Needed for compiled code and Vite |
+| Extra for the user | Node and js-debug | Node only, or nothing for a Tauri window |
+| Upkeep | Microsoft's | Craidd's |
+| Risk | Regressions in Rust, C/C++ and C# debugging | A new component with less testing behind it |
+
+**Recommendation: prototype B first**, Node only, then the Tauri window. It
+leaves the working debuggers alone and is the only route that reaches Tauri.
+If source maps or stability prove too costly, fall back to A for Node.
+
+## Option A in detail: js-debug
 
 [js-debug](https://github.com/microsoft/vscode-js-debug) is the only candidate
 found that covers Node and Chromium browsers.
@@ -36,6 +64,8 @@ found that covers Node and Chromium browsers.
 | Targets | Node, Chrome, Edge and WebView2 among others. Not WebKitGTK |
 
 ## What Craidd lacks
+
+Items 1 to 3 apply to option A only; 4 and 5 apply to both.
 
 From `src-tauri/src/commands/debug.rs` at `27cb959`:
 
@@ -54,27 +84,28 @@ carry over. That needs testing.
 
 ## Isolation between linked windows
 
-One adapter process per debug session, on a Unix socket inside a private
-folder that only the user can read. No TCP port, so windows can't collide or
-connect to each other's debugger. The adapter and the program belong to the
-session's process tree, so Stop ends both and nothing else.
+One adapter process per debug session, inside that session's process tree, so
+Stop ends the adapter and the program and nothing else.
+
+Both engines listen on a local TCP port:
+
+- **Node** picks a free port and puts a random identifier in its address.
+- **WebKitGTK** uses the port it is given, and in the probe it listed its pages
+  without any password. Any program on the same computer could connect while
+  debugging. Craidd would choose a free port, switch this on only for a debug
+  run, and say so. This needs a security review before approval.
 
 ## Proposed January slice
 
 - Start and debug one Node program from a TypeScript or JavaScript project.
 - Breakpoints in `.ts` files, pause, continue, step, call stack, variables,
-  output and Stop.
-- One process: `autoAttachChildProcesses` off.
-- Clear message when Node or js-debug is missing.
+  output and Stop, including compiled code with source maps.
+- A clear message when Node is missing or too old to run `.ts` files.
+- The Tauri window's frontend **if the prototype supports it**.
 
-Left out, each needing the operator's approval as a deferral: browser
-debugging, Tauri webview debugging, attaching to a running program, child
-processes, workers, and the Gold, LDI and multi-thread features.
-
-**Cost.** Medium. Items 1 to 3 change the shared debug client used by Rust,
-C/C++ and C#, which is the main risk. Keeping them in a separate transport
-layer, so existing debuggers take the same path as today, limits it. It needs
-its own regression run for all three languages.
+Not in the slice, each a deferral for the operator to approve: browsers,
+attaching to a running program, child processes, workers, and the Gold, LDI
+and multi-thread features.
 
 **Order.** After the language server, so two changes don't compete for review.
 
@@ -82,24 +113,25 @@ its own regression run for all three languages.
 
 | # | Decision | Recommendation |
 | --- | --- | --- |
-| D-1 | Build the Node slice for January? | Yes. It is the smallest slice that gives TypeScript debugging |
-| D-2 | Defer the browser? | Yes, until the Node slice is stable |
-| D-3 | Defer the Tauri window's frontend? | Yes, and say so plainly in the README. It would mean writing a new adapter for WebKit's inspector |
-| D-4 | Allow js-debug to be downloaded for a test? | Yes: 1.27 MB from Microsoft's GitHub releases, into a scratch folder |
-| D-5 | Ship js-debug inside Craidd? | Decide after the test, with the licence and notices work (`6e419b4c`) |
+| D-1 | Build Node debugging for January? | Yes |
+| D-2 | Option A or B? | Prototype B in scratch, then decide on evidence |
+| D-3 | The Tauri window's frontend | Don't defer yet. Include it in the prototype and decide from the result |
+| D-4 | Browser debugging | Defer |
+| D-5 | Download js-debug (1.27 MB) for comparison? | Only if B falls short |
 
 ## Not established
 
-- Whether js-debug works with Craidd: no trial has been run.
-- How well breakpoints hold up through source maps in Vite, `tsc` and Node's
-  own TypeScript support.
-- Whether Tauri will offer a Chromium-based window on Linux. If it does, D-3
-  should be looked at again.
+- A real Tauri app: the probe used a plain WebKitGTK window and a plain page.
+- Breakpoints through Vite's source maps and hot reload.
+- Other WebKitGTK versions. Ubuntu, Debian, Mint and Fedora ship different ones.
+- Stopping on the page's first lines, workers, and long sessions.
+- Debugging a Tauri app's Rust and frontend sides at once.
 
 ## Sources
 
 - js-debug [README](https://github.com/microsoft/vscode-js-debug/blob/v1.151.0/README.md) and [server source](https://github.com/microsoft/vscode-js-debug/blob/v1.151.0/src/dapDebugServer.ts)
 - Tauri: [debugging](https://v2.tauri.app/develop/debug/), [VS Code guide](https://v2.tauri.app/develop/debug/vscode/) (Rust side only), [webview versions](https://v2.tauri.app/reference/webview-versions/)
+- Node: [running TypeScript](https://nodejs.org/api/typescript.html)
 - WebKit: [remote inspector for GTK](https://trac.webkit.org/wiki/RemoteInspectorGTKandWPE)
 
 ---

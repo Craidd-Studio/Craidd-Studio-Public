@@ -1,0 +1,21 @@
+// Breakpoint through Node's own inspector: args = program, source suffix, 1-based line, node flags...
+import { spawn } from "node:child_process";
+const [prog, suffix, line, ...flags] = process.argv.slice(2);
+const c = spawn(process.execPath, ["--inspect-brk=127.0.0.1:0", ...flags, prog]); let err="", out="";
+c.stdout.on("data", d => out += d);
+const url = await new Promise((r, j) => { c.stderr.on("data", d => { err += d; const m = err.match(/ws:\S+/); if (m) r(m[0]); }); c.on("exit", () => j(new Error(err))); });
+const ws = new WebSocket(url); await new Promise(r => ws.onopen = r);
+let id = 0; const wait = new Map(), scripts = new Map(); let paused; const next = () => new Promise(r => paused = r);
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) wait.get(m.id)(m); else if (m.method === "Debugger.scriptParsed") scripts.set(m.params.scriptId, m.params); else if (m.method === "Debugger.paused") paused?.(m.params); };
+const send = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+await send("Debugger.enable"); await send("Runtime.enable");
+const first = next(); await send("Runtime.runIfWaitingForDebugger"); await first;
+const bp = await send("Debugger.setBreakpointByUrl", { lineNumber: line - 1, urlRegex: suffix.replaceAll(".", "\\.") + "$" });
+const hit = next(); await send("Debugger.resume");
+const p = await Promise.race([hit, new Promise(r => setTimeout(() => r(null), 4000))]);
+if (p) { const f = p.callFrames[0], s = scripts.get(f.location.scriptId);
+  const v = await send("Debugger.evaluateOnCallFrame", { callFrameId: f.callFrameId, expression: "JSON.stringify({item, sum})" });
+  const step = next(); await send("Debugger.stepOver"); const q = await step;
+  console.log(JSON.stringify({ stoppedAt: s.url.split("/").pop() + ":" + (f.location.lineNumber + 1), sourceMap: (s.sourceMapURL || "").slice(0, 40), fn: f.functionName, vars: v.result?.result?.value, thenLine: q.callFrames[0].location.lineNumber + 1 }));
+} else console.log("NOT HIT", JSON.stringify(bp.result), out);
+ws.close(); c.kill();
