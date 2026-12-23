@@ -1,0 +1,56 @@
+== Monaco as configured today, one file open: 37 of 42 correct files show errors; 26 after dropping 2307,2792,2875,2347,2503,7016,2882,2580,2582,2591,2686
+   TS17004 x735 Cannot use JSX unless the '--jsx' flag is provided.
+   TS2792 x190 Cannot find module './ComposedFields'. Did you mean to set the 'moduleResolution' option t
+   TS1323 x23 Dynamic imports are only supported when the '--module' flag is set to 'es2020', 'es2022', 
+   TS2339 x18 Property 'length' does not exist on type 'never'.
+   TS2347 x9 Untyped function calls may not accept type arguments.
+   TS2503 x5 Cannot find namespace 'React'.
+   TS2322 x3 Type 'number' is not assignable to type 'never'.
+   TS2345 x1 Argument of type 'string' is not assignable to parameter of type 'number'.
+== Monaco as configured today, eight files open: 37 of 42 correct files show errors; 27 after dropping 2307,2792,2875,2347,2503,7016,2882,2580,2582,2591,2686
+   TS17004 x735 Cannot use JSX unless the '--jsx' flag is provided.
+   TS2792 x183 Cannot find module './ShellFields'. Did you mean to set the 'moduleResolution' option to '
+   TS1323 x23 Dynamic imports are only supported when the '--module' flag is set to 'es2020', 'es2022', 
+   TS2339 x18 Property 'length' does not exist on type 'never'.
+   TS2347 x9 Untyped function calls may not accept type arguments.
+   TS2503 x5 Cannot find namespace 'React'.
+   TS2322 x3 Type 'number' is not assignable to type 'never'.
+   TS6142 x2 Module './ComposedFields' was resolved to 'file:///tmp/claude-1000/s/308797133478/scratchp
+   TS5097 x2 An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is en
+   TS2345 x1 Argument of type 'string' is not assignable to parameter of type 'number'.
+== with JSX and module options, one file open: 37 of 42 correct files show errors; 5 after dropping 2307,2792,2875,2347,2503,7016,2882,2580,2582,2591,2686
+   TS2307 x190 Cannot find module './ComposedFields' or its corresponding type declarations.
+   TS2875 x22 This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be foun
+   TS2339 x18 Property 'length' does not exist on type 'never'.
+   TS2347 x9 Untyped function calls may not accept type arguments.
+   TS2503 x5 Cannot find namespace 'React'.
+   TS2322 x3 Type 'number' is not assignable to type 'never'.
+   TS2345 x1 Argument of type 'string' is not assignable to parameter of type 'number'.
+== with JSX and module options, eight files open: 36 of 42 correct files show errors; 5 after dropping 2307,2792,2875,2347,2503,7016,2882,2580,2582,2591,2686
+   TS2307 x183 Cannot find module './ShellFields' or its corresponding type declarations.
+   TS2875 x22 This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be foun
+   TS2339 x18 Property 'length' does not exist on type 'never'.
+   TS2347 x9 Untyped function calls may not accept type arguments.
+   TS2503 x5 Cannot find namespace 'React'.
+   TS2322 x3 Type 'number' is not assignable to type 'never'.
+   TS2345 x1 Argument of type 'string' is not assignable to parameter of type 'number'.
+== and strict null checks, one file open: 37 of 42 correct files show errors; 5 after dropping 2307,2792,2875,2347,2503,7016,2882,2580,2582,2591,2686
+   TS2307 x190 Cannot find module './ComposedFields' or its corresponding type declarations.
+   TS2875 x22 This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be foun
+   TS18046 x11 'v' is of type 'unknown'.
+   TS2347 x9 Untyped function calls may not accept type arguments.
+   TS2339 x7 Property 'length' does not exist on type 'never'.
+   TS2503 x5 Cannot find namespace 'React'.
+   TS2322 x3 Type 'number' is not assignable to type 'never'.
+   TS2345 x1 Argument of type 'string' is not assignable to parameter of type 'number'.
+== and strict null checks, eight files open: 36 of 42 correct files show errors; 5 after dropping 2307,2792,2875,2347,2503,7016,2882,2580,2582,2591,2686
+   TS2307 x183 Cannot find module './ShellFields' or its corresponding type declarations.
+   TS2875 x22 This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be foun
+   TS18046 x11 'v' is of type 'unknown'.
+   TS2347 x9 Untyped function calls may not accept type arguments.
+   TS2339 x7 Property 'length' does not exist on type 'never'.
+   TS2503 x5 Cannot find namespace 'React'.
+   TS2322 x3 Type 'number' is not assignable to type 'never'.
+   TS2345 x1 Argument of type 'string' is not assignable to parameter of type 'number'.
+true errors still found with one file open ["TS2307","TS2322","TS2339","TS2345","TS2304","TS2322","TS2345"]
+quick fixes on a missing member: [["Declare property 'missing'",["rb.ts"]],["Add index signature for property 'missing'",["rb.ts"]]]

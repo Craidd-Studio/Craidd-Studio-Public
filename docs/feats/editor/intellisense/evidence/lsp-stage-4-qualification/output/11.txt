@@ -1,0 +1,2 @@
+first: 13071 folders listed in 1584 ms; 13071 watches added in 20 ms (0 refused); timestamp scan of 1020 files 316 ms
+again: 13071 folders listed in 42 ms; 13071 watches added in 19 ms (0 refused); timestamp scan of 1020 files 45 ms

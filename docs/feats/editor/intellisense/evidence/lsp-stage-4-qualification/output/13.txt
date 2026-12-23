@@ -1,0 +1,37 @@
+== Craidd's capabilities today
+prepareRename {"range":{"start":{"line":0,"character":16},"end":{"line":0,"character":20}},"placeholder":"area"}
+rename (only a.ts and unsaved dirty.ts open) changes {"src/e.ts":1,"src/a.ts":2,"src/d.js":1,"src/c.tsx":1,"src/b.ts":2,"src/dirty.ts":2} 0.7 ms
+aliased import edits ["surface"]
+library in node_modules prepare {"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":3}},"placeholder":"dep"} rename changes {"src/f.ts":2}
+built-in map prepare {"code":-32803,"message":"You cannot rename elements that are defined in the standard TypeScript library."} rename null
+new name "not valid" changes {"src/e.ts":1,"src/a.ts":2,"src/d.js":1,"src/c.tsx":1,"src/b.ts":1,"src/dirty.ts":1}
+new name "class" changes {"src/e.ts":1,"src/a.ts":2,"src/d.js":1,"src/c.tsx":1,"src/b.ts":2,"src/dirty.ts":2}
+fix TS2304: "Add import from "./a"" quickfix edit changes {"src/g.ts":1} command none
+fix TS2304: "Add import from "./e"" quickfix edit changes {"src/g.ts":1} command none
+fix TS2420: "Implement interface 'I'" quickfix edit changes {"src/g.ts":2} command none
+source/refactor actions [["source.organizeImports.ts","Organize Imports",true],["source.fixAll.ts","Fix All",true]]
+auto-import item {"label":"area","labelDetails":{"description":"./a"},"kind":3,"sortText":"16","textEdit":{"newText":"area","insert":{"start":{"line":0,"character":0},"end":{"line":0,"character":3}},"replace":{"start":{"line":0,"character":0},"end":{"line":0,"character":3}}},"data":{"fileName":"<scratch>/runs/rename/one/src/g.ts","position":3,"source":"./a","name":"area","autoImport":{"kind":3,"name":"area","importKind":0,"addAsTypeOnly":4,"moduleSpecifier":"./a","importIndex":0}}}
+resolved additionalTextEdits [{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"import { area } from \"./a\";\n\n"}]
+items 1077 without autoImport data 1075
+== with workspaceEdit support
+prepareRename {"range":{"start":{"line":0,"character":16},"end":{"line":0,"character":20}},"placeholder":"area"}
+rename (only a.ts and unsaved dirty.ts open) changes {"src/d.js":1,"src/c.tsx":1,"src/b.ts":2,"src/dirty.ts":2,"src/e.ts":1,"src/a.ts":2} 0.6 ms
+aliased import edits ["surface"]
+library in node_modules prepare {"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":3}},"placeholder":"dep"} rename changes {"src/f.ts":2}
+built-in map prepare {"code":-32803,"message":"You cannot rename elements that are defined in the standard TypeScript library."} rename null
+new name "not valid" changes {"src/b.ts":1,"src/dirty.ts":1,"src/e.ts":1,"src/a.ts":2,"src/d.js":1,"src/c.tsx":1}
+new name "class" changes {"src/dirty.ts":2,"src/e.ts":1,"src/a.ts":2,"src/d.js":1,"src/c.tsx":1,"src/b.ts":2}
+fix TS2304: "Add import from "./a"" quickfix edit changes {"src/g.ts":1} command none
+fix TS2304: "Add import from "./e"" quickfix edit changes {"src/g.ts":1} command none
+fix TS2420: "Implement interface 'I'" quickfix edit changes {"src/g.ts":2} command none
+source/refactor actions [["source.organizeImports.ts","Organize Imports",true],["source.fixAll.ts","Fix All",true]]
+auto-import item {"label":"area","labelDetails":{"description":"./a"},"kind":3,"sortText":"16","textEdit":{"newText":"area","insert":{"start":{"line":0,"character":0},"end":{"line":0,"character":3}},"replace":{"start":{"line":0,"character":0},"end":{"line":0,"character":3}}},"data":{"fileName":"<scratch>/runs/rename/one/src/g.ts","position":3,"source":"./a","name":"area","autoImport":{"kind":3,"name":"area","importKind":0,"addAsTypeOnly":4,"moduleSpecifier":"./a","importIndex":0}}}
+resolved additionalTextEdits [{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"import { area } from \"./a\";\n\n"}]
+items 1077 without autoImport data 1075
+project references - only core open: changes {"core/c.ts":1,"app/a.ts":2}
+project references - app open too: changes {"app/a.ts":2,"core/c.ts":1}
+two tsconfigs, no references - only core open: changes {"core/c.ts":1}
+two tsconfigs, no references - app open too: changes {"core/c.ts":1,"app/a.ts":2}
+Craidd: rename useSolution 69 files 347 edits 46 ms 
+Craidd: rename useSolution 69 files 347 edits 5 ms 
+Craidd: rename useSolution 69 files 347 edits 4 ms 

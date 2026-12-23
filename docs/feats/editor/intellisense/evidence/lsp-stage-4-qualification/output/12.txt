@@ -1,0 +1,10 @@
+watches 102
+PASS git switch, 2000 files: ["TS2322"], 693 ms after the change finished; 1 batches, 2000 files, 6000 events, refreshes 1
+PASS git switch back: [], 690 ms after the change finished; 1 batches, 2000 files, 6000 events, refreshes 1
+before generation ["TS2307"]
+PASS generator writes a new nested folder: ["TS2322"], 671 ms after the change finished; 1 batches, 1 files, 1 events, refreshes 1
+PASS external editor, save by rename: [], 666 ms after the change finished; 1 batches, 1 files, 4 events, refreshes 1
+PASS folder deleted: ["TS2307"], 674 ms after the change finished; 1 batches, 4 files, 7 events, refreshes 1
+before npm install ["TS2307"]
+PASS npm install (copied from the wizard project): [], 676 ms after the change finished; 1 batches, 1 files, 20 events, refreshes 1
+PASS tsconfig edited: [], 666 ms after the change finished; 1 batches, 1 files, 1 events, refreshes 1

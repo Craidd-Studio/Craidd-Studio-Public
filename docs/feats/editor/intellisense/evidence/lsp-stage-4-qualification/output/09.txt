@@ -1,0 +1,12 @@
+== downloads off, registration refused: diagnostics ["TS6133 'fs' is declared but its value is never read."]; hover true; npm calls none; new project files 0; HOME []; TMP []; sockets 3
+   shutdown null {"code":1,"signal":null} context canceled
+ []
+== downloads off, registration accepted: diagnostics ["TS6133 'fs' is declared but its value is never read."]; hover true; npm calls none; new project files 0; HOME []; TMP []; sockets 3
+   shutdown null {"code":1,"signal":null} context canceled
+ []
+== downloads off, no settings yet answered as null: diagnostics ["TS6133 'fs' is declared but its value is never read."]; hover true; npm calls <scratch>/runs/writes/downloads-off-no-settings-yet-answered-as-null/home/.cache/typescript/7.1 install --ignore-scripts types-registry@latest; new project files 0; HOME [".cache",".cache/typescript",".cache/typescript/7.1",".cache/typescript/7.1/package.json"]; TMP []; sockets 3
+   shutdown null {"code":1,"signal":null} context canceled
+ []
+== no network at all: diagnostics ["TS6133 'fs' is declared but its value is never read."]; hover true; npm calls none; new project files 0; HOME []; TMP []; sockets 3
+   shutdown null {"code":1,"signal":null} context canceled
+ []

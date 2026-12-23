@@ -1,0 +1,21 @@
+window A sees its edit [
+  "TS2322 Type 'string' is not assignable to type 'number'.",
+  "TS6133 'onlyInA' is declared but its value is never read."
+]
+window B does not []
+memory A 116 B 106
+second workspace [ "TS2322 Type 'number' is not assignable to type 'string'." ] memory 47
+A killed { code: null, signal: 'SIGKILL' }
+B after A was killed true C 1
+hung server: request times out
+resumed true
+position past the end null
+alive after it true
+document never opened null
+unknown method {"code":-32600,"message":"InvalidRequest"}
+after malformed JSON: still running
+tsc 6 with --lsp: {"message":"server exited"} { code: 1, signal: null } error TS5023: Unknown compiler option '--lsp'.
+error TS5023: Unknown compiler option '--stdio'.
+
+missing: Error: spawn /nonexistent/tsc ENOENT
+editor killed: server left behind? false

@@ -1,0 +1,164 @@
+init ms 4 {"name":"typescript","version":"7.1.2"}
+capabilities {"positionEncoding":"utf-16","textDocumentSync":{"openClose":true,"change":2,"save":true},"completionProvider":{"triggerCharacters":[".","\"","'","`","/","@","<","#"," ","*"],"resolveProvider":true,"completionItem":{"labelDetailsSupport":true}},"hoverProvider":true,"signatureHelpProvider":{"triggerCharacters":["(",",","<"],"retriggerCharacters":[")"]},"definitionProvider":true,"typeDefinitionProvider":true,"implementationProvider":true,"referencesProvider":true,"documentHighlightProvider":true,"documentSymbolProvider":true,"codeActionProvider":{"codeActionKinds":["quickfix","source.organizeImports.ts","source.removeUnusedImports.ts","source.sortImports.ts","source.fixAll.ts"]},"codeLensProvider":{"resolveProvider":true},"workspaceSymbolProvider":true,"documentFormattingProvider":true,"documentRangeFormattingProvider":true,"documentOnTypeFormattingProvider":{"firstTriggerCharacter":"{","moreTriggerCharacter":["}",";","\n"]},"renameProvider":{"prepareProvider":true},"foldingRangeProvider":true,"selectionRangeProvider":true,"callHierarchyProvider":true,"linkedEditingRangeProvider":true,"semanticTokensProvider":{"legend":{"tokenTypes":[],"tokenModifiers":[]},"range":true,"full":true},"inlayHintProvider":true,"diagnosticProvider":{"identifier":"typescript","interFileDependencies":true,"workspaceDiagnostics":false},"workspace":{"fileOperations":{"willRename":{"filters":[{"scheme":"file","pattern":{"glob":"**/*.{ts,tsx,js,jsx,cts,cjs,mts,mjs,json}"}}]}}},"experimental":
+--- a.ts
+hover "```typescript\n(alias) function area(width: number, height: number): number\n```\nArea of a box."
+definition [{"uri":"file://<scratch>/runs/features/src/shape.ts","range":{"start":{"line":1,"character":16},"end":{"line":1,"character":20}}}]
+signature area(width: number, height: number): number
+completion 6 items; toFixed {"label":"toFixed","kind":2,"sortText":"11","textEdit":{"newText":"toFixed","insert":{"start":{"line":3,"character":5},"end":{"line":3,"character":8}},"replace":{"start":{"line":3,"character":5},"end":{"line":3,"character":8}}},"data":{"fileName":"<scratch>/runs/features/src/a.ts","position":66,"name":"toFixed"}}
+resolve {"detail":"(method) Number.toFixed(fractionDigits?: number): string","doc":{"kind":"markdown","value":"Returns a string representing a number in fixed-point notation.\n\n*@param* `fractionDigits` — Number of digits after
+diagnostics [
+  "TS1005 ')' expected.",
+  "TS2339 Property 'toF' does not exist on type 'number'.",
+  "TS2345 Argument of type 'string' is not assignable to parameter of type 'number'.",
+  "TS6133 'broken' is declared but its value is never read."
+]
+--- b.js
+hover "```typescript\n(alias) function area(width: number, height: number): number\n```\nArea of a box."
+definition [{"uri":"file://<scratch>/runs/features/src/shape.ts","range":{"start":{"line":1,"character":16},"end":{"line":1,"character":20}}}]
+signature area(width: number, height: number): number
+completion 6 items; toFixed {"label":"toFixed","kind":2,"sortText":"11","textEdit":{"newText":"toFixed","insert":{"start":{"line":3,"character":5},"end":{"line":3,"character":8}},"replace":{"start":{"line":3,"character":5},"end":{"line":3,"character":8}}},"data":{"fileName":"<scratch>/runs/features/src/b.js","position":66,"name":"toFixed"}}
+resolve {"detail":"(method) Number.toFixed(fractionDigits?: number): string","doc":{"kind":"markdown","value":"Returns a string representing a number in fixed-point notation.\n\n*@param* `fractionDigits` — Number of digits after
+diagnostics [
+  "TS1005 ')' expected.",
+  "TS2339 Property 'toF' does not exist on type 'number'.",
+  "TS2345 Argument of type 'string' is not assignable to parameter of type 'number'.",
+  "TS6133 'broken' is declared but its value is never read."
+]
+--- c.tsx
+hover "```typescript\n(alias) function area(width: number, height: number): number\n```\nArea of a box."
+definition [{"uri":"file://<scratch>/runs/features/src/shape.ts","range":{"start":{"line":1,"character":16},"end":{"line":1,"character":20}}}]
+signature area(width: number, height: number): number
+diagnostics [
+  "TS1005 ')' expected.",
+  "TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.",
+  "TS2345 Argument of type 'string' is not assignable to parameter of type 'number'.",
+  "TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists."
+]
+--- d.jsx
+hover "```typescript\n(alias) function area(width: number, height: number): number\n```\nArea of a box."
+definition [{"uri":"file://<scratch>/runs/features/src/shape.ts","range":{"start":{"line":1,"character":16},"end":{"line":1,"character":20}}}]
+signature area(width: number, height: number): number
+diagnostics [
+  "TS1005 ')' expected.",
+  "TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.",
+  "TS2345 Argument of type 'string' is not assignable to parameter of type 'number'.",
+  "TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists."
+]
+--- e.mts
+hover "```typescript\n(alias) function area(width: number, height: number): number\n```\nArea of a box."
+definition [{"uri":"file://<scratch>/runs/features/src/shape.ts","range":{"start":{"line":1,"character":16},"end":{"line":1,"character":20}}}]
+signature area(width: number, height: number): number
+completion 6 items; toFixed {"label":"toFixed","kind":2,"sortText":"11","textEdit":{"newText":"toFixed","insert":{"start":{"line":3,"character":5},"end":{"line":3,"character":8}},"replace":{"start":{"line":3,"character":5},"end":{"line":3,"character":8}}},"data":{"fileName":"<scratch>/runs/features/src/e.mts","position":66,"name":"toFixed"}}
+resolve {"detail":"(method) Number.toFixed(fractionDigits?: number): string","doc":{"kind":"markdown","value":"Returns a string representing a number in fixed-point notation.\n\n*@param* `fractionDigits` — Number of digits after
+diagnostics [
+  "TS1005 ')' expected.",
+  "TS2339 Property 'toF' does not exist on type 'number'.",
+  "TS2345 Argument of type 'string' is not assignable to parameter of type 'number'.",
+  "TS6133 'broken' is declared but its value is never read."
+]
+--- f.cjs
+completion toUpperCase
+server requests [
+  'workspace/configuration js/ts,typescript,javascript,editor',
+  'client/registerCapability {"registrations":[{"id":"typescript-config-watch-id","method":"workspace/didChangeConfiguration","registerOptions":{"section":["js/ts","typescript","javascript","editor"]}}]}'
+]
+pushed [ [ 'tsconfig.json', 0 ] ]
+logs [
+  'Resolved client capabilities: {\n' +
+    '\t"workspace": {\n' +
+    '\t\t"workspaceFolders": true,\n' +
+    '\t\t"configuration": true,\n' +
+    '\t\t"diagnostics": {\n' +
+    '\t\t\t"refreshSupport": true\n' +
+    '\t\t}\n' +
+    '\t},\n' +
+    '\t"textDocument": {\n' +
+    '\t\t"synchronization": {\n' +
+    '\t\t\t"didSave": true\n' +
+    '\t\t},\n' +
+    '\t\t"completion": {\n' +
+    '\t\t\t"completionItem": {\n' +
+    '\t\t\t\t"snippetSupport": true,\n' +
+    '\t\t\t\t"documentationFormat": [\n' +
+    '\t\t\t\t\t"markdown",\n' +
+    '\t\t\t\t\t"plaintext"\n' +
+    '\t\t\t\t],\n' +
+    '\t\t\t\t"insertReplaceSupport": true,\n' +
+    '\t\t\t\t"resolveSupport": {\n' +
+    '\t\t\t\t\t"properties": [\n' +
+    '\t\t\t\t\t\t"documentation",\n' +
+    '\t\t\t\t\t\t"detail"\n' +
+    '\t\t\t\t\t]\n' +
+    '\t\t\t\t}\n' +
+    '\t\t\t},\n' +
+    '\t\t\t"contextSupport": true\n' +
+    '\t\t},\n' +
+    '\t\t"hover": {\n' +
+    '\t\t\t"contentFormat": [\n' +
+    '\t\t\t\t"markdown",\n' +
+    '\t\t\t\t"plaintext"\n' +
+    '\t\t\t]\n' +
+    '\t\t},\n' +
+    '\t\t"signatureHelp": {\n' +
+    '\t\t\t"signatureInformation": {\n' +
+    '\t\t\t\t"documentationFormat": [\n' +
+    '\t\t\t\t\t"markdown",\n' +
+    '\t\t\t\t\t"plaintext"\n' +
+    '\t\t\t\t],\n' +
+    '\t\t\t\t"parameterInformation": {\n' +
+    '\t\t\t\t\t"labelOffsetSupport": true\n' +
+    '\t\t\t\t},\n' +
+    '\t\t\t\t"activeParameterSupport": true\n' +
+    '\t\t\t},\n' +
+    '\t\t\t"contextSupport": true\n' +
+    '\t\t},\n' +
+    '\t\t"documentSymbol": {\n' +
+    '\t\t\t"hierarchicalDocumentSymbolSupport": true\n' +
+    '\t\t},\n' +
+    '\t\t"publishDiagnostics": {\n' +
+    '\t\t\t"relatedInformation": true,\n' +
+    '\t\t\t"tagSupport": {\n' +
+    '\t\t\t\t"valueSet": [\n' +
+    '\t\t\t\t\t1,\n' +
+    '\t\t\t\t\t2\n' +
+    '\t\t\t\t]\n' +
+    '\t\t\t},\n' +
+    '\t\t\t"versionSupport": true\n' +
+    '\t\t},\n' +
+    '\t\t"diagnostic": {\n' +
+    '\t\t\t"relatedInformation": true,\n' +
+    '\t\t\t"tagSupport": {\n' +
+    '\t\t\t\t"valueSet": [\n' +
+    '\t\t\t\t\t1,\n' +
+    '\t\t\t\t\t2\n' +
+    '\t\t\t\t]\n' +
+    '\t\t\t}\n' +
+    '\t\t}\n' +
+    '\t},\n' +
+    '\t"window": {\n' +
+    '\t\t"workDoneProgress": true\n' +
+    '\t},\n' +
+    '\t"general": {\n' +
+    '\t\t"staleRequestSupport": {\n' +
+    '\t\t\t"cancel": true,\n' +
+    '\t\t\t"retryOnContentModified": []\n' +
+    '\t\t},\n' +
+    '\t\t"positionEncodings": [\n' +
+    '\t\t\t"utf-16"\n' +
+    '\t\t]\n' +
+    '\t}\n' +
+    '}',
+  'file watching: disabled (client lacks dynamic watch registration and builtin watcher backend is not fast-recursive)',
+  'received options from workspace/configuration request:\n' +
+    'js/ts: map[tsserver:map[automaticTypeAcquisition:map[enabled:false]]]\n' +
+    '\n' +
+    'typescript: map[disableAutomaticTypeAcquisition:true]\n' +
+    '\n' +
+    'javascript: map[]\n' +
+    '\n' +
+    'editor: map[]\n',
+  "error handling method 'initialized': failed to register configuration change watcher: request failed: [-32803]: Dynamic registration is not supported by this client",
+  'error handling notification: failed to register configuration change watcher: request failed: [-32803]: Dynamic registration is not supported by this client',
+  'Processed 1 file changes in 14.89µs'
+] stderr 
+stop { code: null, signal: 'SIGKILL' }

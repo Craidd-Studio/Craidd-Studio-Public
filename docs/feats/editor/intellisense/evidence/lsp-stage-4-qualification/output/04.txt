@@ -1,0 +1,34 @@
+=== node_modules missing
+a.tsx: ["TS2307 Cannot find module 'react' or its corresponding type declarations.","TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.","TS2875 This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you hav","TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists."]
+=== js checkJs off
+a.js: []
+=== references
+app/a.ts: ["TS2322 Type 'number' is not assignable to type 'string'.","TS7044 Parameter 'x' implicitly has an 'any' type, but a better type may be inferred from usage."]
+core/c.ts: []
+definition ["core/c.ts"]
+references core/c.ts,app/a.ts,app/a.ts
+=== 5.x options: target es5
+src/a.ts: ["TS2322 Type 'number' is not assignable to type 'string'."]
+pushed on /tsconfig.json: ["TS5108 Option 'target=ES5' has been removed. Please remove it from your configuration."] severity 1
+=== broken tsconfig
+a.ts: ["TS2322 Type 'string' is not assignable to type 'number'."]
+pushed on /tsconfig.json: ["TS5024 Compiler option 'strict' requires a value of type boolean.","TS1328 Property value can only be string literal, numeric literal, 'true', 'false', 'null', object literal or array l","TS1005 '}' expected."] severity 1,1,1
+=== 5.x options: moduleResolution node
+src/a.ts: ["TS2322 Type 'number' is not assignable to type 'string'."]
+pushed on /tsconfig.json: ["TS5108 Option 'moduleResolution=node10' has been removed. Please remove it from your configuration."] severity 1
+=== 6.x and 7.x: modern options
+src/a.ts: ["TS2322 Type 'number' is not assignable to type 'string'."]
+=== js ts-check comment
+a.js: ["TS2339 Property 'nope' does not exist on type '1'."]
+=== no tsconfig
+a.ts: ["TS2322 Type 'string' is not assignable to type 'number'.","TS6133 'n' is declared but its value is never read."]
+=== js checkJs on
+a.js: ["TS2345 Argument of type 'string' is not assignable to parameter of type 'number'.","TS2339 Property 'nope' does not exist on type 'string'."]
+b.jsx: ["TS2551 Property 'toFixed' does not exist on type 'string'. Did you mean 'fixed'?"]
+=== 5.x options: baseUrl
+src/a.ts: ["TS2307 Cannot find module 'lib/x' or its corresponding type declarations."]
+pushed on /tsconfig.json: ["TS5102 Option 'baseUrl' has been removed. Please remove it from your configuration."] severity 1
+=== js no config
+a.js: ["TS8017 Signature declarations can only be used in TypeScript files.","TS1005 '}' expected."]
+hover "```typescript\n(alias) var b: 42\n```\n"
+completion toString,toFixed,toExponential,toPrecision

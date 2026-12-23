@@ -1,0 +1,20 @@
+before generation ["TS2307 Cannot find module './gen' or its corresponding type declarations."] in 19 ms
+changed on disk, not told ["TS2307 Cannot find module './gen' or its corresponding type declarations."] in 1 ms refreshes 0
+told: created + changed ["TS2322 Type 'string' is not assignable to type 'number'."] in 2 ms refreshes 1
+told: deleted ["TS2307 Cannot find module './gen' or its corresponding type declarations.","TS2322 Type 'string' is not assignable to type 'number'."] in 1 ms
+told: tsconfig ["TS2307 Cannot find module './gen' or its corresponding type declarations.","TS2322 Type 'string' is not assignable to type 'number'."] in 1 ms
+new folder, not told ["TS2322 Type 'number' is not assignable to type 'string'."] in 1 ms
+told: folder only ["TS2322 Type 'number' is not assignable to type 'string'."] in 1 ms
+npm install, reported as folder (1): 17 problems before, after ["TS2882 Cannot find module or type declarations for side-effect import of './style.css'."] in 10 ms
+npm install, reported as package-lock (1): 17 problems before, after ["TS2882 Cannot find module or type declarations for side-effect import of './style.css'."] in 11 ms
+npm install, reported as package.json (1): 17 problems before, after ["TS2307 Cannot find module 'react' or its corresponding type declarations.","TS2307 Cannot find module 'react-dom/client' or its corresponding type declarations.","TS2307 Cannot find module '@tauri-apps/api/core' or its corresponding type declarations.","TS2307 Cannot find module 'react' or its corresponding type declarations.","TS2882 Cannot find module or type declarations for side-effect import of './style.css'.","TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.","TS2875 This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you hav","TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.","TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.","TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.","TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.","TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.","TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.","TS7026 JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.","TS7006 Parameter 'error' implicitly has an 'any' type.","TS7026 JSX element implicitly ha
+npm install, reported as every file (635): 17 problems before, after ["TS2882 Cannot find module or type declarations for side-effect import of './style.css'."] in 13 ms
+bulk 100 changes: cold 17 ms, correct result 3 ms after sending ["TS2322 Type 'string' is not assignable to type 'number'."] in 2 ms memory 50 -> 67 MB, refreshes 1
+bulk 1000 changes: cold 22 ms, correct result 13 ms after sending ["TS2322 Type 'string' is not assignable to type 'number'."] in 11 ms memory 58 -> 72 MB, refreshes 1
+bulk 10000 changes: cold 40 ms, correct result 79 ms after sending ["TS2322 Type 'string' is not assignable to type 'number'."] in 54 ms memory 84 -> 122 MB, refreshes 1
+bulk 50000 changes: cold 41 ms, correct result 238 ms after sending ["TS2322 Type 'string' is not assignable to type 'number'."] in 141 ms memory 84 -> 133 MB, refreshes 1
+a watching client would be asked for:
+   {"watchers":[{"globPattern":"<scratch>/proj/wizard/**/*","kind":7}]}
+   {"watchers":[{"globPattern":"<scratch>/proj/wizard/node_modules/**/*","kind":7}]}
+   {"watchers":[{"globPattern":"<scratch>/ts7/node_modules/@typescript/typescript-linux-x64/lib/**/*","kind":7}]}
+   {"watchers":[{"globPattern":"<scratch>/proj/wizard/node_modules/**/*","kind":7}]}

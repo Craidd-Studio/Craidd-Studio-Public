@@ -1,0 +1,4 @@
+useSolution = 69 files; five answers identical: true ; type errors 6 -> 6 same: true
+class DocumentTracker 2 files; five answers identical: true ; type errors 6 -> 6 same: true
+bind(fileId 2 files; five answers identical: true ; type errors 6 -> 6 same: true
+rename an imported library name: [[0,9,"dep as zz"],[1,0,"zz"],[2,12,"dep: zz"]]
