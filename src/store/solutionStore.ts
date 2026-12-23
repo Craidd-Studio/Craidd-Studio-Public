@@ -812,7 +812,6 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
     const others = existing ? existing.projects.filter((p) => !(p.folder === folder && p.language === language)) : [];
     const existingAtFolder = existing?.projects.find((p) => p.folder === folder && p.language === language);
 
-    const id = name.replace(/[^A-Za-z0-9_]/g, "") || folder.split("/").filter(Boolean).pop() || "project";
     // Ask Rust which filename this project should take — canonical
     // {folder}.craidd if the folder has no .craidd, else {folder}.{lang}.craidd.
     const folderAbs = folder === "." || folder === ""
@@ -827,7 +826,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
       : `${folder}/${craiddFileName}`;
 
     const project: CraiddProject = {
-      id, name, language, root: ".", kind: kind ?? "application", path: craiddRelPath, folder,
+      id: craiddRelPath, name, language, root: ".", kind: kind ?? "application", path: craiddRelPath, folder,
       configEnabled: existingAtFolder?.configEnabled ?? false,
       configName: existingAtFolder?.configName,
       configDirectory: existingAtFolder?.configDirectory,
@@ -889,7 +888,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
     if (!parsed) throw new Error("Could not parse .craidd");
 
     const project: CraiddProject = {
-      id: (parsed.name || "project").replace(/[^A-Za-z0-9_]/g, ""),
+      id: rel,
       name: parsed.name || "project",
       language: parsed.language ?? (parsed.configEnabled ? "config" : null),
       root: parsed.root || ".",
@@ -994,7 +993,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
     const folder = projectPath.includes("/") ? projectPath.slice(0, projectPath.lastIndexOf("/")) : ".";
 
     const project: CraiddProject = {
-      id: name.replace(/[^A-Za-z0-9_]/g, ""),
+      id: projectPath,
       name,
       language,
       root: ".",
@@ -1438,7 +1437,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
         if (!parsed) continue;
         const folder = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : ".";
         additions.push({
-          id: (parsed.name || "project").replace(/[^A-Za-z0-9_]/g, ""),
+          id: rel,
           name: parsed.name || "project",
           language: parsed.language ?? (parsed.configEnabled ? "config" : null),
           root: parsed.root || ".",

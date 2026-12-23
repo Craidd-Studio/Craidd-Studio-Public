@@ -307,7 +307,7 @@ fn load_project_ref(root_path: &Path, rel: &str) -> CraiddProject {
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or("Project".into());
         return CraiddProject {
-            id: guessed_name.replace(|c: char| !c.is_alphanumeric() && c != '_', ""),
+            id: rel.to_string(),
             name: guessed_name,
             language: None,
             root: ".".into(),
@@ -329,6 +329,8 @@ fn load_project_ref(root_path: &Path, rel: &str) -> CraiddProject {
 
     match load_craidd_file(&full) {
         Ok(mut p) => {
+            // The path is unique in a solution. Names are not: "C# App" and "C++ App" once shared an ID.
+            p.id = rel.to_string();
             p.path = rel.to_string();
             p.folder = folder;
             p.external = external;
@@ -336,7 +338,7 @@ fn load_project_ref(root_path: &Path, rel: &str) -> CraiddProject {
             p
         }
         Err(_) => CraiddProject {
-            id: "broken".into(),
+            id: rel.to_string(),
             name: "Broken project".into(),
             language: None,
             root: ".".into(),
@@ -397,7 +399,7 @@ fn load_craidd_file(full: &Path) -> Result<CraiddProject, String> {
     let language = if language.is_none() && config_enabled { Some("config".into()) } else { language };
 
     Ok(CraiddProject {
-        id: name.replace(|c: char| !c.is_alphanumeric() && c != '_', ""),
+        id: full.to_string_lossy().to_string(),
         name,
         language,
         root,
@@ -543,6 +545,25 @@ pub fn save_project(root: String, project: CraiddProject) -> Result<(), String> 
 #[cfg(test)]
 mod membership_tests {
     use super::*;
+
+    #[test]
+    fn projects_get_distinct_ids_whatever_their_names() {
+        let dir = std::env::temp_dir().join(format!("craidd-ids-{}-{}", std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        fs::create_dir_all(&dir).unwrap();
+        // Same letters, same name twice, unreadable, and missing.
+        for (file, text) in [("cs.craidd", "[project]\nname = \"C# MT Console\"\n"),
+            ("cpp.craidd", "[project]\nname = \"C++ MT Console\"\n"),
+            ("copy.craidd", "[project]\nname = \"C++ MT Console\"\n"),
+            ("bad1.craidd", "nope"), ("bad2.craidd", "nope")] {
+            fs::write(dir.join(file), text).unwrap();
+        }
+        let refs = ["cs.craidd", "cpp.craidd", "copy.craidd", "bad1.craidd", "bad2.craidd", "a/gone.craidd", "b/gone.craidd"];
+        let ids: std::collections::HashSet<_> = refs.iter().map(|rel| load_project_ref(&dir, rel).id).collect();
+        assert_eq!(ids.len(), refs.len());
+        assert_eq!(load_project_ref(&dir, "cpp.craidd").name, "C++ MT Console");
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn membership_choices_survive_project_save_and_reload() {

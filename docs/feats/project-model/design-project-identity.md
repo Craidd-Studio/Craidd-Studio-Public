@@ -81,6 +81,14 @@ the folder itself. Nothing else.
   project, which belong to its config, which belong to neither.
 - `[config]` — the config facet declaration, for projects that have one.
 
+### How Craidd tells projects apart
+
+Within a solution, a project is identified by the path of its `.craidd` file as
+listed in the `.cln`. Names are for people and may repeat. Until 23 December
+2026 the identifier was the name without punctuation, so "C# App" and "C++ App"
+were treated as one project and Delete Project could target the wrong one. The
+identifier is worked out on load and is never written to `.craidd` or `.cln`.
+
 ### What `.craidd` does NOT contain
 
 - **No toolchain paths.** Where `cargo` lives is a fact about the machine.
@@ -375,5 +383,5 @@ in Phase 2.5, after the save system (Phase 2.2) and file operations
 
 ---
 
-*Last updated: Phase 3.x, 7 October 2026. Author(s): ShinkuKira21.*
+*Last updated: Phase 3.y, 23 December 2026. Author(s): ShinkuKira21.*
 *This document is a design.*
