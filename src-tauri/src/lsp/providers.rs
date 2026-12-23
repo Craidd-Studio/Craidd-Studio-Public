@@ -11,7 +11,7 @@ use super::caps::NegotiatedCaps;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) enum ProviderKind { Hover, Definition, References, DocumentSymbol, Completion, CompletionResolve, SignatureHelp }
+pub(crate) enum ProviderKind { Hover, Definition, References, DocumentSymbol, Completion, CompletionResolve, SignatureHelp, CodeAction }
 
 impl ProviderKind {
     pub(crate) fn method(self) -> &'static str {
@@ -23,6 +23,7 @@ impl ProviderKind {
             ProviderKind::Completion => "textDocument/completion",
             ProviderKind::CompletionResolve => "completionItem/resolve",
             ProviderKind::SignatureHelp => "textDocument/signatureHelp",
+            ProviderKind::CodeAction => "textDocument/codeAction",
         }
     }
 
@@ -39,13 +40,14 @@ impl ProviderKind {
             ProviderKind::Completion => caps.completion.is_some(),
             ProviderKind::CompletionResolve => caps.completion.as_ref().is_some_and(|c| c.resolve),
             ProviderKind::SignatureHelp => caps.signature_help.is_some(),
+            ProviderKind::CodeAction => caps.code_action,
         }
     }
 
     /// ◇ A timeout is "no result" and cancels the request.
     pub(crate) fn timeout(self) -> Duration {
         Duration::from_secs(match self {
-            ProviderKind::Hover | ProviderKind::Completion | ProviderKind::SignatureHelp => 5,
+            ProviderKind::Hover | ProviderKind::Completion | ProviderKind::SignatureHelp | ProviderKind::CodeAction => 5,
             ProviderKind::CompletionResolve => 3,
             ProviderKind::Definition | ProviderKind::DocumentSymbol => 10,
             ProviderKind::References => 30,

@@ -555,6 +555,14 @@ pub(crate) async fn lsp_signature_help(window: WebviewWindow, state: State<'_, L
     run_provider(window, state, session, uri, ProviderKind::SignatureHelp, params).await
 }
 
+/// Quick fixes only, for the diagnostics the frontend shows in `range`.
+#[tauri::command]
+pub(crate) async fn lsp_code_action(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, range: Value, diagnostics: Value,
+    trigger_kind: u8) -> Result<ProviderReply, String> {
+    let params = json!({ "range": range, "context": { "diagnostics": diagnostics, "only": ["quickfix"], "triggerKind": trigger_kind } });
+    run_provider(window, state, session, uri, ProviderKind::CodeAction, params).await
+}
+
 /// `trigger_kind` is the LSP value (1 invoked, 2 trigger character, 3 re-trigger for an incomplete list).
 #[tauri::command]
 pub(crate) async fn lsp_completion(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, line: u32, character: u32,
@@ -867,7 +875,7 @@ mod tests {
         args.push(format!("--compile-commands-dir={database}"));
         super::super::adapter::ServerContext { implementation: super::super::adapter::ToolRef { path: program, version: "fake".into() }, args,
             root: std::env::temp_dir(), projects: vec![], init_options: json!({}), settings: None, env, lsp_language_id: "cpp", section: "clangd",
-            experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, diagnostic_notes: vec![], watch: None }
+            experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, quick_fixes: false, diagnostic_notes: vec![], watch: None }
     }
 
     fn attach(window: &WindowLsp, project: &str, context: super::super::adapter::ServerContext) -> (u64, Vec<u64>) {

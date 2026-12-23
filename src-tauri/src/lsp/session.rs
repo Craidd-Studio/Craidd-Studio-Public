@@ -87,6 +87,8 @@ pub(crate) struct LaunchSpec {
     /// Answers `workspace/configuration`, by dotted section.
     pub configuration: Value,
     pub lazy_additional_edits: bool,
+    /// Whether this server's quick fixes are offered.
+    pub quick_fixes: bool,
     /// Client `experimental` capabilities, declared by the adapter.
     pub experimental: Value,
     /// The adapter's workspace-reload request, if its server has one.
@@ -385,7 +387,7 @@ impl Session {
             "clientInfo": { "name": "Craidd Studio", "version": env!("CARGO_PKG_VERSION") },
             "rootUri": spec.root_uri,
             "workspaceFolders": folders,
-            "capabilities": caps::client_capabilities(spec.lazy_additional_edits, &spec.experimental),
+            "capabilities": caps::client_capabilities(spec.lazy_additional_edits, spec.quick_fixes, &spec.experimental),
             "initializationOptions": spec.init_options,
             "trace": "off",
         });
@@ -403,7 +405,8 @@ impl Session {
         match outcome {
             Ok(Outcome::Result(result)) => match caps::validate(&result) {
                 Err(reason) => { self.terminate(Phase::Failed, &format!("invalid initialize result: {reason}")); }
-                Ok(negotiated) => {
+                Ok(mut negotiated) => {
+                    negotiated.code_action &= spec.quick_fixes;
                     if self.notify_in("initialized", json!({}), &[Phase::Initializing]).is_err() {
                         if lock(&self.0.status).phase == Phase::Initializing {
                             self.terminate(Phase::Failed, "could not send initialized");
