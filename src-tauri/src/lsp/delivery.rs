@@ -53,6 +53,14 @@ pub(crate) struct StatusRecord {
     /// V2: the latest server line that reports a file-watcher failure, raw.
     /// A warning on the chip; the line itself stays in Output.
     pub watcher_warning: Option<String>,
+    /// Incremented when a project file or the installed packages changed on
+    /// disk (Stage 4): the frontend resolves the project again.
+    pub project_changed: u64,
+    /// How Craidd watches files for this server; `None` when the server does it itself.
+    pub file_watching: Option<String>,
+    /// Watching is limited: the frontend asks for a check on focus and after
+    /// a terminal command or build.
+    pub file_checks: bool,
     /// Bumped on every change, so a delivery task sends only changed records.
     pub revision: u64,
 }
@@ -60,7 +68,8 @@ pub(crate) struct StatusRecord {
 impl StatusRecord {
     pub(crate) fn new(generation: u64) -> Self {
         Self { generation, phase: Phase::Spawning, terminal_reason: None, caps: None, resync: BTreeSet::new(),
-            refresh: 0, writer_room: 0, unresponsive: false, health: None, workspace_ready: None, ready_fallback: false, reloads: 0, watcher_warning: None, revision: 0 }
+            refresh: 0, writer_room: 0, unresponsive: false, health: None, workspace_ready: None, ready_fallback: false, reloads: 0, watcher_warning: None,
+            project_changed: 0, file_watching: None, file_checks: false, revision: 0 }
     }
 
     /// Any non-phase field change goes through here so the revision moves.

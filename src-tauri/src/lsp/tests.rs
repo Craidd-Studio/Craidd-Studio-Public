@@ -1392,3 +1392,70 @@ fn real_clangd_smoke() {
     for absent in ["compile_flags.txt", ".clangd", "compile_commands.json", "src/compile_commands.json"] { assert!(!dir.join(absent).exists(), "{absent}"); }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Opt-in, against a real TypeScript 7 (`CRAIDD_TS7` names its `tsc`; skipped when unset):
+/// `CRAIDD_TS7=… cargo test --lib real_typescript -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn real_typescript_smoke() {
+    use super::adapter::{LanguageAdapter, ProjectRef};
+    use super::providers::ProviderKind;
+    use super::typescript_adapter::TypeScriptAdapter;
+    use super::watcher::WatchHub;
+    let Some(tsc) = std::env::var_os("CRAIDD_TS7").map(PathBuf::from) else { eprintln!("CRAIDD_TS7 unset: skipped"); return; };
+    let dir = std::env::temp_dir().join(format!("craidd-ts-smoke-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    let dir = dir.canonicalize().unwrap();
+    std::fs::write(dir.join("tsconfig.json"), r#"{"compilerOptions":{"strict":true,"noEmit":true,"module":"esnext","moduleResolution":"bundler"},"include":["src"]}"#).unwrap();
+    std::fs::write(dir.join("src/util.ts"), "export function add(a: number, b: number): number { return a + b; }\n").unwrap();
+    let main = "import { add } from './util';\nconst total: string = add(1, 2);\nadd(\ntotal.\n";
+    std::fs::write(dir.join("src/main.ts"), main).unwrap();
+    let adapter = TypeScriptAdapter::with("typescript", move |_| Ok(tsc.clone()), crate::commands::toolchain::version_line);
+    let project = ProjectRef { id: "ts".into(), name: "ts".into(), language: "typescript".into(), folder: dir.clone(), solution_root: dir.clone(),
+        build_dir: None, build_root: None, build_refused: None };
+    let context = adapter.resolve(&project).unwrap();
+    let started = Instant::now();
+    let session = Session::start(context.own_launch_spec(), Limits::default(), 1);
+    let long = Duration::from_secs(20);
+    assert!(session.wait_until(long, |s| s.phase == Phase::Ready || s.phase.is_terminal()));
+    assert_eq!(session.status().phase, Phase::Ready, "{:?}", session.status().terminal_reason);
+    let ready_ms = started.elapsed().as_millis();
+    let hub = WatchHub::default();
+    hub.subscribe(&dir, context.watch.unwrap(), Box::new(session.clone()));
+    assert!(session.wait_until(long, |s| s.file_watching.is_some()));
+    let uri = super::adapter::file_uri(&dir.join("src/main.ts"));
+    session.open_document(&uri, "typescript", main).unwrap();
+    let ask = |kind: ProviderKind, line: u32, character: u32| {
+        let (request, _) = session.begin_provider(kind, &uri, json!({ "position": { "line": line, "character": character }, "context": { "triggerKind": 1, "isRetrigger": false } })).unwrap();
+        match request.wait(long) { Outcome::Result(value) => value.to_string(), other => panic!("{kind:?}: {other:?}") }
+    };
+    assert!(ask(ProviderKind::Hover, 1, 23).contains("function add"));
+    assert!(ask(ProviderKind::Definition, 1, 23).contains("util.ts"));
+    assert!(ask(ProviderKind::SignatureHelp, 2, 4).contains("a: number"));
+    assert!(ask(ProviderKind::Completion, 3, 6).contains("toUpperCase"));
+    let codes = || {
+        let request = session.begin_pull(&uri, None).unwrap();
+        let id = request.id;
+        let outcome = request.wait(long);
+        session.finish_pull(&uri, id);
+        match outcome { Outcome::Result(report) => report["items"].as_array().unwrap().iter().map(|d| d["code"].to_string()).collect::<Vec<_>>(), other => panic!("{other:?}") }
+    };
+    assert!(codes().contains(&"2322".to_string()), "{:?}", codes());
+    // Another program changes an unopened file; only the watcher can tell the server.
+    let refreshes = session.status().refresh;
+    std::fs::write(dir.join("src/util.ts"), "export function add(a: number, b: number): string { return String(a + b); }\n").unwrap();
+    let changed = Instant::now();
+    assert!(session.wait_until(long, |s| s.refresh > refreshes), "the server never asked for new diagnostics");
+    assert!(!codes().contains(&"2322".to_string()), "still the old answer: {:?}", codes());
+    eprintln!("[typescript smoke] {} ready after {ready_ms} ms; outside change shown after {} ms", context.implementation.version, changed.elapsed().as_millis());
+    assert_eq!(session.counters().capability_gaps, 0, "the settings registration is accepted");
+    let stopping = Instant::now();
+    session.stop();
+    assert_clean_end(&session, Phase::Exited, "stopped");
+    assert!(stopping.elapsed() < Duration::from_millis(1900), "shutdown and exit were understood: {:?}", stopping.elapsed());
+    eprintln!("[typescript smoke] stopped in {} ms", stopping.elapsed().as_millis());
+    let names: std::collections::BTreeSet<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(names.into_iter().collect::<Vec<_>>(), ["src", "tsconfig.json"], "nothing was written beside the project");
+    let _ = std::fs::remove_dir_all(&dir);
+}

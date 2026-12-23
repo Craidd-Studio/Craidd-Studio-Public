@@ -124,13 +124,15 @@ pub(crate) struct LspManager {
     rust: Arc<RustAdapter>,
     clangd: Arc<ClangdAdapter>,
     typescript: Arc<TypeScriptAdapter>,
+    /// One file watcher per server root for the whole app; it feeds each window's own server.
+    watch: super::watcher::WatchHub,
     javascript: Arc<TypeScriptAdapter>,
 }
 
 impl Default for LspManager {
     fn default() -> Self {
         Self { windows: Mutex::default(), channels: Arc::default(), rust: Arc::new(RustAdapter::new()), clangd: Arc::new(ClangdAdapter::new()),
-            typescript: Arc::new(TypeScriptAdapter::new("typescript")), javascript: Arc::new(TypeScriptAdapter::new("javascript")) }
+            typescript: Arc::new(TypeScriptAdapter::new("typescript")), javascript: Arc::new(TypeScriptAdapter::new("javascript")), watch: Default::default() }
     }
 }
 
@@ -279,6 +281,7 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
     let label = window.label().to_string();
     let lsp = state.window(&label);
     let worker = lsp.clone();
+    let hub = state.watch.clone();
     let started = Instant::now();
     let reply = tauri::async_runtime::spawn_blocking(move || -> Result<(AttachReply, Option<(Session, Vec<String>)>), String> {
         let path = PathBuf::from(&file);
@@ -305,6 +308,7 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
         let identity = context.as_ref().ok().map(|c| c.identity());
         let session_root = context.as_ref().map(|c| c.root.clone()).unwrap_or_default();
         let members = context.as_ref().ok().and_then(|c| c.manifests.clone());
+        let watch = context.as_ref().ok().and_then(|c| c.watch);
         let (session, launched) = match worker.registry.revalidate_and_ensure(context) {
             LaunchDecision::Skip(reason) => return Ok((AttachReply::Skipped { reason: reason.into() }, None)),
             LaunchDecision::Attach(session) => (session, false),
@@ -312,9 +316,10 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
         };
         let generation = session.status().generation;
         let superseded = worker.adopt(generation, &reference.id, adapter.family(), || Tracked {
-            session: session.clone(), identity: identity.expect("resolved"), project_folder: reference.folder.clone(), root: session_root,
+            session: session.clone(), identity: identity.expect("resolved"), project_folder: reference.folder.clone(), root: session_root.clone(),
             project: reference.clone(), language: adapter.family().into(), members, reloaded_against: HashMap::new(),
             projects: Default::default() });
+        if let (true, Some(rules)) = (launched, watch) { hub.subscribe(&session_root, rules, Box::new(session.clone())); }
         let canonical = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone()).display().to_string();
         Ok((AttachReply::Routed {
             session: generation, uri: file_uri(&path), canonical, language_id,
@@ -657,6 +662,7 @@ pub(crate) struct ManifestReply {
 pub(crate) async fn lsp_manifest_changed(window: WebviewWindow, state: State<'_, LspManager>, path: String) -> Result<ManifestReply, String> {
     let Some(lsp) = lock(&state.windows).get(window.label()).cloned() else { return Ok(ManifestReply::default()); };
     let path = PathBuf::from(path);
+    state.watch.touched(&path);
     // Optional adapter hook (decision 21): only an adapter that has manifests reacts; clangd has none.
     if !lsp.adapters.iter().any(|a| a.is_manifest(&path)) { return Ok(ManifestReply::default()); }
     tauri::async_runtime::spawn_blocking(move || {
@@ -703,6 +709,15 @@ pub(crate) async fn lsp_manifest_changed(window: WebviewWindow, state: State<'_,
         }
         reply
     }).await.map_err(|e| e.to_string())
+}
+
+/// The window was focused, or a terminal command or build ended. Only a root whose
+/// file watching is limited compares timestamps, on the watcher's own thread.
+#[tauri::command]
+pub(crate) fn lsp_check_files(window: WebviewWindow, state: State<'_, LspManager>) {
+    let Some(lsp) = lock(&state.windows).get(window.label()).cloned() else { return };
+    let roots: Vec<PathBuf> = lock(&lsp.sessions).values().filter(|t| t.session.status().file_checks).map(|t| t.root.clone()).collect();
+    for root in roots { state.watch.check(&root); }
 }
 
 #[tauri::command]

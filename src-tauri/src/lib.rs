@@ -262,6 +262,7 @@ pub fn run() {
             lsp::commands::lsp_completion,
             lsp::commands::lsp_completion_resolve,
             lsp::commands::lsp_manifest_changed,
+            lsp::commands::lsp_check_files,
             lsp::commands::lsp_ack,
             lsp::commands::lsp_status,
             lsp::commands::lsp_logs,

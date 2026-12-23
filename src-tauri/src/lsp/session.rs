@@ -996,6 +996,12 @@ impl Session {
         self.0.changed.notify_all();
     }
 
+    /// A status field owned by the file watcher.
+    pub(crate) fn touch_status(&self, change: impl FnOnce(&mut StatusRecord)) {
+        lock(&self.0.status).touch(change);
+        self.0.changed.notify_all();
+    }
+
     /// Wait (bounded) until there may be something to deliver.
     pub(crate) fn wait_for_delivery(&self, timeout: Duration) {
         let status = lock(&self.0.status);
