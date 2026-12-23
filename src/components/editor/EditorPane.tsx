@@ -3,6 +3,7 @@ import { useSolution } from "../../store/solutionStore";
 import { PROFILER_TAB_ID, isFileTab } from "../../types/project";
 import ProfilerPanel from "../panels/ProfilerPanel";
 import { setActiveEditor } from "../../lib/activeEditor";
+import { releaseModel } from "../../lib/releaseModel";
 import { useSplit } from "../../store/splitStore";
 import { memo, useEffect, useState, useLayoutEffect, useRef } from "react";
 import EditorTabs from "./EditorTabs";
@@ -21,7 +22,7 @@ function EditorPane() {
     const files = fileIds ? fileIds.split("\0") : [];
     // Models survive host switches but are released when their file tab closes.
     for (const file of previousFiles.current) {
-      if (!files.includes(file)) monaco?.editor.getModel(monaco.Uri.parse(file))?.dispose();
+      if (monaco && !files.includes(file)) releaseModel(monaco, file);
     }
     previousFiles.current = files;
   }, [fileIds, monaco]);
