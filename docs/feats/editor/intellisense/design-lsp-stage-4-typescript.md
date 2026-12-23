@@ -1,10 +1,10 @@
 # Design: LSP Stage 4 — TypeScript and JavaScript through the TypeScript 7 native server
 
-[Philosophy](../../../philosophies/ide_editor/intellisense/philosophy-intellisense.md) · [Stage 1 design](design-lsp-stage-1-rust.md) · [Stage 2 design](design-lsp-stage-2-clangd.md) · [Stage 3 design](design-lsp-stage-3-csharp.md) · [Three-language plan](plan-alpha-intellisense-three-languages.md) · [Working protocol](../../../working-protocol.md)
+[Philosophy](../../../philosophies/ide_editor/intellisense/philosophy-intellisense.md) · [Stage 1 design](design-lsp-stage-1-rust.md) · [Stage 2 design](design-lsp-stage-2-clangd.md) · [Stage 3 design](design-lsp-stage-3-csharp.md) · [Qualification results](results-lsp-stage-4-qualification.md) · [Three-language plan](plan-alpha-intellisense-three-languages.md) · [Working protocol](../../../working-protocol.md)
 
 **Roadmap track:** Phase 3 language intelligence, Stage 4. See the [current roadmap](../../../roadmaps/Roadmap-v0.0.4A.md).
 
-**Status:** **Proposal for review.** Nothing here is approved, and no product code is written. The TypeScript 7 server has **not been run**: it is not on this machine, and downloading it needs the operator's approval (S4-2).
+**Status:** **Proposal, revised after qualification; for lead review.** No product code is written. The operator approved S4-2, S4-3, S4-4, S4-8 and S4-9 on 23 December 2026, and S4-1 as the initial candidate, subject to testing. The real TypeScript 7.1.2 server has since been [tested](results-lsp-stage-4-qualification.md) and passed, outside the IDE. S4-5, S4-6 and S4-7 were sent back and are **revised and open** below.
 
 **Applies to:** projects declared `typescript` or `javascript`, through a server from the user's own install.
 
@@ -16,25 +16,27 @@
 
 - Use **TypeScript 7's own language server**, `tsc --lsp --stdio`, version 7 or later, from the user's install. Craidd finds it and never installs or bundles it.
 - One new adapter serves both languages. A Tauri project runs it beside `rust-analyzer`, each with its own files.
-- Monaco's built-in TypeScript results are switched off wherever a server is in use, so nothing appears twice. With no server, Monaco gives basic help and the status chip says so.
+- Monaco's built-in TypeScript results are switched off wherever a server is in use, so nothing appears twice. With no server, Monaco keeps today's help, type errors included, with its false errors reduced.
+- Craidd watches the project's files, so Git, other editors, generators and `npm install` need no restart.
 - Craidd never runs a server from a project's `node_modules`, and turns off the server's own package downloads.
 
 ## Sources and how sure each claim is
 
-**Verified** means checked here: in Craidd's code, in package metadata, or by a command. **Source** means read in the official source at the released tag, but not run. **Docs** means stated by the project's own pages. **Unchecked** items have a verification below. Pages: [TypeScript 7.0](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) and [7.1](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/) announcements, [microsoft/TypeScript at v7.1.2](https://github.com/microsoft/TypeScript/tree/v7.1.2), [typescript-language-server](https://github.com/typescript-language-server/typescript-language-server), [vtsls](https://github.com/yioneko/vtsls).
+**Tested** means seen with the real 7.1.2 program ([results](results-lsp-stage-4-qualification.md)). **Verified** means checked in Craidd's code, in package metadata, or by a command. **Docs** means stated by the project's own pages. Pages: [TypeScript 7.0](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) and [7.1](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/) announcements, [microsoft/TypeScript at v7.1.2](https://github.com/microsoft/TypeScript/tree/v7.1.2), [typescript-language-server](https://github.com/typescript-language-server/typescript-language-server), [vtsls](https://github.com/yioneko/vtsls).
 
 | Claim | Status |
 |---|---|
 | `typescript` 7.1.2 is npm's latest (17 December 2026), Apache-2.0. It ships `tsc` only; there is no `tsserver` | **Verified** (npm metadata) |
-| The server starts with `tsc --lsp --stdio`. npm's `tsc` is a Node script that starts a native program from `@typescript/typescript-linux-x64`; that program needs no Node | Source |
-| It offers completion with resolve, hover, definition, signature help, references, symbols, incremental sync and **pull** diagnostics; `tsconfig` problems are pushed | Source |
-| It chooses the `tsconfig.json` or `jsconfig.json` for each file itself, including project references | Source |
-| On Linux it watches files only if the client supports `didChangeWatchedFiles` registration, but accepts that notification from any client | Source |
-| It runs `npm install` to fetch type packages unless `automaticTypeAcquisition` is off | Source |
-| It can run programs a project names ("content mappers") only when the client sets `runExternalCode`, which is off by default | Source, Docs |
-| It aims to check code as 6.0 does, but rejects options 6.0 deprecated, such as `target: es5`, `baseUrl` and `moduleResolution: node` | Docs |
-| Its speed, memory, stability in Craidd, and whether it writes any files | **Unchecked** (V-T1, V-T2, V-T8) |
-| Baseline: `tsserver` 6.0.2 on a copy of Craidd's `src` gave a first hover in 0.73–0.79 s, that file's diagnostics by 0.86–0.89 s, and used 421 MB. The copy held most, not all, of the type packages (351 files loaded) | **Verified** (two runs from memory-backed `/tmp`, on a busy machine) |
+| The server starts with `tsc --lsp --stdio`. npm's `tsc` is a Node script that starts a native program from `@typescript/typescript-linux-x64`; that program needs no Node | **Tested** |
+| It offers completion with resolve, hover, definition, signature help, references, symbols, incremental sync and **pull** diagnostics; `tsconfig` problems are pushed | **Tested**, except symbols |
+| It chooses the `tsconfig.json` or `jsconfig.json` for each file itself, including project references | **Tested** |
+| On Linux it watches files only if the client supports `didChangeWatchedFiles` registration, but accepts that notification from any client | **Tested** |
+| It runs `npm install` to fetch type packages unless `automaticTypeAcquisition` is off in the settings Craidd returns | **Tested** |
+| It can run programs a project names ("content mappers") only when the client sets `runExternalCode`, which is off by default | Docs and source; not tested |
+| It aims to check code as 6.0 does, but rejects options 6.0 deprecated, such as `target: es5`, `baseUrl` and `moduleResolution: node` | Docs; the rejections are **Tested** |
+| On Craidd's source, the first hover takes 35 ms and memory is 106 MB, against 634 ms and 411 MB for `tsserver` 6.0.2 | **Tested** |
+| It writes no files and works without a network, with downloads off | **Tested** |
+| Its behaviour inside Craidd | **Unchecked** (V-T1) |
 
 ---
 
@@ -51,13 +53,14 @@
 
 **Recommendation: TypeScript 7 native.** It is one process with no Node dependency, it fits the shared client's pull path, and it does not run project code by default.
 
-**The cost is version mismatch.** Craidd itself is on 6.0.3, the wizard creates `~5.8.3` projects, and many users are on 5.x or 6.x. The editor would then check with 7.x while the build uses the project's version. Microsoft states 7 is compatible with 6.0 apart from the removed options and some JavaScript inference. Neither Craidd's nor the wizard's `tsconfig.json` uses a removed option (**Verified**). Craidd handles the mismatch openly:
+**The cost is version mismatch.** Craidd itself is on 6.0.3, the wizard creates `~5.8.3` projects, and many users are on 5.x or 6.x. The editor would then check with 7.x while the build uses the project's version. Microsoft states 7 is compatible with 6.0 apart from the removed options and some JavaScript inference. Neither Craidd's nor the wizard's `tsconfig.json` uses a removed option (**Tested**), but a new wizard project still shows one false error, on `import './style.css'`; the template needs a `vite-env.d.ts`. Craidd handles the mismatch openly:
 
 - It reads the version in `node_modules/typescript/package.json`, without running anything. If the major version differs, the chip's hover says "Editor: TypeScript 7.1.2. This project builds with 5.8.3."
-- `tsconfig` errors from the server are shown as they arrive, so a removed option is visible and not a silent failure.
+- `tsconfig` errors from the server are shown as they arrive. Its text says to remove the option, which is wrong for a 5.x build, so when versions differ Craidd adds: "TypeScript 7 no longer supports this option. Your build is not affected."
+- `baseUrl` is the serious case: without `paths`, every import that relies on it is falsely reported missing. The chip then says so. Craidd does not rewrite `tsconfig.json`.
 - Vue, Svelte, Astro, MDX and Angular templates are outside this stage.
 
-`typescript-language-server` is the fallback choice if V-T1 fails or exact version matching is required. It would be a second implementation behind the same adapter, not a rewrite. vtsls is not recommended: it adds a third-party layer and an older TypeScript.
+`typescript-language-server` remains the choice if exact version matching is later required. It would be a second implementation behind the same adapter, not a rewrite. vtsls is not recommended: it adds a third-party layer and an older TypeScript.
 
 ---
 
@@ -91,33 +94,66 @@
 
 The id matters: the server uses it before the file name to decide whether JSX is allowed. JavaScript errors follow `checkJs`, as in other editors.
 
-**Before `npm install`** every import is unresolved. If `package.json` lists dependencies and no `node_modules` exists between the project and the solution root, diagnostics are marked provisional, as for a missing compilation database, and the chip says "Run npm install, then ↻ Restart".
+**Before `npm install`** every import is unresolved. If `package.json` lists dependencies and no `node_modules` exists between the project and the solution root, diagnostics are marked provisional, as for a missing compilation database, and the chip says "Run npm install". Results then correct themselves.
 
-**Files changed outside the editor.** The server will not watch files on Linux unless Craidd offers to. Craidd sends `didChangeWatchedFiles` for files it saves, creates, renames or deletes. When its window regains focus, it also compares the timestamps of the config files and of source files under the root (skipping `node_modules` and build folders, with a fixed limit) and reports differences. Anything else, such as a branch switch in Craidd's own terminal or a fresh `npm install`, needs ↻ Restart. A real watcher is the deferred decision R-5, not reopened here.
+### Files changed outside the editor
+
+The server does not watch files on Linux, so Craidd must tell it. A check on focus alone misses the most common case: Git or a generator run in **Craidd's own terminal**, where the window never loses focus. So this **reopens R-5** with a small native watcher:
+
+- **What it watches:** folders under the server root, through Linux's inotify, using the `libc` crate Craidd already has. It skips `.git`, build folders and the contents of `node_modules`.
+- **`npm install`:** it watches only `node_modules` itself and its lock file, then reports the folder as created. That single report also refreshes packages updated in place; reporting the lock file does not.
+- **Batching:** changes are sent together after 0.15 s of quiet. A 2,000-file branch switch gave correct results in 0.7 s.
+- **Limits:** at most 8,192 folders per root (◇). Over that, folders ignored by Git are skipped. If it is still over, or Linux refuses, Craidd falls back to checking timestamps on focus and after a terminal command or build ends, and the chip says so.
+- **Lost events:** if the event queue overflows, Craidd rescans timestamps.
+- **Sharing:** one watcher per root for the whole app, passing changes to each window's own server.
+
+Known limits: code generated inside `node_modules` (Prisma, for example) and changes made by another machine on a shared folder can still need ↻ Restart. Only the TypeScript adapter uses the watcher at first. It could later settle clangd's open S2-7.
 
 ---
 
 ## Monaco's built-in TypeScript support
 
-Today Monaco's worker (TypeScript 5.9.3) answers for every `.ts` and `.js` file. Craidd never configures it. It sees only open files, so it can report false "cannot find module" errors. Left on, it would duplicate every server result.
+Today Monaco's worker (TypeScript 5.9.3) answers for every `.ts` and `.js` file. Craidd never configures it. It sees only open files, and on 42 of Craidd's own error-free files it showed errors in 37. Left on, it would duplicate every server result.
 
 Monaco registers those features **once**, when the first file of the language opens, so they cannot be switched per file later. Therefore:
 
 - At startup Craidd turns off all of Monaco's own TypeScript and JavaScript features except formatting, which nothing else provides and which runs only on request.
-- Craidd registers a **basic-help fallback** that calls the same worker, but only for a document that has no server.
+- Craidd registers a **fallback** that calls the same worker, but only for a document that has no server.
 
 | Document state | Who answers | Chip |
 |---|---|---|
 | Server running | Server only | `typescript`, ready |
 | Server starting | Nobody yet, so results do not change source midway | Starting |
-| No server, too old, failed or stopped | Monaco: completion, hover, definition and signature help within open files; **syntax errors only** | The reason, plus "basic help only" |
+| No server, too old, failed or stopped | Monaco, as today: completion, hover, definition, signature help, syntax **and type errors**, from open files | The reason, plus "limited to open files" |
 | File in no TypeScript or JavaScript project, or `CRAIDD_LSP=0` | Monaco, as above | None, as today |
 
-When a server takes over a document, its fallback markers are cleared first. The worker starts only on its first request, so a session that never formats or needs the fallback should not pay for it (V-T4). Highlighting other uses of a word falls back to Monaco's plain text match beside a server. Monaco's rename and quick fixes edit open files only, so they stay available only in documents without a server (S4-7).
+When a server takes over a document, its fallback markers are cleared first. The worker starts only on its first request, so a session that never formats or needs the fallback should not pay for it (V-T3). Highlighting other uses of a word falls back to Monaco's plain text match beside a server.
+
+**Fewer false errors in the fallback.** Craidd sets Monaco's JSX and module options, which are simply missing today, and hides errors that only mean "I cannot see that module" (TS2307, 2792, 2875, 2347, 2503, 7016, 2882, 2580, 2582, 2591, 2686). That took the false errors from 37 files to 5, and all six real mistakes in a test file were still reported. A real misspelt import is hidden too; the chip's "limited to open files" covers that.
+
+## Rename and quick fixes
+
+An edit is **unsafe** if it can change a file wrongly, or leave another file broken, without the user seeing it.
+
+| | No server (Monaco) | Server |
+|---|---|---|
+| **Rename** | **Off.** It misses unopened files, and even a local name can silently rename an object's property | Practical: complete across unopened and unsaved files, in 2–37 ms on Craidd |
+| **Quick fixes** | Kept when every edit is in the current file. Others are **hidden**: Monaco writes edits meant for another file into the current one | Practical: complete edits, and no server commands to run |
+
+**Quick fixes for January:** offer the server's fixes whose edits all fall in the current document. They apply as one undo step, after a version check, as completions do today. About 250 lines.
+
+**Rename as a separate slice, after the five features work in the IDE.** About 900 lines, because Craidd has no way to edit many files at once. It needs to:
+
+1. check the new name, since the server accepts invalid ones, and refuse names declared outside the solution;
+2. show the affected files and number of edits first, and say that files outside any loaded project are not covered;
+3. refuse the whole rename, naming the file, if any target is read-only, outside the solution, reached through an escaping symlink, or unsaved in another linked window;
+4. edit open files through Monaco, so undo works and nothing is saved for the user;
+5. for unopened files, compare the contents with what was read when the rename was requested, prepare every new file, then replace them, restoring the originals if one fails;
+6. tell the user plainly that undo covers open files only, and offer to revert the others.
 
 ## Linked windows
 
-The registry is already per window, so this needs no new mechanism. Two windows on one project run two servers with separate documents and diagnostics. A parked window keeps its server, closing one stops only its own process tree, and ↻ Restart affects one window. The cost is memory, measured in V-T3.
+The registry is already per window, so this needs no new mechanism. Two windows on one project run two servers with separate documents and diagnostics. A parked window keeps its server, closing one stops only its own process tree, and ↻ Restart affects one window. The cost is memory: about 110 MB per window on Craidd's source.
 
 ---
 
@@ -127,16 +163,19 @@ The registry is already per window, so this needs no new mechanism. Two windows 
 
 | Shared gap | Change | Size, with tests |
 |---|---|---|
-| The server sends `client/registerCapability` for configuration changes without asking whether Craidd supports it. Craidd answers with an error; by the source, the server only logs that | Accept that one registration; still refuse others | 40 lines |
+| Craidd sends `shutdown` and `exit` with `params: null`. This server refuses both, so each stop would take 2 seconds and end in a kill | Leave `params` out when there are none. This changes what Rust and clangd receive, so recheck both | 20 lines |
+| The server registers for configuration changes without asking whether Craidd supports it. Refusing is harmless but logs an error each start | Accept that one registration; still refuse others | 40 |
 | `workspace/configuration` returns one section, equal to the init options. This server asks for four: `js/ts`, `typescript`, `javascript`, `editor` | Keep settings apart from init options, keyed by section. Rust and clangd replies must not change by a byte | 100 |
-| `workspace/didChangeWatchedFiles` is never sent | Send it on Craidd's file operations and the focus check | 250 |
+| `workspace/didChangeWatchedFiles` is never sent | The watcher, its focus fallback, and sending | 650 |
 | Every completion item from this server carries `data`, so Craidd's safe-accept path would take all of them and offer none with several cursors | Let the adapter say which items need it: here, those with an import or other extra edit | 60 |
 | Only `Cargo.toml` edits trigger a project re-check | Ask the adapter about `tsconfig*.json`, `jsconfig.json`, `package.json` and workspace files | 60 |
 | `ProjectRef` has no solution root | Add it | 30 |
 | **New:** `typescript_adapter.rs`, catalog and discovery | Adapter for both languages | 850 |
-| **New:** Monaco switch-off and fallback, extension list | Frontend | 400 |
+| **New:** Monaco switch-off and fallback, extension list | Frontend | 450 |
+| **New:** quick fixes within one file | Frontend, plus the request | 250 |
+| Wizard template: `vite-env.d.ts` | One file and a test | 10 |
 
-About **1,800 lines**, half of them tests. No new crate or npm dependency.
+About **2,500 lines**, half of them tests; rename would add about 900. No new crate or npm dependency.
 
 ## Provisioning and packaging
 
@@ -144,7 +183,7 @@ About **1,800 lines**, half of them tests. No new crate or npm dependency.
 |---|---|
 | What Craidd ships | Nothing new. `.deb` and `.rpm` contents, size and dependencies are unchanged |
 | What the user installs | TypeScript 7, for example with `npm install -g typescript`. This also changes their global `tsc`; a separate folder plus the Preferences path avoids that. Arch's package is still 6.0.3 (**Verified**); other distributions are Unchecked |
-| Offline | Works once installed, subject to V-T8 |
+| Offline | Works once installed (**Tested**) |
 | If Craidd bundled it instead | About 31 MB more unpacked per package, an Apache-2.0 licence and notice to carry, and Craidd owning its updates. It also breaks the working protocol's "No bundling of tools" |
 
 **Recommendation: do not bundle.** The missing-server message must therefore name the exact command and the Preferences setting. Craidd shows the command and never runs it.
@@ -159,39 +198,38 @@ About **1,800 lines**, half of them tests. No new crate or npm dependency.
 
 ## Verification
 
+The [qualification](results-lsp-stage-4-qualification.md) settled the server questions. These need the adapter and the real IDE:
+
 | # | Question | Feeds |
 |---|---|---|
-| V-T1 | Does the 7.1.2 server start and stay up under Craidd's client, with all five features? | S4-1 |
-| V-T2 | Memory and time to first result on Craidd's source, against the 421 MB and 0.8 s baseline | S4-1 |
-| V-T3 | Two windows on one project: isolation, closing one, restart, memory | Acceptance |
-| V-T4 | No duplicate results in any document state; does the worker stay unstarted while a server is used? | S4-6 |
-| V-T5 | Tauri project: both servers at once, and which documents each received | Acceptance |
-| V-T6 | Changes made in the editor, on focus, and by `npm install` while running | S4-5 |
-| V-T7 | Definition into TypeScript's own library files: a real path or a virtual one Craidd cannot open? | Definition |
-| V-T8 | Does the server write files or use the network with downloads off? | Trust, offline |
-| V-T9 | A 5.x project with a removed option: what does the user see? | S4-1 |
+| V-T1 | All five features in the real IDE on the three projects, with memory and time to first result | Acceptance |
+| V-T2 | Two linked windows: isolation, closing one, restart, one watcher feeding both | Acceptance |
+| V-T3 | No duplicate results in any document state; does Monaco's worker stay unstarted beside a server? | S4-6 |
+| V-T4 | The watcher in Craidd: a Git switch in its own terminal, queue overflow, the folder limit, a shared folder | S4-5 |
+| V-T5 | Rust and C++ after the shared shutdown and settings changes | No regression |
+| V-T6 | First open from a slow disk | Performance claim |
 
 ## Not in Stage 4
 
-Bundling or installing TypeScript; rename, code actions and formatting through the server; Vue, Svelte, Astro, MDX and Angular templates; ESLint; servers from `node_modules`; a native file watcher; automatic restart.
+Bundling or installing TypeScript; quick fixes that touch other files; formatting through the server; Vue, Svelte, Astro, MDX and Angular templates; ESLint; servers from `node_modules`; automatic restart. Rename waits for S4-7.
 
 ---
 
 ## Decisions for the operator
 
-All are open.
+**Settled on 23 December 2026:** S4-2 (test downloads), S4-3 (user-installed, not bundled), S4-4 (never run a project's own server), S4-8 (automatic type downloads off) and S4-9 (experimental, with Rust's on/off treatment), all as proposed.
 
-1. **S4-1. Server.** TypeScript 7 native only, or also `typescript-language-server` for projects on 5.x and 6.x? Recommend **native only first**, with the version difference shown. Revisit after V-T1, V-T2 and V-T9.
-2. **S4-2. Download for testing.** The next leg cannot test without it. Recommend **approving** two downloads from npm's registry: `typescript` 7.1.2 with its Linux package (35 MB installed), and the wizard project's own dependencies (size not measured). Both go into a scratch folder with install scripts off; the global `tsc` stays 6.0.2.
-3. **S4-3. Provisioning.** User-installed or bundled? Recommend **user-installed**, keeping the no-bundling rule.
-4. **S4-4. Project servers.** May Craidd run a server from a project's `node_modules`? Recommend **no**. Reading its version number is allowed.
-5. **S4-5. File changes.** Craidd's own file operations plus a check on focus, or a real watcher now? Recommend **the first**, with ↻ Restart as the named limit.
-6. **S4-6. No server.** Monaco's basic help with a clear label, or nothing? Recommend **basic help, syntax errors only**. This is less than today: projects without a server lose Monaco's type errors, some of which are false.
-7. **S4-7. Monaco's rename and quick fixes.** Keep them beside a server? Recommend **off for server-backed documents**, because they change open files only and can leave the rest of the project broken. Users lose rename there until a later stage.
-8. **S4-8. Automatic type downloads.** Recommend **off**, with no setting in this stage. Plain JavaScript projects get weaker results for packages without types.
-9. **S4-9. Claim and default.** Recommend **"experimental"**, with the same on/off treatment as Rust. Stage 1 decision 61 is still unapproved, and nothing here depends on it.
+**Open:**
+
+1. **S4-1. Server.** Approved as the candidate, subject to testing, which it passed. Recommend **confirming TypeScript 7 as the only server for January**. The accepted cost: projects on 5.x that use `baseUrl` see false import errors.
+2. **S4-5. File changes (reopens R-5).** Recommend the **native watcher with a focus check as backup**, at about 650 lines, 400 more than the first proposal. The cheaper choice is the focus check alone, which misses Git and generators run in Craidd's own terminal.
+3. **S4-6. No server.** Recommend **keeping today's help, type errors included**, with the missing options set and unseen-module errors hidden.
+4. **S4-7a. Monaco's rename.** Recommend **off everywhere**, because it is unsafe even for local names. Until S4-7c ships, TypeScript files have no rename.
+5. **S4-7b. Quick fixes.** Recommend **server-backed fixes within the current file for January**, and the same limit on Monaco's without a server.
+6. **S4-7c. Server-backed rename.** Recommend **yes, as its own slice after the five features pass in the IDE**, for January only if time allows.
+7. **S4-10. Wizard template.** Recommend **adding `src/vite-env.d.ts`**, so new projects start without a false error.
 
 ---
 
-*Last updated: 23 December 2026 (Stage 4 proposal, for lead review). Author: ShinkuKira21*
+*Last updated: 23 December 2026 (Stage 4 proposal, revised after qualification, for lead review). Author: ShinkuKira21*
 *This document is a design.*
