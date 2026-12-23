@@ -96,6 +96,7 @@ test("Monaco's own features are off except formatting, rename included, and unse
     assert.equal(defaults.options.jsx, 4);
     assert.deepEqual(defaults.diag, { noSemanticValidation: false, diagnosticCodesToIgnore: UNSEEN_MODULE_CODES });
   }
+  assert.ok([2307, 2688].every((code) => UNSEEN_MODULE_CODES.includes(code)), "a missing module or `reference types` package is only unseen");
   assert.equal("typescript:Rename" in providers || "javascript:Rename" in providers, false);
 });
 

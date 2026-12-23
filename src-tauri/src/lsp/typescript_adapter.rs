@@ -19,7 +19,6 @@ use super::adapter::{DiagnosticNote, LanguageAdapter, ProjectRef, Provisional, R
 pub(crate) const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 /// ◇ Largest `package.json` read.
 const MANIFEST_MAX_BYTES: u64 = 4 * 1024 * 1024;
-const REMOVED_OPTION: &str = "TypeScript 7 no longer supports this option. Your build is not affected.";
 
 /// The `didOpen` id. It matters: the server uses it before the file name to
 /// decide whether JSX is allowed.
@@ -90,7 +89,40 @@ fn project_version(folder: &Path, solution: &Path) -> Option<String> {
         .find_map(|dir| read_json(&dir.join("node_modules/typescript/package.json"))?.get("version")?.as_str().map(String::from))
 }
 
-fn major(version: &str) -> Option<&str> { version.split('.').next() }
+/// The TypeScript range the nearest `package.json` that names one asks for.
+fn asked_version(folder: &Path, solution: &Path) -> Option<String> {
+    upward(folder, solution).iter().find_map(|dir| {
+        let package = read_json(&dir.join("package.json"))?;
+        ["devDependencies", "dependencies"].iter().find_map(|key| package.get(key)?.get("typescript")?.as_str().map(String::from))
+    })
+}
+
+/// The major of a version or a plain range (`5.8.3`, `~5.8.3`, `^5`, `5.x`).
+/// A range that can mean several, or a tag, is not guessed.
+fn major(version: &str) -> Option<u32> {
+    let plain = version.trim().trim_start_matches(['~', '^', '=', 'v']);
+    if plain.contains([' ', '|']) { return None; }
+    plain.split(['.', '-']).next()?.parse().ok()
+}
+
+/// What to add to the server's errors about options only older versions have.
+/// The build is spoken for only when the project says what it builds with.
+fn removed_options(editor: &str, installed: Option<&str>, asked: Option<&str>) -> (Option<String>, Vec<DiagnosticNote>) {
+    let known = installed.or(asked).filter(|v| major(v).is_some());
+    if known.is_some_and(|v| major(v) == major(editor)) { return (None, vec![]); }
+    let (note, build) = match (installed, known) {
+        (Some(own), _) => (Some(format!("Editor: TypeScript {editor}. This project builds with {own}.")), "Your build is not affected.".to_string()),
+        (None, Some(asked)) => (Some(format!("Editor: TypeScript {editor}. This project asks for {asked}, which is not installed.")),
+            format!("package.json asks for TypeScript {asked}, so your build is not affected.")),
+        (None, None) => (None, "If your build uses an older TypeScript, it can still support this.".into()),
+    };
+    (note, vec![
+        DiagnosticNote { codes: &["5102", "5108"], contains: "", append: format!("TypeScript 7 no longer supports this option. {build}"), chip: None },
+        // Without `paths`, every import that relies on `baseUrl` is falsely reported missing.
+        DiagnosticNote { codes: &["5102"], contains: "'baseUrl'", append: String::new(),
+            chip: Some(format!("TypeScript 7 ignores this project's baseUrl, so imports that rely on it can show as missing. {build}")) },
+    ])
+}
 
 /// The install command for the package manager whose lock file is there.
 fn install_command(dirs: &[&Path]) -> &'static str {
@@ -181,15 +213,9 @@ impl LanguageAdapter for TypeScriptAdapter {
         if let Some(why) = inside_solution(&program, solution) { return Err(ResolveNote(why)); }
         let version = self.version_of(&program).map_err(|why| ResolveNote(format!("{} ({})", why, launcher.display())))?;
 
-        let mut notes = vec![];
-        let mut diagnostic_notes = vec![];
-        if let Some(own) = project_version(&project.folder, solution).filter(|own| major(own) != major(&version)) {
-            notes.push(format!("Editor: TypeScript {version}. This project builds with {own}."));
-            diagnostic_notes.push(DiagnosticNote { codes: &["5102", "5108"], contains: "", append: REMOVED_OPTION, chip: None });
-            // Without `paths`, every import that relies on `baseUrl` is falsely reported missing.
-            diagnostic_notes.push(DiagnosticNote { codes: &["5102"], contains: "'baseUrl'", append: "",
-                chip: Some("TypeScript 7 ignores this project's baseUrl, so imports that rely on it can show as missing. Your build is not affected.") });
-        }
+        let (note, diagnostic_notes) = removed_options(&version, project_version(&project.folder, solution).as_deref(),
+            asked_version(&project.folder, solution).as_deref());
+        let notes = note.into_iter().collect();
         Ok(ServerContext {
             implementation: ToolRef { path: program, version },
             args: vec!["--lsp".into(), "--stdio".into()],
@@ -382,12 +408,25 @@ mod tests {
         let tools = dir("mismatch-tools");
         let adapter = adapter("typescript", &install(&tools.0), "Version 7.1.2");
         let resolve = || adapter.resolve(&project(&ws.0.join("app"), &ws.0)).unwrap();
-        assert!(resolve().notes.is_empty() && resolve().diagnostic_notes.is_empty());
+        // Nothing says what the build uses: the option is explained, the build is not spoken for.
+        let context = resolve();
+        assert!(context.notes.is_empty());
+        for text in [Some(&context.diagnostic_notes[0].append), context.diagnostic_notes[1].chip.as_ref()] {
+            assert!(text.unwrap().ends_with("If your build uses an older TypeScript, it can still support this."), "{text:?}");
+        }
+        for (range, known) in [("~5.8.3", true), ("^5", true), ("5.x", true), ("latest", false), (">=4 <8", false), ("^5 || ^7", false), ("workspace:*", false)] {
+            write(ws.0.join("package.json"), &json!({ "devDependencies": { "typescript": range } }).to_string());
+            let context = resolve();
+            assert_eq!(context.diagnostic_notes[1].chip.as_ref().unwrap().ends_with(&format!("package.json asks for TypeScript {range}, so your build is not affected.")), known, "{range}");
+            assert_eq!(context.notes, if known { vec![format!("Editor: TypeScript 7.1.2. This project asks for {range}, which is not installed.")] } else { vec![] });
+        }
+        write(ws.0.join("package.json"), r#"{"dependencies":{"typescript":"^7.0.0"}}"#);
+        assert!(resolve().diagnostic_notes.is_empty(), "the build rejects the option too");
         write(ws.0.join("node_modules/typescript/package.json"), r#"{"name":"typescript","version":"5.8.3"}"#);
         let context = resolve();
         assert_eq!(context.notes, ["Editor: TypeScript 7.1.2. This project builds with 5.8.3."]);
-        assert_eq!(context.diagnostic_notes[0].append, REMOVED_OPTION);
-        assert!(context.diagnostic_notes[1].chip.unwrap().contains("baseUrl"));
+        assert_eq!(context.diagnostic_notes[0].append, "TypeScript 7 no longer supports this option. Your build is not affected.");
+        assert!(context.diagnostic_notes[1].chip.as_ref().unwrap().contains("baseUrl"));
         write(ws.0.join("node_modules/typescript/package.json"), r#"{"name":"typescript","version":"7.0.0"}"#);
         assert!(resolve().notes.is_empty() && resolve().diagnostic_notes.is_empty());
     }

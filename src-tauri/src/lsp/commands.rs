@@ -819,7 +819,7 @@ mod tests {
             notes: vec![], status: StatusRecord::new(1), via_symlink: false,
             provisional: Some(super::super::adapter::Provisional { missing: "m".into(), consequence: "c".into(), fix: "f".into() }),
             superseded: vec![7], owned_accept_key: Some("autoImport"),
-            diagnostic_notes: vec![super::super::adapter::DiagnosticNote { codes: &["1"], contains: "x", append: "a", chip: None }],
+            diagnostic_notes: vec![super::super::adapter::DiagnosticNote { codes: &["1"], contains: "x", append: "a".into(), chip: None }],
         };
         let provisional = serde_json::to_value(&routed).unwrap()["provisional"].clone();
         assert_eq!(provisional, serde_json::json!({"missing": "m", "consequence": "c", "fix": "f"}));
