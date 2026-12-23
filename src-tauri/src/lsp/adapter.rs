@@ -33,6 +33,10 @@ pub(crate) struct ServerContext {
     pub root: PathBuf,
     pub projects: Vec<ProjectRef>,
     pub init_options: Value,
+    /// Answers to `workspace/configuration` by section, for a server whose
+    /// settings are not its init options. `None` answers `section` with the
+    /// init options, as rust-analyzer and clangd need.
+    pub settings: Option<Value>,
     pub env: Vec<(String, String)>,
     /// The `didOpen` language id when the adapter has no per-file rule.
     pub lsp_language_id: &'static str,
@@ -124,7 +128,10 @@ impl ServerContext {
             program: self.implementation.path.clone(),
             version: self.implementation.version.clone(),
             root: self.root.clone(),
-            configuration: configuration_identity(&self.init_options, &self.args, &self.env),
+            configuration: match &self.settings {
+                None => configuration_identity(&self.init_options, &self.args, &self.env),
+                Some(settings) => configuration_identity(&serde_json::json!([self.init_options, settings]), &self.args, &self.env),
+            },
         }
     }
 
@@ -144,7 +151,7 @@ impl ServerContext {
             env: self.env.clone(),
             root_uri: file_uri(&self.root),
             workspace_name: self.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-            configuration: serde_json::json!({ section: self.init_options }),
+            configuration: self.settings.clone().unwrap_or_else(|| serde_json::json!({ section: self.init_options })),
             init_options: self.init_options.clone(),
             // F3 (DA-15): Craidd owns completion acceptance, so lazy additionalTextEdits are declared and resolved by Craidd.
             lazy_additional_edits: true,
@@ -161,7 +168,7 @@ mod tests {
 
     fn context(path: &str, version: &str, root: &str, options: Value) -> ServerContext {
         ServerContext { implementation: ToolRef { path: path.into(), version: version.into() }, args: vec![], root: root.into(),
-            projects: vec![], init_options: options, env: vec![], lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
+            projects: vec![], init_options: options, settings: None, env: vec![], lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
     }
 
     #[test]
@@ -186,6 +193,20 @@ mod tests {
         notes.notes = vec!["unrelated".into()];
         notes.launch_lines = vec!["unrelated".into()];
         assert_eq!(args.identity(), notes.identity(), "notes and Output lines are not configuration");
+    }
+
+    #[test]
+    fn settings_replace_the_single_section_and_are_part_of_the_identity() {
+        let base = context("/bin/s", "1", "/ws", json!({"a": 1}));
+        assert_eq!(base.own_launch_spec().configuration.to_string(), r#"{"rust-analyzer":{"a":1}}"#);
+        let mut split = base.clone();
+        split.settings = Some(json!({"js/ts": {"x": 1}, "editor": {}}));
+        assert_eq!(split.own_launch_spec().configuration, json!({"js/ts": {"x": 1}, "editor": {}}));
+        assert_eq!(split.own_launch_spec().init_options, json!({"a": 1}), "init options stay apart");
+        assert_ne!(base.identity(), split.identity());
+        let mut other = split.clone();
+        other.settings = Some(json!({"js/ts": {"x": 2}, "editor": {}}));
+        assert_ne!(split.identity(), other.identity());
     }
 
     #[test]

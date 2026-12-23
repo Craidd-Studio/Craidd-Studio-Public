@@ -96,6 +96,14 @@ impl Fake {
             self.send(json!({"jsonrpc":"2.0","id":1004,"method":"window/showMessageRequest","params":{"type":2,"message":"pick one","actions":[{"title":"A"}]}}));
             self.send(json!({"jsonrpc":"2.0","id":1005,"method":"custom/unknown"}));
         }
+        if self.has("registers") {
+            self.send(json!({"jsonrpc":"2.0","id":2001,"method":"client/registerCapability","params":{"registrations":[{"id":"typescript-config-watch-id","method":"workspace/didChangeConfiguration"}]}}));
+            self.send(json!({"jsonrpc":"2.0","id":2002,"method":"client/registerCapability","params":{"registrations":[{"id":"w","method":"workspace/didChangeWatchedFiles"}]}}));
+        }
+        if let Some(sections) = self.value("configuration").map(String::from) {
+            let items: Vec<Value> = sections.split('+').map(|s| if s == "*" { json!({}) } else { json!({"section": s}) }).collect();
+            self.send(json!({"jsonrpc":"2.0","id":3001,"method":"workspace/configuration","params":{"items":items}}));
+        }
         if let Some(count) = self.value("flood").and_then(|n| n.parse::<usize>().ok()) {
             for n in 0..count {
                 self.send(json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
@@ -141,6 +149,8 @@ fn fake_lsp_server_entry() {
     let limits = FrameLimits { max_body: 1 << 26, max_header_line: Some(8192) };
     while let Ok(Some(body)) = read_frame(&mut input, limits) {
         let message: Value = serde_json::from_slice(&body).unwrap();
+        // As TypeScript 7 does: `params` may be absent, never null.
+        if fake.has("strict_params") && message.get("params").is_some_and(Value::is_null) { continue; }
         let id = message.get("id").cloned();
         let method = message.get("method").and_then(Value::as_str).map(String::from);
         match (method.as_deref(), id) {

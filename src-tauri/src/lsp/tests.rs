@@ -108,6 +108,55 @@ fn server_requests_are_answered_by_the_backend_alone() {
 }
 
 #[test]
+fn a_server_that_refuses_null_params_still_stops_gracefully() {
+    // Long waits: a refused `shutdown` or `exit` would use one up and be plain to see.
+    let waits = Limits { shutdown_wait: Duration::from_secs(6), exit_wait: Duration::from_secs(6), ..limits() };
+    let session = Session::start(spec("strict_params"), waits, 1);
+    assert!(session.wait_until(WAIT, |s| s.phase == Phase::Ready));
+    let started = Instant::now();
+    session.stop();
+    assert_clean_end(&session, Phase::Exited, "stopped");
+    assert!(started.elapsed() < Duration::from_secs(5), "took {:?}", started.elapsed());
+}
+
+#[test]
+fn the_settings_registration_is_accepted_and_any_other_refused() {
+    let session = ready("registers");
+    let replied = |id: &str| session.logs().0.into_iter().find(|l| l.text.starts_with("reply ") && l.text.contains(id)).map(|l| l.text);
+    assert!(eventually(|| replied("2001").is_some() && replied("2002").is_some()));
+    assert_eq!(replied("2001").unwrap(), r#"reply {"id":2001,"jsonrpc":"2.0","result":null}"#);
+    assert!(replied("2002").unwrap().contains("error"));
+    assert_eq!(session.counters().capability_gaps, 1);
+    session.stop();
+    assert_clean_end(&session, Phase::Exited, "stopped");
+}
+
+const RUST_REPLY: &str = r#"reply {"id":3001,"jsonrpc":"2.0","result":[{"cargo":{"targetDir":true},"files":{"watcher":"server"}},{"targetDir":true},null,{"rust-analyzer":{"cargo":{"targetDir":true},"files":{"watcher":"server"}}}]}"#;
+
+/// The bytes each server receives for its settings, frozen from the code before Stage 4 split settings from init
+/// options. A change here is a change to what rust-analyzer or clangd is told.
+#[test]
+fn stage_4_rust_analyzer_and_clangd_settings_replies_are_unchanged() {
+    let reply = |context: ServerContext, sections: &str| {
+        let own = context.own_launch_spec();
+        let mut spec = spec(&format!("configuration={sections}"));
+        (spec.configuration, spec.root_uri, spec.init_options) = (own.configuration, own.root_uri, own.init_options);
+        let session = Session::start(spec, limits(), 1);
+        assert!(eventually(|| log_text(&session, "reply ").is_some()));
+        let text = log_text(&session, "reply ").unwrap();
+        session.stop();
+        assert_clean_end(&session, Phase::Exited, "stopped");
+        text
+    };
+    let context = |section: &'static str, init_options: Value| ServerContext {
+        implementation: ToolRef { path: "/s".into(), version: "1".into() }, args: vec![], root: "/ws".into(), projects: vec![], init_options,
+        settings: None, env: vec![], lsp_language_id: "x", section, experimental: Value::Null, reload_method: None, manifests: None,
+        notes: vec![], launch_lines: vec![], provisional: None };
+    assert_eq!(reply(context("rust-analyzer", super::rust_adapter::default_init_options()), "rust-analyzer+rust-analyzer.cargo+typescript+*"), RUST_REPLY);
+    assert_eq!(reply(context("clangd", json!({})), "clangd+rust-analyzer+*"), r#"reply {"id":3001,"jsonrpc":"2.0","result":[{},null,{"clangd":{}}]}"#);
+}
+
+#[test]
 fn a_stalled_consumer_never_stalls_the_server_or_loses_replaceable_state() {
     let session = ready("flood=4000");
     // No batch is taken while the server floods; the reader must keep draining.
@@ -259,7 +308,7 @@ fn every_terminal_cause_leaves_the_same_invariants() {
 fn context(script: &str, root: &str) -> ServerContext {
     let (program, args, env) = fake_server::command(script);
     ServerContext { implementation: ToolRef { path: program, version: "fake".into() }, args, root: root.into(),
-        projects: vec![], init_options: json!({}), env, lsp_language_id: "rust", section: "rust-analyzer", experimental: json!({}), reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
+        projects: vec![], init_options: json!({}), settings: None, env, lsp_language_id: "rust", section: "rust-analyzer", experimental: json!({}), reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
 }
 
 #[test]

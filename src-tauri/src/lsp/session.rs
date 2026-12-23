@@ -557,6 +557,8 @@ impl Session {
                 if pulled { lock(&self.0.counters).refreshes += 1; self.0.changed.notify_all(); }
                 Ok(Value::Null)
             }
+            // Nothing to do later: Craidd's settings for a server never change while it runs.
+            "client/registerCapability" | "client/unregisterCapability" if protocol::only_settings_registration(params) => Ok(Value::Null),
             "client/registerCapability" | "client/unregisterCapability" => {
                 lock(&self.0.counters).capability_gaps += 1;
                 lock(&self.0.logs).push(LogLine { source: LogSource::Log, severity: 2,
