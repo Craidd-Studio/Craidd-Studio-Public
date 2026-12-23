@@ -339,6 +339,7 @@ export function useLinkedWindows(selector){return selector?selector(store.getSta
 export async function previewLinkedAction(){} export async function startLinkedAction(){} export async function stopLinkedAction(){}
 export async function dispatchLinkedWindowCommand(){};`);
 const toolbarURL = await load("../src/components/layout/Toolbar.tsx", {
+  "../../lib/confirmAction": url("export const confirmAction=async()=>false;"),
   react:import.meta.resolve("react"),"react/jsx-runtime":import.meta.resolve("react/jsx-runtime"),
   "../../store/solutionStore":snapshotFacade(solution,"useSolution"),
   "../../store/buildStore":build,"../../store/debugStore":debugSnapshot,

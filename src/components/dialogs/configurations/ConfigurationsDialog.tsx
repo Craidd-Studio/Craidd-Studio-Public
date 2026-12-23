@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { confirmAction } from "../../../lib/confirmAction";
 import { useSolution } from "../../../store/solutionStore";
 import { choicesForConfig, selectConfiguration } from "../../../store/buildStore";
 import type { ConfigEntry } from "../../../types/project";
@@ -107,17 +108,17 @@ export default function ConfigurationsDialog({ onClose, initialStartupSetup = fa
     setStartupWizard(null);
     markDirty();
   };
-  const close = () => {
-    if (!saving && (!(dirty || toolchainDirty) || window.confirm("Discard unsaved configuration changes?"))) onClose();
+  const close = async () => {
+    if (!saving && (!(dirty || toolchainDirty) || await confirmAction("Discard unsaved configuration changes?", "Discard"))) onClose();
   };
-  const selectSection = (next: SectionId) => {
-    if (section === "toolchain" && next !== "toolchain" && toolchainDirty && !window.confirm("Discard unsaved toolchain changes?")) return;
+  const selectSection = async (next: SectionId) => {
+    if (section === "toolchain" && next !== "toolchain" && toolchainDirty && !await confirmAction("Discard unsaved toolchain changes?", "Discard")) return;
     if (next !== "toolchain") setToolchainDirty(false);
     if (next === "toolchain" && section !== "toolchain") setToolchainSaved(false);
     setSection(next);
   };
-  const selectToolchainProject = (path: string) => {
-    if (toolchainDirty && !window.confirm("Discard unsaved toolchain changes?")) return;
+  const selectToolchainProject = async (path: string) => {
+    if (toolchainDirty && !await confirmAction("Discard unsaved toolchain changes?", "Discard")) return;
     setToolchainDirty(false);
     setToolchainSaved(false);
     setToolchainProjectPath(path);
@@ -201,7 +202,7 @@ export default function ConfigurationsDialog({ onClose, initialStartupSetup = fa
             </select>
             {toolchainSaved && <span role="status" className="text-green-400">Saved</span>}
           </div>
-          {toolchainProject ? <ToolchainConfigurationDialog key={toolchainProject.path} embedded project={toolchainProject} onDirtyChange={(value) => { setToolchainDirty(value); if (value) setToolchainSaved(false); }} onSaved={() => { setToolchainDirty(false); setToolchainSaved(true); }} onClose={() => { if (toolchainDirty && !window.confirm("Discard unsaved toolchain changes?")) return; setToolchainDirty(false); setSection("build"); }} /> : <div className="flex-1 flex items-center justify-center text-[12px] text-zinc-500">Add a project to configure its toolchain.</div>}
+          {toolchainProject ? <ToolchainConfigurationDialog key={toolchainProject.path} embedded project={toolchainProject} onDirtyChange={(value) => { setToolchainDirty(value); if (value) setToolchainSaved(false); }} onSaved={() => { setToolchainDirty(false); setToolchainSaved(true); }} onClose={async () => { if (toolchainDirty && !await confirmAction("Discard unsaved toolchain changes?", "Discard")) return; setToolchainDirty(false); setSection("build"); }} /> : <div className="flex-1 flex items-center justify-center text-[12px] text-zinc-500">Add a project to configure its toolchain.</div>}
         </div> : <div className="flex-1 min-w-0 flex items-center justify-center px-6 text-center text-[12px] text-zinc-500">This workspace section is planned; the Build Configuration editor remains available.</div>}
       </div>
       {section === "build" && <div className="px-4 py-2 border-t border-zinc-800 flex items-center gap-2 min-h-11"><span role="alert" className="text-[11px] text-red-400 truncate flex-1" title={error ?? undefined}>{error ?? (dirty ? "Unsaved changes" : "")}</span><button type="button" onClick={close} className={actionClass}>Cancel</button><button type="button" disabled={!dirty || saving} onClick={() => void save()} className="px-3 py-1.5 rounded bg-blue-700 text-white text-[12px] hover:bg-blue-600 disabled:bg-zinc-800 disabled:text-zinc-500">{saving ? "Saving…" : "Save"}</button></div>}

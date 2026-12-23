@@ -28,10 +28,12 @@ the panel instead.
 Use Ctrl+C for interrupt and Ctrl+Z for shell job control. Select text and use
 Ctrl+Shift+C to copy. Ctrl+Shift+V requests paste. The browser may restrict
 clipboard access. A paste containing line breaks or control characters asks
-for confirmation. Paste at most 16,384 UTF-16 code units at a time.
+first, and nothing reaches the shell until **Paste** is pressed. This applies
+to every way of pasting. Paste at most 16,384 UTF-16 code units at a time.
 While the terminal has focus, IDE shortcuts yield to terminal keys.
 
-Closing a live tab asks for confirmation. An exited tab retains its screen
+Closing a live tab asks first. In both questions Enter and Escape mean
+Cancel. An exited tab retains its screen
 and status until closed. Closing the workspace or destroying its window
 ends its shells and their jobs. Cancelling the IDE exit dialog leaves them
 running. Save work first. There is no reattachment across reloads or restarts.
@@ -91,6 +93,16 @@ command approval protocol, transcript reporting or container is involved.
    destruction clean up by owner. Exited shells report their exit code or
    128 plus the Linux signal number.
 
+### Confirmations
+
+Craidd asks through [confirmAction](../../../src/lib/confirmAction.ts), not
+`window.confirm`. The Tauri dialog plugin replaces `window.confirm` with a
+function that returns a Promise and calls a command the plugin no longer has.
+A plain `if (!confirm(...))` therefore never stopped the action and showed
+nothing. Until 23 December 2026 this affected terminal paste and close, unsaved
+configuration changes, LDI origin moves and reproductions, and the linked
+action reset. `tests/confirmAction.test.mjs` rejects new uses.
+
 ## Containment and limits
 
 The terminal renderer shares the workspace webview. Only the PTY host and
@@ -126,5 +138,5 @@ shell integration and persistent sessions are outside this scope.
 
 ---
 
-*Last updated: Phase 3.y, 21 December 2026. Author(s): ShinkuKira21.*
+*Last updated: Phase 3.y, 23 December 2026. Author(s): ShinkuKira21.*
 *This document is a design.*

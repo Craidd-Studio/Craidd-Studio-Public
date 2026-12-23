@@ -748,3 +748,10 @@ select {
 .perf-symbol-settings label { display:flex; flex-direction:column; gap:6px; }
 .perf-symbol-settings textarea { width:min(100%,700px); margin-bottom:8px; resize:vertical; }
 .perf-served-symbols { margin:16px 0; border-top:1px solid #41516a; padding-top:12px; overflow-wrap:anywhere; }
+dialog.confirm-action { margin:auto; width:min(420px,calc(100vw - 32px)); padding:16px; border:1px solid #3f3f46; border-radius:8px; background:#18181b; color:#e4e4e7; font-size:13px; line-height:1.5; }
+dialog.confirm-action::backdrop { background:#0008; }
+dialog.confirm-action form { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+dialog.confirm-action p { flex-basis:100%; margin:0 0 8px; overflow-wrap:anywhere; }
+dialog.confirm-action button { padding:5px 12px; border:1px solid #52525b; border-radius:4px; }
+dialog.confirm-action button:hover { background:#3f3f46; }
+dialog.confirm-action button[value="yes"] { border-color:#b91c1c; background:#991b1b; color:#fff; }

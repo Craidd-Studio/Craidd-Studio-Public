@@ -77,7 +77,8 @@ export async function setLdiBlue(file: string, line: number, partnerLabel: strin
     // window that owns Blues (design-ldi-declared-origin.md). Declining changes nothing.
     const message = String(error);
     if (!message.startsWith(ORIGIN_MOVE_PROMPT)) throw error;
-    if (!window.confirm(message.slice(ORIGIN_MOVE_PROMPT.length))) return;
+    const { confirmAction } = await import("../lib/confirmAction");
+    if (!await confirmAction(message.slice(ORIGIN_MOVE_PROMPT.length), "Move origin")) return;
     blue = await request(true);
   }
   ++mutationVersion;

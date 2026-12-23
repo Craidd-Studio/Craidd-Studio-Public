@@ -1,4 +1,5 @@
 import { usePreferences, type IdeTheme } from "../../store/preferencesStore";
+import { confirmAction } from "../../lib/confirmAction";
 import "./terminal.css";
 import { useBuild } from "../../store/buildStore";
 import { useEffect, useRef, useState } from "react";
@@ -78,11 +79,14 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
   useEffect(() => {
     if (visible && !tabs.length) create(projectDir ?? root);
   }, [visible]);
-  function close(tab: Tab) {
-    if (!tab.ended && !confirm("Close this terminal and stop its running processes?")) return;
-    const rest = tabs.filter(t => t !== tab);
+  // The question can stay open while tabs change, so read them again afterwards.
+  const latest = useRef({ tabs, active });
+  latest.current = { tabs, active };
+  async function close(tab: Tab) {
+    if (!tab.ended && !await confirmAction("Close this terminal and stop its running processes?", "Close terminal")) return;
+    const rest = latest.current.tabs.filter(t => t.key !== tab.key);
     setTabs(rest);
-    if (active === tab.key) select(rest[rest.length - 1]?.key ?? 0);
+    if (latest.current.active === tab.key) select(rest[rest.length - 1]?.key ?? 0);
   }
   return <div hidden={!visible} data-terminal-panel className={"term-panel" + (large ? " expanded" : "")}>
     <div className="term-bar">
@@ -94,7 +98,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           }}>
             <i className={t.ended ? "ended" : ""} />{t.title} · {basename(t.cwd)}
           </button>
-          <button className="term-close" title="Close terminal" aria-label={"Close terminal " + t.key} onClick={() => close(t)}>×</button>
+          <button className="term-close" title="Close terminal" aria-label={"Close terminal " + t.key} onClick={() => void close(t)}>×</button>
         </div>)}
       </div>
       <button title="New terminal" onClick={() => create(solutionStart ? root : projectDir ?? root)}>+ New</button>
@@ -193,16 +197,19 @@ function Session({ cwd, visible, report, size, theme, register }: {
       if (data.length > 16400) return alert("Paste at most 16,384 characters at a time.");
       send({ Input: data });
     });
-    function paste(text: string) {
+    async function paste(text: string) {
       if (disposed || !text || term.options.disableStdin) return;
       if (text.length > 16384) return alert("Paste at most 16,384 characters at a time.");
-      if (/[\r\n\x00-\x08\x0b-\x1f\x7f]/.test(text) && !confirm("Paste multiple lines or control characters? This may run commands.")) return;
+      if (/[\r\n\x00-\x08\x0b-\x1f\x7f]/.test(text)) {
+        if (!await confirmAction("Paste multiple lines or control characters? This may run commands.", "Paste")) return;
+        if (disposed || term.options.disableStdin) return;
+      }
       term.paste(text);
     }
     function onPaste(e: ClipboardEvent) {
       e.stopImmediatePropagation();
       e.preventDefault();
-      paste(e.clipboardData?.getData("text/plain") ?? "");
+      void paste(e.clipboardData?.getData("text/plain") ?? "");
     }
     node.addEventListener("paste", onPaste, true);
     term.attachCustomKeyEventHandler(e => {
@@ -215,7 +222,7 @@ function Session({ cwd, visible, report, size, theme, register }: {
             else alert("Copy unavailable");
           }
         } else if (!document.execCommand("paste")) {
-          const fallback = () => paste(prompt("Paste terminal input") ?? "");
+          const fallback = () => void paste(prompt("Paste terminal input") ?? "");
           if (navigator.clipboard?.readText) void navigator.clipboard.readText().then(paste).catch(fallback);
           else fallback();
         }

@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useState } from "react";
+import { confirmAction } from "../../lib/confirmAction";
 import { useSolution } from "../../store/solutionStore";
 import { useBuild, syncMainChoices, choicesForConfig } from "../../store/buildStore";
 import { controlViewedDebug, selectViewedConfiguration, selectViewedProfile, startViewedAction, stopViewedAction } from "../../lib/viewedActions";
@@ -315,10 +316,11 @@ function GoldButton({ kind, linked, nativeOwner }: { kind: Kind; linked: LinkedS
       onContextMenu={(event) => {
         if (nativeDebug) return;
         event.preventDefault();
-        if (window.confirm("Reset linked action state? Use this if the gold button is stuck.")) {
-          void import("@tauri-apps/api/core").then(({ invoke }) => invoke("reset_linked_action"))
-            .catch((error) => alert(`Reset failed: ${String(error)}`));
-        }
+        void confirmAction("Reset linked action state? Use this if the gold button is stuck.", "Reset").then(async (yes) => {
+          if (!yes) return;
+          const { invoke } = await import("@tauri-apps/api/core");
+          await invoke("reset_linked_action");
+        }).catch((error) => alert(`Reset failed: ${String(error)}`));
       }}
       className={"relative w-8 h-8 flex items-center justify-center rounded text-[14px] transition-colors " +
         (disabled ? "text-amber-700/70 cursor-default" : "text-amber-400 hover:bg-amber-900/30 hover:text-amber-300")}

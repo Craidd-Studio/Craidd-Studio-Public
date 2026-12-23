@@ -1,4 +1,5 @@
 import { abandonLdi, useLdi } from "../../store/ldiStore";
+import { confirmAction } from "../../lib/confirmAction";
 import { useLinkedWindows } from "../../store/linkedWindowsStore";
 
 export default function LdiSessionCard() {
@@ -52,9 +53,9 @@ export default function LdiSessionCard() {
     {partner && session.held && !["building-native", "stopping-native", "closing-native"].includes(session.phase) && <button type="button"
       className="mt-2 px-2 py-1 border border-zinc-600 rounded text-zinc-300 hover:bg-zinc-800"
       onClick={() => {
-        if (window.confirm("Abandon this reproduction and let A execute its original call? B's values and edits are not copied to A.")) {
-          void abandonLdi(session.token, session.partnerLabel).catch((error) => alert(String(error)));
-        }
+        void confirmAction("Abandon this reproduction and let A execute its original call? B's values and edits are not copied to A.", "Abandon B")
+          .then((yes) => yes ? abandonLdi(session.token, session.partnerLabel) : undefined)
+          .catch((error) => alert(String(error)));
       }}>Abandon B and continue A</button>}
     <div className="text-[10px] text-zinc-500 mt-2">Separate reproduction; A executes its own call after release. Holding a server can cause connection timeouts.</div>
   </section>;
