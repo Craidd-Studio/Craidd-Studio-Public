@@ -25,7 +25,13 @@ export function confirmAction(message: string, action: string): Promise<boolean>
     form.append(text, cancel, confirm);
     dialog.append(form);
     // IDE shortcuts and the terminal must not act on keys meant for this question.
-    dialog.addEventListener("keydown", (event) => event.stopPropagation());
+    dialog.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key !== "Escape") return;
+      // Left to the browser, closing gives focus back before this key's keypress, which types an Escape into the terminal.
+      event.preventDefault();
+      dialog.close();
+    });
     dialog.addEventListener("close", () => {
       dialog.remove();
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();

@@ -32,6 +32,8 @@ test("terminal confirmations hold, and project actions hit the clicked project",
   await paste(lines);
   await until("asks again", asked);
   await answer("Paste");
+  await until("pasted once allowed", async () => /echo second/.test(await screen()));
+  await w.keys("\uE007"); // dash has already run the lines; Bash (sh on Arch) holds a bracketed paste until Enter
   await until("runs once allowed", async () => /second42/.test(await screen()));
 
   const closeTab = () => w.execute('document.querySelector(".term-tab.selected .term-close").click()');
@@ -40,6 +42,8 @@ test("terminal confirmations hold, and project actions hit the clicked project",
   await w.keys("\uE00C"); // Escape
   await until("question closed", async () => !(await asked()));
   assert.equal(await tabs(), 1, "Escape keeps the terminal");
+  // The question gives focus back in its close event, just after it stops being open.
+  await until("terminal focused again", () => w.execute('return !document.querySelector("dialog.confirm-action") && !!document.activeElement?.closest(".xterm")'));
   await w.keys(..."echo alive$((1+1))", "\uE007");
   await until("focus returned to a live shell", async () => /alive2/.test(await screen()));
   await closeTab();
