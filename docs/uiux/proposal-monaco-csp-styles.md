@@ -2,8 +2,18 @@
 
 **Roadmap track:** Phase 3.x editor reliability and Phase 3.5 profiling UI.
 
-**Status:** Proposal only, updated 17 October 2026. User approval required before any
-CSP configuration change. `src-tauri/tauri.conf.json` remains unchanged.
+**Status:** Style-only option (A) approved by ShinkuKira21 and applied on
+29 November 2026. The CSP string is unchanged. The
+[bug record](../bugs/29-11-2026/packaged-editor-csp.md) holds the cause, the
+evidence and what has not been tested. The visual result is not confirmed yet.
+
+**Correction, 29 November:** an earlier approval (18 October) exists only in a
+Codex snapshot and never reached a branch. The analysis below also did not say:
+
+- Tauri adds the style nonce only because `index.html` contains a `<style>`
+  block (the startup colour).
+- Monaco's line `style` attributes are blocked too, which causes the stacked
+  lines and missing line numbers. A nonce cannot allow style attributes.
 
 The independent Opus 5.5 review supplied by the user reports runtime
 `style-src-elem` violations in the embedded Tauri build. Tauri adds nonce/hash
@@ -16,7 +26,7 @@ records inline `style-src-elem`/`style-src-attr` violations; see the
 Profiler controls now use inline SVG
 presentation attributes and require no font or runtime stylesheet.
 
-## Proposed option, not applied
+## Approved and applied option
 
 Keep every existing CSP directive and add only:
 
@@ -29,8 +39,8 @@ Keep every existing CSP directive and add only:
 ```
 
 This prevents Tauri from injecting sources into `style-src`; the existing
-`style-src 'self' 'unsafe-inline'` would then allow Monaco's runtime style
-elements. Script policy, script nonce/hash injection, IPC permissions and the
+`style-src 'self' 'unsafe-inline'` then allows Monaco's runtime style
+elements and its line `style` attributes. Script policy, script nonce/hash injection, IPC permissions and the
 remaining directives stay unchanged. Do not set this option to `true`, which
 would disable all asset CSP modification.
 
@@ -43,12 +53,14 @@ A stricter alternative is to supply the current trusted nonce to every Monaco
 style creation path, including worker/editor/theme paths, or adapt the editor
 to use approved external styles. That preserves the nonce policy but requires
 version-specific Monaco integration and proof that every runtime style is
-covered. Static icon CSS alone does not fix dynamic token/theme styles.
+covered. Static icon CSS alone does not fix dynamic token/theme styles. It
+would also need a separate rule for style attributes. It was not chosen.
 
-Before approval, review both approaches with the user. After approval, test an
-embedded cold start, opening and changing files, theme/token colouring, hover
-and completion widgets, worker errors and recorded CSP violations. Confirm
-that script policy did not change. Browser dev-mode success is insufficient.
+The bug record compares option A with removing the `<style>` block (option B),
+which was not chosen. `tests/contentSecurityPolicy.test.mjs` checks the
+exemption and the CSP string. Still test an embedded cold start, opening and
+changing files, theme/token colouring, hover and completion widgets, worker
+errors and recorded CSP violations. Confirm that script policy did not change. Browser dev-mode success is insufficient.
 
 Sources: [Tauri security configuration](https://v2.tauri.app/reference/config/#securityconfig)
 and the installed `@tauri-apps/cli/config.schema.json` description of
@@ -56,5 +68,5 @@ and the installed `@tauri-apps/cli/config.schema.json` description of
 
 ---
 
-*Last updated: Phase 3.x / 3.5, 17 October 2026. Author: ShinkuKira21.*
-*This document is a plan.*
+*Last updated: Phase 3.x / 3.5, 29 November 2026. Author: ShinkuKira21.*
+*This document is a record.*

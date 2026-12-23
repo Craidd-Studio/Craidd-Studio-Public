@@ -5,6 +5,7 @@ import { choicesForConfig, resolveSpec, selectConfiguration, useBuild } from "./
 import { useSolution } from "./solutionStore";
 import type { BuildProblem } from "../lib/buildDiagnostics";
 import { useDebug, type DebugFrame, type DebugVariable } from "./debugStore";
+import { currentOutput } from "../lib/outputPresentation";
 
 type Action = "build" | "run" | "debug";
 
@@ -108,6 +109,27 @@ export const useLinkedWindows = create<LinkedSnapshot & LinkedView>((set) => ({
   },
 }));
 
+/**
+ * The session a red breakpoint action in this IDE window addresses: the one it
+ * currently views, which may be a hidden sibling selected from the tray.
+ */
+export function viewedBreakpointTarget(): { instanceId: string | null; linkedIds: string[] } {
+  const state = useLinkedWindows.getState();
+  const viewed = state.windows.find((item) => item.windowLabel === state.viewedWindowLabel);
+  const own = state.windows.find((item) => item.windowLabel === state.ownWindowLabel);
+  const instanceId = viewed?.instanceId ?? own?.instanceId ?? state.ownInstanceId;
+  const linkedIds = [...new Set([...state.windows.map((item) => item.instanceId), own?.instanceId ?? state.ownInstanceId]
+    .filter((id): id is string => Boolean(id)))];
+  return { instanceId, linkedIds };
+}
+
+/** A breakpoint scope as the user knows it: All instances, CS<n>, or a closed instance. */
+export function breakpointScopeLabel(scope: string): string {
+  if (scope === "all") return "All instances";
+  const item = useLinkedWindows.getState().windows.find((member) => member.instanceId === scope);
+  return item ? `CS${item.windowId}` : "a closed instance";
+}
+
 export function setWindowInstanceId(id: string): void {
   useLinkedWindows.setState({ ownInstanceId: id });
 }
@@ -174,7 +196,7 @@ export async function publishLinkedWindow(solution: CraiddSolution | null, clnPa
       language: activeTab.monacoLanguage, content: activeTab.content.slice(0, 80_000),
       dirty: activeTab.dirty, truncated: activeTab.content.length > 80_000 } : null,
     tabs: solutionState.tabs.filter(isFileTab).map((tab) => ({ path: tab.fileId, name: tab.name, dirty: tab.dirty })),
-    output: (debug.status !== "idle" && debug.status !== "terminated" ? debug.output : build.output).slice(-16_000),
+    output: currentOutput(debug, build).slice(-16_000),
     dirtyCount: solutionState.tabs.filter(isFileTab).filter((tab) => tab.dirty).length,
     debugFrames: debug.frames,
     debugVariables: debug.variables,

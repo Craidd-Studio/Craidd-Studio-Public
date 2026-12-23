@@ -911,6 +911,14 @@ pub fn note_debug_output(app: &AppHandle, label: &str, text: &str) {
     }
 }
 
+/// The stable linked instance identity of an IDE window, which owns its
+/// instance-scoped breakpoints across Hide, Show and restart.
+pub fn instance_for_label(app: &AppHandle, label: &str) -> Option<String> {
+    let state = app.try_state::<LinkedWindowRegistry>()?;
+    let registry = state.0.lock().ok()?;
+    registry.windows.get(label).map(|item| item.instance_id.clone())
+}
+
 pub fn note_debug_details(app: &AppHandle, label: &str, value: &serde_json::Value) {
     let Some(state) = app.try_state::<LinkedWindowRegistry>() else { return; };
     let Ok(mut registry) = state.0.lock() else { return; };

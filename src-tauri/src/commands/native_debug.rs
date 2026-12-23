@@ -595,7 +595,7 @@ fn resolve_binding_for_selected(saved: &Binding, current: &LdiSelection,
     binding.artifact = None;
     binding.blue.partner_window_id = binding.partner.window_id;
     binding.blue.library = binding.partner.spec.label.clone();
-    binding.blue.native_points = matching_reds(&current.solution, &binding.native);
+    binding.blue.native_points = matching_reds(&current.solution, &binding.native, &binding.origin, &binding.partner);
     binding.blue.landing = if binding.blue.native_points.is_empty() { "automatic-entry" } else { "red" }.into();
     binding.blue.warning = None;
     binding.blue.unreachable = None;
@@ -702,7 +702,7 @@ pub(crate) fn set_blue(
         .find(|call| call.line == line)
         .ok_or("Choose a saved direct extern C call, not its declaration")?;
     let native = definition(&b.spec.cwd, &call.symbol)?;
-    let native_points = matching_reds(&a.solution, &native);
+    let native_points = matching_reds(&a.solution, &native, &a, &b);
     let blue = Blue {
         file,
         line,
@@ -780,7 +780,7 @@ fn rebind_closed_partner_points(points: &mut [Binding], old_label: &str,
         saved.blue.partner_instance = partner.instance_id.clone();
         saved.blue.partner_window_id = partner.window_id;
         saved.blue.library = partner.spec.label.clone();
-        saved.blue.native_points = native.as_ref().map(|native| matching_reds(&origin.solution, native))
+        saved.blue.native_points = native.as_ref().map(|native| matching_reds(&origin.solution, native, origin, partner))
             .unwrap_or_default();
         saved.blue.landing = if saved.blue.native_points.is_empty() { "automatic-entry" } else { "red" }.into();
         saved.blue.warning = None;
@@ -935,7 +935,7 @@ pub(crate) fn prepare(
         if !unchanged(binding) {
             return Err("Native source changed during Rust debug preparation. Save the files and restart Debug".into());
         }
-        binding.blue.native_points = matching_reds(solution, &binding.native);
+        binding.blue.native_points = matching_reds(solution, &binding.native, &binding.origin, &binding.partner);
         binding.blue.landing = if binding.blue.native_points.is_empty() {
             "automatic-entry"
         } else {
@@ -1044,14 +1044,23 @@ pub(crate) fn started(
     }
     Ok(())
 }
-fn matching_reds(solution: &str, native: &Native) -> Vec<Breakpoint> {
+/// Reds the origin's live-native LLDB session will actually arm: `all`, the
+/// Rust origin's own, or those set from its Native view (the partner).
+fn matching_reds(solution: &str, native: &Native, origin: &LdiSelection, partner: &LdiSelection) -> Vec<Breakpoint> {
+    let instances = [origin.instance_id.clone(), partner.instance_id.clone()];
     super::breakpoints::load_breakpoints(solution.into())
         .unwrap_or_default()
         .into_iter()
         .filter(|p| {
-            same_path(&p.file, &native.file) && (native.start..=native.end).contains(&p.line)
+            super::breakpoints::active_for(p, &instances)
+                && same_path(&p.file, &native.file) && (native.start..=native.end).contains(&p.line)
         })
         .collect()
+}
+
+/// Native-view instances whose red markers a Rust origin's debugger arms.
+pub(crate) fn partner_instances(bindings: &[Binding]) -> Vec<String> {
+    bindings.iter().map(|binding| binding.partner.instance_id.clone()).collect()
 }
 fn unchanged(binding: &Binding) -> bool {
     fs::read_to_string(&binding.native.file).is_ok_and(|source| source == binding.native.source)
@@ -1218,7 +1227,9 @@ pub(crate) fn on_frames(
     });
     let red = bindings
         .first()
-        .and_then(|b| super::breakpoints::load_breakpoints(b.origin.solution.clone()).ok())
+        .and_then(|b| super::breakpoints::load_breakpoints(b.origin.solution.clone()).ok()
+            .map(|points| super::breakpoints::active_points(&points,
+                &[b.origin.instance_id.clone(), b.partner.instance_id.clone()])))
         .unwrap_or_default();
     let skip = reason == "breakpoint"
         && found.is_none()

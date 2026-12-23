@@ -861,20 +861,11 @@ pub fn ensure_bridge(app: &AppHandle) -> Result<String, String> {
                         break;
                     }
                     if let Ok(mut all) = profiles.lock() {
-                        for p in all.values_mut().filter(|p| p.target == target && p.active) {
-                            for _ in 0..rejected {
-                                p.reject();
-                            }
-                            for event in &events {
-                                p.event(event.clone());
-                            }
-                        }
+                        deliver(&mut all, &target, &events, rejected);
                     }
                 }
                 if let Ok(mut all) = profiles.lock() {
-                    for p in all.values_mut().filter(|p| p.target == target && p.active) {
-                        p.source_disconnected();
-                    }
+                    disconnect(&mut all, &target);
                 }
                 CONNECTIONS.lock().unwrap().retain(|p| p != &target);
             });
@@ -884,6 +875,48 @@ pub fn ensure_bridge(app: &AppHandle) -> Result<String, String> {
     Ok(path.to_string_lossy().into())
 }
 static CONNECTIONS: Mutex<Vec<ProcessIdentity>> = Mutex::new(vec![]);
+
+/// Source events reach only the active profile of the authenticated peer's
+/// own process incarnation, never another linked instance of the same program.
+fn deliver(all: &mut HashMap<String, Profile>, target: &ProcessIdentity, events: &[SourceEvent], rejected: usize) {
+    for p in all.values_mut().filter(|p| &p.target == target && p.active) {
+        for _ in 0..rejected {
+            p.reject();
+        }
+        for event in events {
+            p.event(event.clone());
+        }
+    }
+}
+
+fn disconnect(all: &mut HashMap<String, Profile>, target: &ProcessIdentity) {
+    for p in all.values_mut().filter(|p| &p.target == target && p.active) {
+        p.source_disconnected();
+    }
+}
+
+/// One owner per live process incarnation: a second window profiling the same
+/// process is refused, so its samples and captures are never collected twice.
+/// `Ok(Some(id))` reuses this owner's existing session.
+fn admit(all: &HashMap<String, Profile>, label: &str, target: &ProcessIdentity) -> Result<Option<String>, String> {
+    if let Some(existing) = all.get(label) {
+        if existing.active {
+            if &existing.target == target {
+                return Ok(Some(existing.id.clone()));
+            }
+            return Err("Stop the current profiling session first".into());
+        }
+    }
+    if all
+        .iter()
+        .any(|(owner, p)| owner != label && p.active && &p.target == target)
+    {
+        return Err(
+            "This process is already profiled in another Craidd window; view that owner".into(),
+        );
+    }
+    Ok(None)
+}
 #[tauri::command]
 pub fn profiling_bridge(app: AppHandle) -> Result<String, String> {
     ensure_bridge(&app)
@@ -898,21 +931,8 @@ pub fn start(app: &AppHandle, label: &str, target: ProcessIdentity) -> Result<St
     let bridge = ensure_bridge(app);
     let state = app.state::<ProfileManager>();
     let mut all = state.profiles.lock().map_err(|e| e.to_string())?;
-    if let Some(existing) = all.get(label) {
-        if existing.active {
-            if existing.target == target {
-                return Ok(existing.id.clone());
-            }
-            return Err("Stop the current profiling session first".into());
-        }
-    }
-    if all
-        .iter()
-        .any(|(owner, p)| owner != label && p.active && p.target == target)
-    {
-        return Err(
-            "This process is already profiled in another Craidd window; view that owner".into(),
-        );
+    if let Some(id) = admit(&all, label, &target)? {
+        return Ok(id);
     }
     let mut p = Profile::new(target.clone(), info.name);
     p.unity_editor = info.unity_project.is_some();
@@ -1686,6 +1706,141 @@ mod tests {
             .collect::<std::collections::HashSet<_>>();
         assert!(tids.len() >= 3);
         assert_eq!(p.dropped, 0);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Two linked instances of one instrumented program, connected to one
+    /// listener as the bridge does: identical Gold markers (Solo, pairs,
+    /// memory cohort) are captured once per process, never mixed or doubled.
+    #[test]
+    fn linked_instances_of_one_program_keep_separate_gold_captures() {
+        use std::process::Command;
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_owned();
+        let dir = std::env::temp_dir().join(format!("craidd-profile-linked-{}", stamp()));
+        fs::create_dir(&dir).unwrap();
+        let binary = dir.join("target");
+        assert!(Command::new("c++")
+            .args(["-std=c++17", "-g", "-O0", "-pthread", "-I"])
+            .arg(root.join("src-tauri/native/profiling"))
+            .arg(root.join("tests/fixtures/attach-profiling/profile_target.cpp"))
+            .arg("-o").arg(&binary)
+            .status().unwrap().success());
+        let path = dir.join("events.sock");
+        let listener = UnixListener::bind(&path).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        // Sessions exist before their debuggees emit; earlier events are rejected.
+        let mut all: HashMap<String, Profile> = HashMap::new();
+        for label in ["CS1", "CS2"] {
+            all.insert(label.into(), Profile::new(ProcessIdentity { pid: 0, birth: 0 }, label.into()));
+        }
+        let mut children = [0, 1].map(|_| Command::new(&binary).env("CRAIDD_PROFILE_SOCKET", &path).spawn().unwrap());
+        let pids: Vec<i32> = children.iter().map(|child| child.id() as i32).collect();
+        let mut streams = vec![];
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while streams.len() < 2 {
+            match listener.accept() {
+                Ok((stream, _)) => streams.push(stream),
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < deadline => thread::sleep(Duration::from_millis(5)),
+                Err(e) => { for child in &mut children { let _ = child.kill(); } panic!("Source provider did not connect: {e}"); }
+            }
+        }
+        // Each window owns the profile of its own debuggee incarnation.
+        for (label, pid) in ["CS1", "CS2"].iter().zip(&pids) {
+            let target = processes::identity(*pid).unwrap();
+            let mut session = all.remove(*label).unwrap();
+            assert_eq!(admit(&all, label, &target), Ok(None));
+            session.target = target;
+            all.insert(label.to_string(), session);
+        }
+        // A second view of CS1's process is refused rather than double-collected.
+        let cs1 = all["CS1"].target.clone();
+        assert!(admit(&all, "CS2-view", &cs1).unwrap_err().contains("already profiled"));
+        assert_eq!(admit(&all, "CS1", &cs1).unwrap(), Some(all["CS1"].id.clone()));
+        let all = Arc::new(Mutex::new(all));
+        let readers: Vec<_> = streams.into_iter().map(|stream| {
+            let all = all.clone();
+            thread::spawn(move || {
+                stream.set_nonblocking(false).unwrap();
+                stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                let target = peer(&stream).unwrap();
+                for line in BufReader::new(stream).lines() {
+                    let event: SourceEvent = serde_json::from_str(&line.unwrap()).unwrap();
+                    deliver(&mut all.lock().unwrap(), &target, &[event], 0);
+                }
+                disconnect(&mut all.lock().unwrap(), &target);
+                target
+            })
+        }).collect();
+        let peers: Vec<_> = readers.into_iter().map(|reader| reader.join().unwrap()).collect();
+        for child in &mut children { assert!(child.wait().unwrap().success()); }
+        let mut peer_pids: Vec<_> = peers.iter().map(|peer| peer.pid).collect();
+        peer_pids.sort_unstable();
+        let mut sorted = pids.clone();
+        sorted.sort_unstable();
+        assert_eq!(peer_pids, sorted, "each socket authenticates its own process");
+        let all = all.lock().unwrap();
+        assert_ne!(all["CS1"].target, all["CS2"].target);
+        for label in ["CS1", "CS2"] {
+            let p = &all[label];
+            let count = |marker: &str| p.captures.iter().filter(|c| c.marker == marker).count();
+            assert_eq!(count("recursive"), 5, "{label}: its own five recursive ranges only");
+            assert_eq!(count("solo"), 1, "{label}: one Solo per process context");
+            let memory = p.captures.iter().find(|c| c.marker == "memory").unwrap();
+            assert_eq!((memory.allocated_bytes, memory.freed_bytes), (64, 64), "{label}: memory not mixed");
+            assert_eq!((p.dropped, p.counters.source_gaps), (0, 0), "{label}: no foreign sequence numbers");
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Real Rust CLI processes with deliberately different workloads: each
+    /// owner's CPU/RSS history samples its own process only. Rust has no Gold
+    /// source provider, so its profile stays process-gauges-only.
+    #[test]
+    #[ignore = "requires cargo; builds and runs a real Rust CLI twice"]
+    fn linked_rust_processes_keep_separate_cpu_and_memory_histories() {
+        use std::process::{Command, Stdio};
+        let dir = std::env::temp_dir().join(format!("craidd-profile-rust-{}", stamp()));
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::write(dir.join("Cargo.toml"), "[package]\nname = \"workload\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n").unwrap();
+        fs::write(dir.join("src/main.rs"), "fn main() {
+    let mb: usize = std::env::args().nth(1).unwrap().parse().unwrap();
+    let spin = std::env::args().nth(2).as_deref() == Some(\"spin\");
+    let block = vec![1u8; mb << 20];
+    println!(\"ready\");
+    let until = std::time::Instant::now() + std::time::Duration::from_millis(1500);
+    let mut x = 0u64;
+    while std::time::Instant::now() < until {
+        if spin { x = x.wrapping_mul(31).wrapping_add(block[x as usize % block.len()] as u64); }
+        else { std::thread::sleep(std::time::Duration::from_millis(20)); }
+    }
+    std::hint::black_box(x);
+}
+").unwrap();
+        assert!(Command::new("cargo").args(["build", "--quiet", "--release"]).current_dir(&dir)
+            .env_remove("CARGO_TARGET_DIR").status().unwrap().success());
+        let program = dir.join("target/release/workload");
+        let spawn = |mb: &str, mode: &str| Command::new(&program).args([mb, mode]).stdout(Stdio::piped()).spawn().unwrap();
+        let mut heavy = spawn("128", "spin");
+        let mut light = spawn("1", "idle");
+        for child in [&mut heavy, &mut light] {
+            let mut line = String::new();
+            BufReader::new(child.stdout.as_mut().unwrap()).read_line(&mut line).unwrap();
+            assert_eq!(line.trim(), "ready");
+        }
+        let mut cs1 = Profile::new(processes::identity(heavy.id() as i32).unwrap(), "CS1".into());
+        let mut cs2 = Profile::new(processes::identity(light.id() as i32).unwrap(), "CS2".into());
+        for _ in 0..4 {
+            cs1.sample(processes::counters(&cs1.target).unwrap());
+            cs2.sample(processes::counters(&cs2.target).unwrap());
+            thread::sleep(Duration::from_millis(250));
+        }
+        assert!(heavy.wait().unwrap().success() && light.wait().unwrap().success());
+        assert_ne!(cs1.target, cs2.target);
+        let last = |p: &Profile| p.samples.last().unwrap().counters.clone();
+        let (one, two) = (last(&cs1), last(&cs2));
+        assert!(one.resident_bytes > two.resident_bytes + (96 << 20), "RSS {} vs {}", one.resident_bytes, two.resident_bytes);
+        assert!(one.cpu_ms > two.cpu_ms + 300.0, "CPU {} vs {}", one.cpu_ms, two.cpu_ms);
+        assert!(!cs1.provider && !cs2.provider && cs1.captures.is_empty() && cs2.captures.is_empty());
         fs::remove_dir_all(dir).unwrap();
     }
 }

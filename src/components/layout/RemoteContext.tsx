@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LinkedMember } from "../../store/linkedWindowsStore";
-import { dispatchLinkedWindowCommand, useLinkedWindows } from "../../store/linkedWindowsStore";
-import { useBreakpoints } from "../../store/breakpointStore";
+import { dispatchLinkedWindowCommand, useLinkedWindows, viewedBreakpointTarget } from "../../store/linkedWindowsStore";
+import { activeIn, useBreakpoints } from "../../store/breakpointStore";
 import { useSolution } from "../../store/solutionStore";
 import { useLdi } from "../../store/ldiStore";
 import BreakpointMenu from "../editor/BreakpointMenu";
@@ -25,11 +25,13 @@ export function RemoteEditorPane({ context }: { context: LinkedMember }) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const previewedLdiTokenRef = useRef<string | null>(null);
   const lines = useMemo(() => file?.content.split("\n") ?? [], [file?.content]);
+  // This pane previews `context`'s session: only its own and All instances
+  // definitions are shown; other sessions' definitions are listed in Debug.
   const markerLines = useMemo(() => {
     const lines = new Set<number>();
-    for (const point of points.filter((item) => item.file === file?.path)) lines.add(point.line);
+    for (const point of points.filter((item) => item.file === file?.path && activeIn(item, context.instanceId))) lines.add(point.line);
     return lines;
-  }, [points, file?.path]);
+  }, [points, file?.path, context.instanceId]);
   const projectPoints = useMemo(() => {
     const configs = [...(solution?.inferredConfigs ?? []), ...(solution?.configs ?? [])];
     const selected = configs.find((item) => item.name === context.selectedConfigName);
@@ -38,8 +40,10 @@ export function RemoteEditorPane({ context }: { context: LinkedMember }) {
     const base = project.folder.startsWith("/") ? project.folder.replace(/\/+$/, "")
       : project.folder === "." || project.folder === "" ? rootPath.replace(/\/+$/, "")
         : `${rootPath.replace(/\/+$/, "")}/${project.folder.replace(/^\/+|\/+$/g, "")}`;
-    return points.filter((point, index, all) => (point.file === base || point.file.startsWith(base + "/"))
-      && all.findIndex((other) => other.file === point.file && other.line === point.line) === index);
+    return points.filter((point, index, all) => activeIn(point, context.instanceId)
+      && (point.file === base || point.file.startsWith(base + "/"))
+      && all.findIndex((other) => other.file === point.file && other.line === point.line
+        && activeIn(other, context.instanceId)) === index);
   }, [points, solution, rootPath, context.selectedConfigName]);
 
   useEffect(() => {
@@ -90,7 +94,7 @@ export function RemoteEditorPane({ context }: { context: LinkedMember }) {
   return <div className="flex-1 flex flex-col min-h-0 editor-surface bg-editor-bg">
     <div className="h-7 shrink-0 flex items-center gap-2 border-b border-zinc-800 bg-zinc-900 px-3 text-[11px]">
       <span className="text-blue-300 truncate" title={context.projectName}>Viewing {configName}</span>
-      <span className="text-zinc-500 shrink-0" title="Breakpoints are shared by every debug session in this solution">Shared breakpoints</span>
+      <span className="text-zinc-500 shrink-0" title="Markers shown here stop this session. The Debug Breakpoints list shows every session's breakpoints.">This session's breakpoints</span>
       {file ? <button type="button" onClick={() => void editHere(file.path).catch((error) => alert(`Could not open file: ${String(error)}`))}
         disabled={fileIsDirty}
         title={fileIsDirty ? "Save this file in its owning window before opening another editable copy" : "Edit in this window while controlling the hidden process"}
@@ -133,7 +137,8 @@ export function RemoteEditorPane({ context }: { context: LinkedMember }) {
           >
             <button type="button" title={marker ? `Remove breakpoint at line ${lineNumber}`
               : `Add breakpoint at line ${lineNumber}`}
-              onClick={() => void useBreakpoints.getState().toggle(file.path, lineNumber)
+              onClick={() => void useBreakpoints.getState().toggle(file.path, lineNumber,
+                { ...viewedBreakpointTarget(), instanceId: context.instanceId })
                 .catch((error) => alert(`Breakpoint failed: ${String(error)}`))}
               onContextMenu={(event) => { event.preventDefault(); setBreakpointMenu({ x: event.clientX, y: event.clientY, line: lineNumber }); }}
               className="sticky left-0 z-10 w-14 shrink-0 bg-editor-bg/95 pr-2 text-right text-zinc-600 hover:text-zinc-300"

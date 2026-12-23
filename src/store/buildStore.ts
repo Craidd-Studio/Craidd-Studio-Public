@@ -2,7 +2,7 @@ import { isFileTab } from "../types/project";
 import { create } from "zustand";
 import { useSolution } from "./solutionStore";
 import { appendBuildProblem, decodeBuildLine, type BuildProblem } from "../lib/buildDiagnostics";
-import { appendOutput } from "../lib/outputPresentation";
+import { appendOutput, claimOutput } from "../lib/outputPresentation";
 
 type Profile = "debug" | "release";
 type Status = "idle" | "starting" | "running" | "success" | "failed" | "cancelled";
@@ -31,6 +31,8 @@ interface BuildState {
   status: Status;
   activeId: number | null;
   output: string;
+  /** See claimOutput. */
+  outputTurn: number;
   artifact: string | null;
   problems: BuildProblem[];
   activeCwd: string | null;
@@ -328,6 +330,7 @@ export const useBuild = create<BuildState>((set, get) => ({
   status: "idle",
   activeId: null,
   output: "",
+  outputTurn: 0,
   artifact: null,
   problems: [],
   activeCwd: null,
@@ -338,7 +341,7 @@ export const useBuild = create<BuildState>((set, get) => ({
     const state = get();
     const { solution, rootPath } = useSolution.getState();
     if (!solution || !rootPath) {
-      set({ status: "failed", output: "No solution is open.\n" });
+      set({ status: "failed", outputTurn: claimOutput(), output: "No solution is open.\n" });
       return;
     }
 
@@ -357,13 +360,14 @@ export const useBuild = create<BuildState>((set, get) => ({
       const msg = configName
         ? `Configuration not found: ${configName}\n`
         : `No ${action} configuration available.\n`;
-      set({ status: "failed", output: msg });
+      set({ status: "failed", outputTurn: claimOutput(), output: msg });
       return;
     }
 
     if (chosen.kind !== action) {
       set({
         status: "failed",
+        outputTurn: claimOutput(),
         output: `"${chosen.name}" is a ${chosen.kind} configuration — cannot ${action} it.\n`,
       });
       return;
@@ -376,7 +380,7 @@ export const useBuild = create<BuildState>((set, get) => ({
     for (const tab of useSolution.getState().tabs.filter(isFileTab).filter((tab) => tab.dirty)) {
       const result = await useSolution.getState().saveFile(tab.fileId);
       if (result !== "saved") {
-        set({ status: "failed", output: `${result === "conflict" ? "Disk conflict" : "Could not save"}: ${tab.name}. Resolve it before ${action}.\n` });
+        set({ status: "failed", outputTurn: claimOutput(), output: `${result === "conflict" ? "Disk conflict" : "Could not save"}: ${tab.name}. Resolve it before ${action}.\n` });
         if (result === "conflict") useSolution.getState().setPendingSave({ fileId: tab.fileId, kind: "newer" });
         return;
       }
@@ -392,26 +396,26 @@ export const useBuild = create<BuildState>((set, get) => ({
     // Edits may arrive while the disk refresh awaits IPC. Keep them intact and
     // require another launch instead of building a different source silently.
     if (useSolution.getState().tabs.filter(isFileTab).some((tab) => tab.dirty)) {
-      set({ status: "failed", output: "Source changed while preparing launch. Your edits were preserved; review and launch again.\n" });
+      set({ status: "failed", outputTurn: claimOutput(), output: "Source changed while preparing launch. Your edits were preserved; review and launch again.\n" });
       return;
     }
 
     const spec = resolveSpec(chosen, rootPath, solution, state.selectedProfileName, useSolution.getState().clnPath);
     if (!spec) {
-      set({ status: "failed", output: `Could not resolve a command for "${chosen.name}".\n` });
+      set({ status: "failed", outputTurn: claimOutput(), output: `Could not resolve a command for "${chosen.name}".\n` });
       return;
     }
 
     if (action === "debug") {
       if (chosen.method !== "cargo" && chosen.method !== "dotnet" && chosen.method !== "cmake") {
-        set({ status: "failed", output: `Debugging is available for Cargo, .NET, and CMake configurations.\n` });
+        set({ status: "failed", outputTurn: claimOutput(), output: `Debugging is available for Cargo, .NET, and CMake configurations.\n` });
         return;
       }
       const { useDebug } = await import("./debugStore");
       const profile = state.selectedProfileName
         ?? chosen.defaultProfile
         ?? (chosen.method === "cargo" ? "debug" : "Debug");
-      set({ action: "debug", activeConfigName: chosen.name, output: `${chosen.method} debug session starting…\n` });
+      set({ action: "debug", activeConfigName: chosen.name });
       await useDebug.getState().start(
         chosen.method,
         spec.cwd,
@@ -429,6 +433,7 @@ export const useBuild = create<BuildState>((set, get) => ({
       artifact: null,
       problems: [],
       activeCwd: spec.cwd,
+      outputTurn: claimOutput(),
       output: `Starting ${spec.label}\u2026\n`,
       activeConfigName: chosen.name,
     });
@@ -464,3 +469,9 @@ export const useBuild = create<BuildState>((set, get) => ({
     useSolution.setState({ solution: { ...solution, defaultProject: projectPath, defaultBuild: profile } });
   },
 }));
+
+// Any change to the build log makes it current, whichever code wrote it.
+// start() also claims itself, because it can repeat the same message.
+useBuild.subscribe((state, previous) => {
+  if (state.output !== previous.output) useBuild.setState({ outputTurn: claimOutput() });
+});

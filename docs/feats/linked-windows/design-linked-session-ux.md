@@ -157,7 +157,7 @@ A normal click or **Set Breakpoint here** targets the session currently
 selected in this IDE window, including a session selected from another IDE
 window's tray. Each physical window may select a different session and set
 breakpoints independently. If two windows view Client A, they see the same
-active A markers; if one views Client B, it sees A's markers as inactive. If
+active A markers; if one views Client B, A's markers are not drawn there. If
 Client A and Client B use the same file, they may each set their own breakpoint
 on the same line. Existing all-instance
 markers are converted to markers for the other current sessions when removed
@@ -208,5 +208,5 @@ model is complete.
 
 ---
 
-*Last updated: Phase 3.x. Author: ShinkuKira21.*
+*Last updated: Phase 3.x, 29 November 2026. Author: ShinkuKira21.*
 *This document is a design.*

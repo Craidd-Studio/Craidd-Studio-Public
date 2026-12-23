@@ -396,10 +396,14 @@ fn native_points(call: &Call, selection: &LdiSelection) -> Result<Vec<Breakpoint
     let root = Path::new(&selection.spec.cwd)
         .canonicalize()
         .map_err(|error| error.to_string())?;
+    // Only reds the native partner's own debugger arms may choose its landing;
+    // a red scoped to another linked instance must not suppress automatic entry.
+    let partner = [selection.instance_id.clone()];
     let matches = super::breakpoints::load_breakpoints(selection.solution.clone())?
         .into_iter()
         .filter(|point| {
             let path = Path::new(&point.file);
+            super::breakpoints::active_for(point, &partner) &&
             matches!(
                 path.extension().and_then(|value| value.to_str()),
                 Some("c" | "cpp" | "cc" | "cxx")

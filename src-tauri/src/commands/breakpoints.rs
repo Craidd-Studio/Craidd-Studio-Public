@@ -17,14 +17,32 @@ pub struct Breakpoint {
     pub condition: Option<String>,
 }
 
+/// The scope shared by every linked instance of a solution.
+pub const ALL_INSTANCES: &str = "all";
+
+/// A definition belongs to the solution; `scope` names the stable linked
+/// instance whose debugger activates it, or [`ALL_INSTANCES`]. Two instances
+/// may own independent definitions on the same line, so identity is
+/// file, line and scope.
 fn normalize_breakpoints(mut points: Vec<Breakpoint>) -> Vec<Breakpoint> {
     let mut seen = HashSet::new();
     points.retain_mut(|point| {
-        point.scope = "all".into();
+        let scope = point.scope.trim();
+        point.scope = if scope.is_empty() { ALL_INSTANCES.into() } else { scope.to_owned() };
         point.condition = point.condition.take().map(|value| value.trim().to_owned()).filter(|value| !value.is_empty());
-        seen.insert((point.file.clone(), point.line))
+        seen.insert((point.file.clone(), point.line, point.scope.clone()))
     });
     points
+}
+
+/// Whether a debugger acting for any of `instances` should stop here.
+pub fn active_for(point: &Breakpoint, instances: &[String]) -> bool {
+    point.scope == ALL_INSTANCES || instances.iter().any(|id| id == &point.scope)
+}
+
+/// The definitions a debugger acting for `instances` activates.
+pub fn active_points(points: &[Breakpoint], instances: &[String]) -> Vec<Breakpoint> {
+    points.iter().filter(|point| active_for(point, instances)).cloned().collect()
 }
 
 fn store_path() -> Result<PathBuf, String> {
@@ -75,18 +93,30 @@ pub fn save_breakpoints(app: AppHandle, solution_path: String, breakpoints: Vec<
 mod tests {
     use super::*;
 
+    fn point(line: u32, scope: &str) -> Breakpoint {
+        Breakpoint { file: "/project/main.rs".into(), line, scope: scope.into(), condition: None }
+    }
+
     #[test]
-    fn legacy_window_scopes_become_one_solution_breakpoint() {
-        let points = normalize_breakpoints(vec![
-            Breakpoint { file: "/project/main.rs".into(), line: 8, scope: "window-a".into(), condition: Some(" i > 6 ".into()) },
-            Breakpoint { file: "/project/main.rs".into(), line: 8, scope: "window-b".into(), condition: None },
-            Breakpoint { file: "/project/main.rs".into(), line: 10, scope: "all".into(), condition: None },
-        ]);
-        assert_eq!(points.len(), 2);
-        assert!(points.iter().all(|point| point.scope == "all"));
-        assert_eq!(points[0].line, 8);
+    fn instance_scopes_survive_normalization_and_share_a_line() {
+        let mut first = point(8, "instance-a");
+        first.condition = Some(" i > 6 ".into());
+        let points = normalize_breakpoints(vec![first, point(8, "instance-b"), point(8, "instance-a"),
+            point(10, " "), point(10, "all")]);
+        let scopes: Vec<_> = points.iter().map(|point| (point.line, point.scope.as_str())).collect();
+        assert_eq!(scopes, vec![(8, "instance-a"), (8, "instance-b"), (10, "all")]);
         assert_eq!(points[0].condition.as_deref(), Some("i > 6"));
-        assert_eq!(points[1].line, 10);
+    }
+
+    #[test]
+    fn activation_is_all_or_an_owned_instance() {
+        let points = vec![point(2, "cs1"), point(3, "cs2"), point(4, "all")];
+        let lines = |ids: &[&str]| active_points(&points, &ids.iter().map(|id| id.to_string()).collect::<Vec<_>>())
+            .into_iter().map(|point| point.line).collect::<Vec<_>>();
+        assert_eq!(lines(&["cs1"]), vec![2, 4]);
+        assert_eq!(lines(&["cs2"]), vec![3, 4]);
+        assert_eq!(lines(&[]), vec![4]);
+        assert_eq!(lines(&["cs1", "cs2"]), vec![2, 3, 4]);
     }
 
     #[test]

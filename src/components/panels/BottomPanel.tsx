@@ -5,7 +5,7 @@ import { useBuild } from "../../store/buildStore";
 import { useDebug } from "../../store/debugStore";
 import { useSolution } from "../../store/solutionStore";
 import { useLinkedWindows, revealLinkedProblem } from "../../store/linkedWindowsStore";
-import { cleanOutput, isAtOutputBottom } from "../../lib/outputPresentation";
+import { appendOutput, cleanOutput, currentLog, currentOutput, isAtOutputBottom } from "../../lib/outputPresentation";
 import { formatBuildOutput } from "../../lib/buildDiagnostics";
 import { useLsp } from "../../store/lspStore";
 
@@ -52,6 +52,8 @@ export default function BottomPanel() {
   const output = useBuild((state) => state.output);
   const debugOutput = useDebug((state) => state.output);
   const debugStatus = useDebug((state) => state.status);
+  const outputTurn = useBuild((state) => state.outputTurn);
+  const debugOutputTurn = useDebug((state) => state.outputTurn);
   const artifact = useBuild((state) => state.artifact);
   const problems = useBuild((state) => state.problems);
   const linked = useLinkedWindows();
@@ -71,7 +73,8 @@ export default function BottomPanel() {
   const errorKeys = JSON.stringify(shownProblems.filter((problem) => problem.severity === "error")
     .map((problem) => `${problem.windowLabel}:${problem.file}:${problem.line}:${problem.column}:${problem.message}`));
   const shownOutput = remote ? formatBuildOutput(remote.output || "No output yet.")
-    : cleanOutput((["building", "starting", "running", "paused", "error"].includes(debugStatus) && debugOutput) || output || debugOutput || "No output yet.");
+    : cleanOutput(currentOutput({ status: debugStatus, output: debugOutput, outputTurn: debugOutputTurn },
+      { output, outputTurn }) || "No output yet.");
   const outputSource = remote?.windowLabel ?? "own";
   const activeId = useBuild((state) => state.activeId);
   const changeFollow = (enabled: boolean) => { followRef.current = enabled; setFollowing(enabled); };
@@ -242,7 +245,11 @@ function renderOutput(output: string) {
           title={`Open ${target} in browser`}
           className="text-blue-400 hover:text-blue-300 underline underline-offset-2"
           onClick={() => void openUrl(target).catch((error) => {
-            useBuild.setState((state) => ({ output: state.output + `Could not open browser: ${String(error)}\n` }));
+            // Add to the log being shown, so a failed link does not replace it.
+            const message = `Could not open browser: ${String(error)}`;
+            if (currentLog(useDebug.getState(), useBuild.getState()) === "debug") {
+              useDebug.setState((state) => ({ output: appendOutput(state.output, message) }));
+            } else useBuild.setState((state) => ({ output: appendOutput(state.output, message) }));
           })}
         >{visible}</button>{trailing}
       </span>
