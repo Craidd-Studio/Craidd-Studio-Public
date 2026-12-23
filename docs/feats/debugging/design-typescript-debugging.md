@@ -1,17 +1,18 @@
 # TypeScript debugging: investigation and proposed January slice
 
 **Roadmap track:** Wider Linux IDE release gate.
-**Status:** Proposal, revised 23 December 2026 after practical probes. Nothing is implemented or approved. js-debug has not been downloaded or run.
+**Status:** Proposal, revised 23 December 2026 after a scratch prototype. No product code exists and the build is not approved. js-debug has not been downloaded or run.
 
 CJB job `4e727cdc-09ff-48d3-9228-4d78afb26447`. The language server is separate:
-job `60da341a-ad9a-4d1f-a3f6-ec831c1dc227`.
+job `60da341a-ad9a-4d1f-a3f6-ec831c1dc227`. Prototype: job
+`23caf29a-e461-4231-b23c-060d1fe424f4`.
 
 ## Verdict
 
 | What the user debugs | January? | Why |
 | --- | --- | --- |
 | Node programs and scripts, `.ts` and `.js` | **Feasible** | Probed: breakpoint, variables and step work on the right `.ts` lines |
-| Frontend inside a Tauri window on Linux | **Possible, but larger.** Decide after a prototype | Probed: breakpoint, variables and step work in a WebKitGTK window. No existing adapter was found, so Craidd would write one |
+| Frontend inside a Tauri window on Linux | **Feasible on this machine.** Other distributions untested | Prototyped in a real Tauri app served by Vite. No existing adapter was found, so Craidd would write one |
 | Web frontend in a Chromium browser | Propose for later | Craidd would also have to manage a dev server, a browser and a profile |
 
 **Correction.** The first version of this document called the Tauri window "not
@@ -34,6 +35,52 @@ Node and WebKit speak nearly the same language here: JSON over a WebSocket,
 with a `Debugger` part using the same message names. WebKit wraps each message
 in a `Target` envelope.
 
+## What the prototype showed
+
+One small adapter (`jsdap.mjs`) speaks the normal debug protocol over standard
+input and output, and drives both Node and WebKitGTK. It was tested with a
+script client, **not inside Craidd**, against the project wizard's Tauri
+template with a changed `main.tsx`. Arch host, Node 24.21, WebKitGTK 2.54.5,
+Vite 7.3.8. Scripts are in [prototype](evidence/2026-12-23-typescript/prototype/).
+
+| Check | Result |
+| --- | --- |
+| Node, `.ts` run directly: breakpoint, variables, evaluate, step over, step out, exit | Pass |
+| Node, conditional breakpoint | Pass |
+| Node, compiled `.js` with a source map: stops shown in the `.ts` file | Pass |
+| Tauri window, breakpoint in `main.tsx` through Vite's source map, with step and evaluate | Pass |
+| Tauri window, conditional breakpoint | Pass |
+| Breakpoint on code that runs once as the page loads | Pass, after the adapter learned to set it before the page runs. It reloads the page once at the start |
+| Edit the file while debugging, then break on the moved line | Pass, after a fix to rebind breakpoints |
+| Rust and frontend debugged at once (`lldb-dap` plus the prototype) | Pass: stopped in Rust, then `main.tsx`, then Rust again |
+| Two copies of the app debugged at once; one closed | Pass: the other kept stepping |
+
+**Limits seen**
+
+- While Rust is stopped, the window's inspector does not answer. The frontend
+  debugger must wait instead of reporting an error.
+- The combined test first failed with LLDB's online symbol lookup on. It passed
+  with lookup off and the frontend attached after the first Rust stop. The two
+  changes were not tested apart.
+
+## Security of the WebKit port
+
+| Connection attempt | Result |
+| --- | --- |
+| From another computer | Not offered: it listens on `127.0.0.1` only |
+| From a web page on another site, or one using a disguised host name | Refused (403) |
+| From the app's own Vite address | Refused (403) |
+| From a program on the same computer that sends no origin | **Accepted, no password** |
+
+So websites are kept out, but any local program, including another user's on a
+shared computer, could connect and run code in the window while it is being
+debugged. That code could call the app's Tauri commands. The app also opened a
+second local port, which was not examined.
+
+Proposed rule: a random free port, only for a debug run the user starts, never
+for a normal run, with a note in the documentation. The refusals were seen on
+2.54.5 only, so older WebKitGTK versions need the same check.
+
 ## Two ways to build it
 
 | | A. Use js-debug | B. A small Craidd adapter |
@@ -45,9 +92,13 @@ in a `Target` envelope.
 | Upkeep | Microsoft's | Craidd's |
 | Risk | Regressions in Rust, C/C++ and C# debugging | A new component with less testing behind it |
 
-**Recommendation: prototype B first**, Node only, then the Tauri window. It
-leaves the working debuggers alone and is the only route that reaches Tauri.
-If source maps or stability prove too costly, fall back to A for Node.
+**Recommendation: B.** The prototype met every check without js-debug or changes
+to the shared debug client, and source maps proved manageable.
+
+**Size, an estimate.** The prototype adapter is 14 KB of dense script. A product
+version is likely 1,000 to 1,500 lines including tests, plus the start path,
+discovery and interface work in Craidd. It would run on the user's own Node
+(22 or later, for its built-in WebSocket), which a Vite project already needs.
 
 ## Option A in detail: js-debug
 
@@ -90,10 +141,8 @@ Stop ends the adapter and the program and nothing else.
 Both engines listen on a local TCP port:
 
 - **Node** picks a free port and puts a random identifier in its address.
-- **WebKitGTK** uses the port it is given, and in the probe it listed its pages
-  without any password. Any program on the same computer could connect while
-  debugging. Craidd would choose a free port, switch this on only for a debug
-  run, and say so. This needs a security review before approval.
+- **WebKitGTK** uses the port it is given, with no password. See
+  [Security of the WebKit port](#security-of-the-webkit-port).
 
 ## Proposed January slice
 
@@ -101,7 +150,7 @@ Both engines listen on a local TCP port:
 - Breakpoints in `.ts` files, pause, continue, step, call stack, variables,
   output and Stop, including compiled code with source maps.
 - A clear message when Node is missing or too old to run `.ts` files.
-- The Tauri window's frontend **if the prototype supports it**.
+- The Tauri window's frontend, in development runs served by Vite.
 
 Not in the slice, each a deferral for the operator to approve: browsers,
 attaching to a running program, child processes, workers, and the Gold, LDI
@@ -114,18 +163,21 @@ and multi-thread features.
 | # | Decision | Recommendation |
 | --- | --- | --- |
 | D-1 | Build Node debugging for January? | Yes |
-| D-2 | Option A or B? | Prototype B in scratch, then decide on evidence |
-| D-3 | The Tauri window's frontend | Don't defer yet. Include it in the prototype and decide from the result |
+| D-2 | Option A or B? | B |
+| D-3 | The Tauri window's frontend | Include it, as the second step after Node, and test it on each supported distribution |
 | D-4 | Browser debugging | Defer |
-| D-5 | Download js-debug (1.27 MB) for comparison? | Only if B falls short |
+| D-5 | Download js-debug (1.27 MB) for comparison? | No longer needed |
+| D-6 | Accept that local programs can reach the window while it is debugged? | Yes, for debug runs only, and documented |
 
 ## Not established
 
-- A real Tauri app: the probe used a plain WebKitGTK window and a plain page.
-- Breakpoints through Vite's source maps and hot reload.
+- Anything inside Craidd itself: the prototype was driven by a script.
 - Other WebKitGTK versions. Ubuntu, Debian, Mint and Fedora ship different ones.
-- Stopping on the page's first lines, workers, and long sessions.
-- Debugging a Tauri app's Rust and frontend sides at once.
+- The React plugin's in-place refresh. The wizard template doesn't use it, so
+  the edit test reloaded the page.
+- Production builds, workers, several windows in one app, exceptions, pause,
+  large projects and long sessions.
+- Craidd running a Rust and a frontend session for one app at the same time.
 
 ## Sources
 
