@@ -21,7 +21,7 @@ checks below. It isn't a release candidate yet, because:
 | Frozen release build | No release package of this code exists. This is the last step, after the others | `5720d736` |
 
 The false "Save failed" on VirtualBox shared folders is
-[fixed](#fixed-after-this-report), but still needs a check on a real share.
+[fixed](#fixed-after-this-report) and passes on a real share in Linux Mint.
 
 The three-language Alpha goal also needs C#, where no server has been chosen
 (`14ddabbd`). The roadmap gate accepts C++ in its place.
@@ -30,7 +30,7 @@ The three-language Alpha goal also needs C#, where no server has been chosen
 
 | Reference | Before | After |
 | --- | --- | --- |
-| Local `master` | `cae342f` | `15d5953` (code), then records only |
+| Local `master` | `cae342f` | `15d5953`, then the save fix `6d92fdb` and records |
 | `origin/master` (staging) | `4072c16` | Unchanged; nothing pushed |
 | `public/master` | `18af390` | Unchanged; nothing pushed |
 
@@ -114,8 +114,8 @@ code and seen working on the host, not retested on that distribution. See the
   where it was built (`573368b6`). The false "Save failed" was also present
   then and has been [fixed since](#fixed-after-this-report).
 - **Changed since `d254801`:** the new Escape defect (X1) is fixed by
-  `b89ab48`. The IBus fix (T3) is now merged, but its Mint test ran on its own
-  branch, not on this master.
+  `b89ab48`. The IBus fix (T3) is merged, and its test passes on
+  `cbd41b2` in Mint.
 
 ### Fixed after this report
 
@@ -128,7 +128,12 @@ failed write, are still reported.
 Checked on the Arch host with the fault simulated: the old code alerts and
 leaves the tab unsaved, and the fixed code saves cleanly. The new Rust test
 fails without the fix. Rust library tests: 373 pass, and the same one needs
-`netcoredbg`. Not yet checked on a real share.
+`netcoredbg`.
+
+The Linux Mint lane then tested commit `cbd41b2` on a real VirtualBox share:
+**PASS**. The old build shows the false alert there and the fixed one doesn't,
+and a read-only folder still gives an error. See the
+[Mint record](evidence/2026-12-23/save-fix-mint/README.md).
 
 ## Release gates
 
@@ -146,7 +151,7 @@ From the [quality gates](../uiux/public-release-quality-gates.md).
 | PR-08 Imported metrics | Editor passes | Two outdated suites (`a4185232`); a person's review |
 | PR-09 Profiling at scale | Not run | Release build needed |
 | PR-10 Layout and keyboard | Menus pass | Scaling, sizes and accessibility |
-| PR-11 Data safety | Save checks pass | Check the shared-folder fix on a real VirtualBox share (`9f917374`) |
+| PR-11 Data safety | Save checks pass, also on a VirtualBox share in Mint | Outside edits unnoticed while the window has focus (`59642eb4`) |
 | PR-12 Honest claims | Open | The README mentions published prerelease builds; there are none (`c3ad3a81`) |
 
 ## Cleanup
