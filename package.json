@@ -13,6 +13,7 @@
     "test:shortcuts": "node --test tests/shortcuts.test.mjs tests/pathActions.test.mjs",
     "test:exit": "node --test tests/exitBlockers.test.mjs",
     "test:confirmations": "node --test tests/confirmAction.test.mjs",
+    "test:terminal-input": "node --test tests/terminalInput.test.mjs",
     "test:debug-hover": "node --test tests/hoverExpression.test.mjs",
     "test:menus": "node --test tests/menuPlacement.test.mjs",
     "test:ui:build": "tauri build --debug --no-bundle",
