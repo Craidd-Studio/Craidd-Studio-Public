@@ -218,13 +218,15 @@ fn deliver(label: &str, window: &Weak<WindowLsp>, channels: &Mutex<HashMap<Strin
 #[tauri::command]
 pub(crate) fn lsp_enabled() -> bool { enabled() }
 
-/// The window's delivery channel. A reload subscribes again; every live
-/// session then re-sends its status and its acknowledgement gate opens.
+/// The window's delivery channel. A page subscribes once, before it attaches
+/// anything. A reload, or showing a hidden window, is a new page: every live
+/// session drops the old page's documents, then re-sends its status and its
+/// acknowledgement gate opens.
 #[tauri::command]
 pub(crate) fn lsp_subscribe(window: WebviewWindow, state: State<'_, LspManager>, channel: Channel<LspEvent>) {
     lock(&state.channels).insert(window.label().into(), channel);
     if let Some(lsp) = lock(&state.windows).get(window.label()).cloned() {
-        for tracked in lock(&lsp.sessions).values() { tracked.session.reset_delivery(); }
+        for tracked in lock(&lsp.sessions).values() { tracked.session.take_over(); tracked.session.reset_delivery(); }
     }
 }
 

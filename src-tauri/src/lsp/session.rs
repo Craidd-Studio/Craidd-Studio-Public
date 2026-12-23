@@ -331,6 +331,7 @@ impl Session {
         while !self.wait_until(TREE_REFRESH, |status| status.phase.is_terminal()) {
             self.refresh_tree();
             self.check_resync_bound();
+            self.with_documents(|docs, sink| docs.close_former(sink));
             self.check_ready_fallback();
         }
     }
@@ -782,6 +783,16 @@ impl Session {
         self.with_documents(|docs, sink| docs.open(sink, uri, language_id, text))
     }
 
+    /// A new page of the same window starts afresh: nothing of the previous
+    /// page's documents or requests is used again.
+    pub(crate) fn take_over(&self) {
+        let requests: Vec<i64> = lock(&self.0.pulls).drain().map(|(_, id)| id)
+            .chain(lock(&self.0.providers).drain().map(|(_, id)| id)).collect();
+        for id in requests { self.cancel(id); }
+        self.with_documents(|docs, sink| docs.take_over(sink));
+        self.publish_resync();
+    }
+
     pub(crate) fn change_document(&self, uri: &str, epoch: u64, changes: Vec<Value>) -> Result<DocView, DocError> {
         self.documents_ready()?;
         let view = self.with_documents(|docs, sink| docs.change(sink, uri, epoch, changes, Instant::now()));
@@ -964,7 +975,7 @@ impl Session {
         {
             let documents = lock(&self.0.documents);
             events.retain(|event| match event {
-                Delivered::Diagnostics { uri, version: Some(version), .. } => documents.version(uri).map_or(true, |current| *version >= current),
+                Delivered::Diagnostics { uri, version: Some(version), .. } => !documents.is_stale(uri, *version),
                 _ => true,
             });
         }

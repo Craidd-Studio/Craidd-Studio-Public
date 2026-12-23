@@ -531,6 +531,25 @@ fn delivery_batches_are_acknowledged_and_carry_status_logs_and_fresh_pushes() {
 }
 
 #[test]
+fn a_shown_windows_new_page_replaces_the_text_of_its_kept_server() {
+    let session = ready("pull");
+    session.open_document(DOC, "rust", "one bad\n").unwrap();
+    session.open_document("file:///ws/src/util.rs", "rust", "old").unwrap();
+    let old_reply = session.begin_request("test/never", json!({})).unwrap();
+    session.take_over();
+    assert_eq!(server_text(&session, "file:///ws/src/util.rs")["text"], Value::Null, "not opened by the new page: the disk is read");
+    assert!(matches!(session.begin_pull(DOC, None), Err(super::session::PullError::NotSynced)), "no request before the new text");
+    let view = session.open_document(DOC, "rust", "// added\none bad\ntwo bad\n").unwrap();
+    assert_eq!((view.version, view.epoch), (2, 2));
+    assert_eq!(server_text(&session, DOC)["text"], "// added\none bad\ntwo bad\n");
+    let Outcome::Result(report) = pull(&session, None) else { panic!() };
+    assert_eq!(report["items"].as_array().unwrap().len(), 2);
+    session.cancel(old_reply.id);
+    session.stop();
+    assert_clean_end(&session, Phase::Exited, "stopped");
+}
+
+#[test]
 fn a_push_older_than_the_documents_version_is_dropped() {
     let session = ready("push_stale");
     session.open_document(DOC, "rust", "a").unwrap();
