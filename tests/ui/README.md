@@ -73,3 +73,13 @@ records exact commands, results and remaining limits.
 That browser-only fixture mounts production components with synthetic data and
 mocked IPC. It is useful for presentation changes and cannot certify Unity
 allocation, process ownership, lifecycle or embedded CSP behavior.
+
+## Project wizard steps
+
+`npm run test:ui:project-wizard` clicks through the real wizard, with a folder
+open, in WebKitGTK's own MiniBrowser. It needs `WebKitWebDriver` and a display
+but no native build; set `CRAIDD_MINIBROWSER` if MiniBrowser is somewhere
+unusual. The preview is synthetic, so it checks the steps and nothing the
+backend does. It guards against one click on Next also submitting Configure,
+which `prerelease-wizard.test.mjs` cannot see because it starts with no folder
+open.
