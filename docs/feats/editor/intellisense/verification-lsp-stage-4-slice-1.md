@@ -1,5 +1,7 @@
 # Verification: LSP Stage 4, slice 1 — TypeScript and JavaScript in the IDE
 
+**A [second round](#second-round-the-fixes-at-7d950c5) rechecked the fixes at `7d950c5`. The text up to that section is the first round, at `6951b2b`.**
+
 [Design](design-lsp-stage-4-typescript.md) · [Implementer's results](results-lsp-stage-4-slice-1.md) · [Evidence](evidence/lsp-stage-4-slice-1-verification/README.md)
 
 **Verdict: FAIL.** Everyday editing works. Two faults need fixing:
@@ -196,7 +198,102 @@ The chip text in the screenshots is readable and, apart from F2, correct.
 | A server quick fix that would edit another file | TypeScript 7.1.2 offered none to filter |
 | A real `npm install` in the wizard project | Packages not all cached; no downloads allowed |
 
+## Second round: the fixes at `7d950c5`
+
+**Verdict: FAIL, on one point of criterion 3.** F1, F3 and F4 are fixed. F2 is fixed for TypeScript, for every version check and for all three language servers. One route is left: opening a Rust file still runs a `cargo` that is inside the solution. That is older than these fixes, and `master` does more of it.
+
+**Users of `master` have F1 today, in Rust and in C++.**
+
+### What was tested
+
+| Item | Value |
+|---|---|
+| Fixes | `7d950c5`, merged into `verify/typescript-slice-1` as `48fde26`; `src`, `src-tauri` and `tests` match it |
+| App | debug build, SHA-256 `b97d95ac096559dc3f143909150bfa29ee28dbc0fe226b832ba5388825358430` |
+| `master` | `d0bf396`, debug build without debug information, SHA-256 `6e9d3f2ef1131012cc22eb12a723dc88f1ee52232e35d6d1249723b1a6395af5` |
+| Servers and display | as in the first round |
+
+New scripts: `recheck-park.test.mjs`, `recheck-trust.test.mjs`, `master-control.test.mjs`. Logs and screenshots are in [`evidence/lsp-stage-4-slice-1-verification/round-2/`](evidence/lsp-stage-4-slice-1-verification/round-2/).
+
+### Result for each criterion
+
+| # | Criterion | Verdict |
+|---|---|---|
+| 1 | F1 fixed for TypeScript, Rust and C++ | **PASS** |
+| 2 | Does F1 happen on `master`? | **Yes** |
+| 3 | Nothing inside an open solution is run by discovery; outside tools are found | **FAIL** (Rust only) |
+| 4 | Side effects: other servers, builds, a home-like folder | **PASS** |
+| 5 | F3 and F4 fixed, a real 2688 still shows | **PASS** |
+| 6 | Implementer's suite and the earlier scripts | **PASS**, with one unrepeated failure |
+
+### 1. F1 — PASS
+
+The three failing cases of the first round now pass. So do Rust and C++ (implementer's suite, and C++ in `parked-stale.test.mjs`). After each case below, the errors were on the lines on screen.
+
+| Case | Result |
+|---|---|
+| Four hide and show cycles, as fast as the app accepted them | pass |
+| Hide twice without touching the shown window | pass |
+| Hidden while its server was stopped just after starting | pass |
+| Server stalled through two hide and show cycles, small file and 1 MB file | pass; correct once the server resumed |
+| Both linked windows on one file | pass. The window that stayed keeps its old text and matching errors |
+| Hidden straight after typing and saving | pass. The first hide was refused as unsaved, the next, about 0.2 s after saving, was accepted |
+| A file in the side view | pass for the text and its errors. The side view itself is not restored |
+
+### 2. F1 on `master` — yes
+
+Open a Rust or C++ file, hide the window, add an error to the file outside Craidd, show the window. The editor shows the new text. Problems says `No problems from the last build or the language server`, and there is no underline.
+
+The control opens the same text in a window that is never hidden: the same build reports `E0308` and `init_conversion_failed` at line 5. Logs: `master-impl.log`, `master-parked-cpp.log`, `master-control.log`. Screenshots: [Rust](evidence/lsp-stage-4-slice-1-verification/round-2/screenshots/07-master-rust-after-show.png), [C++](evidence/lsp-stage-4-slice-1-verification/round-2/screenshots/08-master-cpp-after-show.png).
+
+### 3. F2 — FAIL for Rust, pass otherwise
+
+Passed, with a log that records every call of the fake tools:
+
+- Two windows with different solutions. With `X` open, opening `Y`, **Rescan** and choosing `X`'s `tsc`, `rust-analyzer` or `clangd` in **Preferences** ran nothing from `X`.
+- After `X`'s window closed, **Rescan** found `X`'s `tsc` again. A valid `tsc` outside was found while `X` was open.
+- `X` opened through a symlink, with `PATH` links leading into it.
+- A scan before `X` was opened, then opening it: nothing ran again.
+- A folder window inside `X` that moves to the parent solution.
+- `rust-analyzer`, `clangd` and `tsc` inside the solution: the ones outside started.
+
+**The gap.** Put fake `cargo` and `rustc` in the solution, put that folder first on `PATH`, and open a Rust file. This runs, without any click:
+
+```text
+tools/bin/cargo metadata --no-deps --format-version 1    parent: craidd-studio
+tools/bin/rustc --print sysroot                          parent: rust-analyzer
+```
+
+The chip says `Cargo workspace discovery failed` ([screenshot](evidence/lsp-stage-4-slice-1-verification/round-2/screenshots/04-solution-cargo-run.png)). `master` runs these two and also `cargo --version` and `rustc --version`; the fixes stop the last two.
+
+**Cause, read in the code:** the Rust adapter takes `cargo` from `find_executable` (first on `PATH`) with no check for open solutions (`src-tauri/src/lsp/rust_adapter.rs`). Which `rustc` `rust-analyzer` runs is decided by the `PATH` it inherits.
+
+**How likely:** as for F2, the solution's folder has to be on the `PATH` Craidd was started with.
+
+Not tested: one window changing from one solution to another. The only way found in the UI is a native file dialog. The implementer's Rust unit test covers the list; it was not rerun here.
+
+### 4. Side effects — PASS
+
+- `rust-analyzer` and `clangd` outside the solution start.
+- A `cargo` build and a `tsc --noEmit` build step run and report their errors.
+- A home-like folder whose only TypeScript is inside it: the chip's hover text gives the reason. Problems says nothing about it.
+
+### 5. F3 and F4 — PASS
+
+The `baseUrl` explanation is there before and after installing, including the monorepo case. Without a server, `vite-env.d.ts` shows no error. A missing `reference types` package is still an error from a server.
+
+### 6. Earlier checks — PASS
+
+- Implementer's UI suite: 19 passed, 1 skipped (no real project set), 1 failed. The failure was **Go to Definition** timing out in `one.ts`; the same test then passed three times. Cause not shown.
+- First-round scripts: `parked-stale` 3/3, `linked` 8/8, `trust-npm` 6/6, `tsconfig` 8/8, `sources` 7/7, `controls` 2/2, `fallback-vite-env` 1/1, `projects` 7/7 and then the wizard 1/1 (first run lacked `CRAIDD_TEMPLATE`).
+- `craidd-source` flags the same two files as in the first round.
+- Node and Rust tests were not rerun; the lead ran them on `7d950c5`.
+
+### Noticed, not judged
+
+- A file that is only in the side view has underlines, but Problems and the status bar do not count them. This happens without any hiding (`split-control.log`). Checked for TypeScript on the fix build only.
+
 ---
 
-*Last updated: 23 December 2026 (Stage 4 slice 1 verification). Author: ShinkuKira21*
+*Last updated: 23 December 2026 (Stage 4 slice 1 verification, second round). Author: ShinkuKira21*
 *This document is a record.*

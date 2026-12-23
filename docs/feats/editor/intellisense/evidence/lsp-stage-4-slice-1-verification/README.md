@@ -6,6 +6,10 @@
 - `logs/`: the output of each script, and of the implementer's own suite.
 - `screenshots/`: taken by the scripts, 1280×800, on a private headless display.
 
+## Second round
+
+`round-2/` has the logs and screenshots for the fixes at `7d950c5`. Run `recheck-park.test.mjs` (`CONTROL=1` for the side view without hiding) and `recheck-trust.test.mjs` as below, on a build of that commit. For `master`, point `CRAIDD_UI_APP` at a build of `d0bf396`.
+
 ## Run them again
 
 Work in a copy of the repository under `/tmp`, at commit `6951b2b`, with these scripts copied in at the same path.
