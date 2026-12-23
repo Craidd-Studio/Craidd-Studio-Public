@@ -1,5 +1,6 @@
 import { usePreferences, type IdeTheme } from "../../store/preferencesStore";
 import { confirmAction } from "../../lib/confirmAction";
+import { handleCommittedText } from "../../lib/terminalInput";
 import "./terminal.css";
 import { useBuild } from "../../store/buildStore";
 import { useEffect, useRef, useState } from "react";
@@ -212,7 +213,9 @@ function Session({ cwd, visible, report, size, theme, register }: {
       void paste(e.clipboardData?.getData("text/plain") ?? "");
     }
     node.addEventListener("paste", onPaste, true);
+    const skipKey = handleCommittedText(node, text => term.input(text));
     term.attachCustomKeyEventHandler(e => {
+      if (skipKey(e)) return false;
       if (!e.ctrlKey || !e.shiftKey || e.altKey || !["KeyC", "KeyV"].includes(e.code)) return true;
       e.preventDefault();
       if (e.type === "keydown") {

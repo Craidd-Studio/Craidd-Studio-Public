@@ -103,6 +103,18 @@ nothing. Until 23 December 2026 this affected terminal paste and close, unsaved
 configuration changes, LDI origin moves and reproductions, and the linked
 action reset. `tests/confirmAction.test.mjs` rejects new uses.
 
+### Symbols through an input method
+
+Many desktops send keys through IBus. WebKitGTK then reports a symbol such as
+£ or € as a finished composition that never started. xterm.js 6 sent that text
+twice, and AltGr could make it swallow the next Enter.
+[terminalInput](../../../src/lib/terminalInput.ts) sends such text once, from
+the browser's input event, and hides those events from xterm. A composition
+that does start, as in Chinese or Japanese input, is still handled by xterm.
+The UI harness uses a scratch home, which hides IBus, so its normal runs cannot
+see this. Run `tests/ui/terminal-ibus.test.mjs` with `CRAIDD_TEST_IBUS=1` on an
+X11 desktop with a UK keyboard, IBus and xdotool.
+
 ## Containment and limits
 
 The terminal renderer shares the workspace webview. Only the PTY host and
