@@ -4,7 +4,7 @@
 
 **Roadmap track:** Phase 3 language intelligence, Stage 4. See the [current roadmap](../../../roadmaps/Roadmap-v0.0.4A.md).
 
-**Status:** **Proposal, revised after qualification; for lead review.** No product code is written. The operator approved S4-2, S4-3, S4-4, S4-8 and S4-9 on 23 December 2026, and S4-1 as the initial candidate, subject to testing. The real TypeScript 7.1.2 server has since been [tested](results-lsp-stage-4-qualification.md) and passed, outside the IDE. S4-5, S4-6 and S4-7 were sent back and are **revised and open** below.
+**Status:** **Approved; slice 1 in implementation.** The operator approved every decision on 23 December 2026, as listed under [Decisions](#decisions-for-the-operator). The real TypeScript 7.1.2 server was [tested](results-lsp-stage-4-qualification.md) outside the IDE and passed. Slice 1 is everything below except server-backed rename (S4-7c), which is slice 2: it is in January's scope and starts after slice 1 is independently verified.
 
 **Applies to:** projects declared `typescript` or `javascript`, through a server from the user's own install.
 
@@ -98,7 +98,7 @@ The id matters: the server uses it before the file name to decide whether JSX is
 
 ### Files changed outside the editor
 
-The server does not watch files on Linux, so Craidd must tell it. A check on focus alone misses the most common case: Git or a generator run in **Craidd's own terminal**, where the window never loses focus. So this **reopens R-5** with a small native watcher:
+The server does not watch files on Linux, so Craidd must tell it. A check on focus alone misses the most common case: Git or a generator run in **Craidd's own terminal**, where the window never loses focus. So this **replaces R-5** with a small native watcher:
 
 - **What it watches:** folders under the server root, through Linux's inotify, using the `libc` crate Craidd already has. It skips `.git`, build folders and the contents of `node_modules`.
 - **`npm install`:** it watches only `node_modules` itself and its lock file, then reports the folder as created. That single report also refreshes packages updated in place; reporting the lock file does not.
@@ -211,25 +211,30 @@ The [qualification](results-lsp-stage-4-qualification.md) settled the server que
 
 ## Not in Stage 4
 
-Bundling or installing TypeScript; quick fixes that touch other files; formatting through the server; Vue, Svelte, Astro, MDX and Angular templates; ESLint; servers from `node_modules`; automatic restart. Rename waits for S4-7.
+Bundling or installing TypeScript; quick fixes that touch other files; formatting through the server; Vue, Svelte, Astro, MDX and Angular templates; ESLint; servers from `node_modules`; automatic restart. Rename is slice 2 (S4-7c).
 
 ---
 
 ## Decisions for the operator
 
-**Settled on 23 December 2026:** S4-2 (test downloads), S4-3 (user-installed, not bundled), S4-4 (never run a project's own server), S4-8 (automatic type downloads off) and S4-9 (experimental, with Rust's on/off treatment), all as proposed.
+**All settled on 23 December 2026.** Nothing is open.
 
-**Open:**
-
-1. **S4-1. Server.** Approved as the candidate, subject to testing, which it passed. Recommend **confirming TypeScript 7 as the only server for January**. The accepted cost: projects on 5.x that use `baseUrl` see false import errors.
-2. **S4-5. File changes (reopens R-5).** Recommend the **native watcher with a focus check as backup**, at about 650 lines, 400 more than the first proposal. The cheaper choice is the focus check alone, which misses Git and generators run in Craidd's own terminal.
-3. **S4-6. No server.** Recommend **keeping today's help, type errors included**, with the missing options set and unseen-module errors hidden.
-4. **S4-7a. Monaco's rename.** Recommend **off everywhere**, because it is unsafe even for local names. Until S4-7c ships, TypeScript files have no rename.
-5. **S4-7b. Quick fixes.** Recommend **server-backed fixes within the current file for January**, and the same limit on Monaco's without a server.
-6. **S4-7c. Server-backed rename.** Recommend **yes, as its own slice after the five features pass in the IDE**, for January only if time allows.
-7. **S4-10. Wizard template.** Recommend **adding `src/vite-env.d.ts`**, so new projects start without a false error.
+| # | Decision | Slice |
+|---|---|---|
+| S4-1 | **TypeScript 7 is the only server for January**, installed by the user. The accepted cost: projects on 5.x that use `baseUrl` see false import errors | 1 |
+| S4-2 | Test downloads, as proposed | Done |
+| S4-3 | User-installed, not bundled | 1 |
+| S4-4 | Never run a project's own server | 1 |
+| S4-5 | **Native watcher, with a focus check as backup.** This replaces R-5 | 1 |
+| S4-6 | With no server, **keep Monaco's help, type errors included**, with the missing options set and unseen-module errors hidden | 1 |
+| S4-7a | **Monaco's rename is off everywhere.** Until slice 2 ships, TypeScript files have no rename | 1 |
+| S4-7b | **Server quick fixes within the current file**, and the same limit on Monaco's | 1 |
+| S4-7c | **Server-backed rename, in January's scope**, after slice 1 is independently verified | 2 |
+| S4-8 | Automatic type downloads off | 1 |
+| S4-9 | Experimental, with Rust's on/off treatment | 1 |
+| S4-10 | **The wizard writes `src/vite-env.d.ts`**, so new projects start without a false error | 1 |
 
 ---
 
-*Last updated: 23 December 2026 (Stage 4 proposal, revised after qualification, for lead review). Author: ShinkuKira21*
+*Last updated: 23 December 2026 (Stage 4 approved; slice 1 in implementation). Author: ShinkuKira21*
 *This document is a design.*
