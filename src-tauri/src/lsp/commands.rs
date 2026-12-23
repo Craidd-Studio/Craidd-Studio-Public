@@ -281,6 +281,7 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
     builds: Option<Vec<BuildSlot>>) -> Result<AttachReply, String> {
     if !enabled() { return Ok(AttachReply::Disabled); }
     let label = window.label().to_string();
+    crate::open_solutions::note(&label, Path::new(&solution.root));
     let lsp = state.window(&label);
     let worker = lsp.clone();
     let hub = state.watch.clone();
@@ -783,6 +784,7 @@ pub(crate) fn close_window(app: &tauri::AppHandle, label: &str) {
     let state = app.state::<LspManager>();
     state.close_window_solution(label);
     lock(&state.channels).remove(label);
+    crate::open_solutions::closed(label);
 }
 
 #[cfg(test)]

@@ -730,6 +730,7 @@ pub fn update_linked_window(
     let path = update.solution_path.as_deref().and_then(|path| fs::canonicalize(path).ok())
         .filter(|path| path.is_file())
         .map(|path| path.to_string_lossy().into_owned());
+    crate::open_solutions::register(window.label(), path.as_deref().and_then(|cln| std::path::Path::new(cln).parent()));
     if previous_selection.as_ref().is_some_and(|old| Some(&old.0) != path.as_ref()) {
         app.state::<crate::terminal::Terminals>().close(window.label(), None);
     }

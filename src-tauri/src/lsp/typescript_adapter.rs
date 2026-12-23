@@ -77,13 +77,11 @@ pub(crate) fn native_program(launcher: &Path) -> Option<PathBuf> {
         .map(|modules| modules.join(&below)).find(|program| program.is_file())
 }
 
-/// Why a server program may not be run: it is inside the open solution, by its
-/// own path or through a symlink. Checked before anything runs it.
+/// Why a server program may not be run: it is inside this solution, or one open
+/// in any window. Checked before anything runs it.
 pub(crate) fn inside_solution(program: &Path, solution: &Path) -> Option<String> {
-    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
-    (program.starts_with(solution) || real(program).starts_with(real(solution))).then(|| format!(
-        "{} is inside the open solution. Craidd never runs a language server that a project supplies. Choose a TypeScript installed outside it in File → Preferences → Toolchain.",
-        program.display()))
+    use crate::open_solutions::{contains, explain, leads_inside};
+    (leads_inside(program, solution) || contains(program)).then(|| explain(program, "typescript"))
 }
 
 /// The TypeScript the project itself builds with, read and never run.

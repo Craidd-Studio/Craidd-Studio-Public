@@ -3,6 +3,7 @@ mod commands;
 mod types;
 mod process_supervisor;
 mod lsp;
+mod open_solutions;
 mod ownership;
 #[cfg(test)]
 mod test_exec;
