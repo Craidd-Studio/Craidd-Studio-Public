@@ -10,6 +10,9 @@ use super::session::LaunchSpec;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ProjectRef {
     pub id: String, pub name: String, pub language: String, pub folder: PathBuf,
+    /// The open solution's folder: no root is looked for above it, and no
+    /// server program inside it is run.
+    pub solution_root: PathBuf,
     /// The selected configuration's build directory, already contained within
     /// its slot (S2-12); `None` when the project has none. Adapters that do
     /// not use a build tree ignore it.
@@ -58,6 +61,39 @@ pub(crate) struct ServerContext {
     /// so its diagnostics are guesses (clangd without a compilation
     /// database). Not part of the identity.
     pub provisional: Option<Provisional>,
+    /// The field of a completion item's `data` that says accepting it can
+    /// still gain edits from a resolve, so Craidd applies it as one set.
+    /// `None`: any item with `data` can.
+    pub owned_accept_key: Option<&'static str>,
+    /// Text added to this server's diagnostics, by code.
+    pub diagnostic_notes: Vec<DiagnosticNote>,
+    /// The files Craidd watches for a server that does not watch them itself.
+    pub watch: Option<WatchRules>,
+}
+
+/// Added to a diagnostic whose code is listed and whose message has `contains`.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DiagnosticNote {
+    pub codes: &'static [&'static str], pub contains: &'static str,
+    /// Appended to the message; may be empty.
+    pub append: &'static str,
+    /// Shown on the chip while the session lasts.
+    pub chip: Option<&'static str>,
+}
+
+/// What a server must hear about through `workspace/didChangeWatchedFiles`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct WatchRules {
+    pub extensions: &'static [&'static str],
+    /// Folder names never entered.
+    pub skip: &'static [&'static str],
+    /// The installed-packages folder: never entered, and reported as created
+    /// when one of its markers changes (an install finished).
+    pub packages: &'static str,
+    pub package_markers: &'static [&'static str],
+    /// Files whose change can alter the project's server or its notes.
+    pub project_file: fn(&Path) -> bool,
 }
 
 /// What is missing, what that means for the diagnostics, and how to fix it;
@@ -88,6 +124,15 @@ pub(crate) trait LanguageAdapter: Send + Sync {
     /// Whether saving `path` is a workspace-manifest change this adapter's
     /// server must hear about (decision 21). Optional: most adapters have none.
     fn is_manifest(&self, _path: &Path) -> bool { false }
+    /// Whether such a change means "resolve this project again" instead of a
+    /// workspace reload.
+    fn manifests_recheck(&self) -> bool { false }
+    /// Languages served by one kind of server name one family, so a project of
+    /// either is moved off a session its identity no longer matches.
+    fn family(&self) -> &'static str { self.language() }
+    /// The `didOpen` id for a file opened by navigation, outside every
+    /// project; `None` keeps the originating document's.
+    fn target_language_id(&self, _path: &Path) -> Option<&'static str> { None }
     /// A user restart: drop any cached discovery for this folder.
     fn forget(&self, _folder: &Path) {}
 }
@@ -168,7 +213,7 @@ mod tests {
 
     fn context(path: &str, version: &str, root: &str, options: Value) -> ServerContext {
         ServerContext { implementation: ToolRef { path: path.into(), version: version.into() }, args: vec![], root: root.into(),
-            projects: vec![], init_options: options, settings: None, env: vec![], lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
+            projects: vec![], init_options: options, settings: None, env: vec![], lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, diagnostic_notes: vec![], watch: None }
     }
 
     #[test]

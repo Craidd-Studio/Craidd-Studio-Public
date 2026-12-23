@@ -45,7 +45,9 @@ fn catalog(language: &str) -> Result<&'static [(&'static str, &'static str)], St
             ("debugger", "lldb-dap"), ("debugger", "lldb-dap-19"), ("debugger", "lldb-dap-18"),
             ("debugger", "lldb-dap-17"), ("debugger", "lldb-vscode"),
             ("language_server", "rust-analyzer")]),
-        "typescript" | "javascript" => Ok(&[("runtime", "node"), ("package_manager", "pnpm"), ("package_manager", "yarn"), ("package_manager", "npm"), ("package_manager", "bun")]),
+        "typescript" | "javascript" => Ok(&[("runtime", "node"), ("package_manager", "pnpm"), ("package_manager", "yarn"), ("package_manager", "npm"), ("package_manager", "bun"),
+            // Stage 4: TypeScript 7 or later, found like every role and never installed.
+            ("language_server", "tsc")]),
         "cpp" => Ok(&[("compiler", "g++"), ("compiler", "clang++"), ("build_system", "cmake"),
             ("build_system", "ninja"), ("build_system", "make"),
             ("debugger", "lldb-dap"), ("debugger", "lldb-dap-19"),
@@ -60,6 +62,16 @@ fn catalog(language: &str) -> Result<&'static [(&'static str, &'static str)], St
     }
 }
 
+/// `7.1.2` from `Version 7.1.2`, if IntelliSense can use it.
+pub(crate) fn usable_typescript_version(output: &str) -> Result<String, String> {
+    let version = output.trim().strip_prefix("Version ").map(str::trim).ok_or_else(|| format!("this looks like a different tool ({})", output.trim()))?;
+    match version.split('.').next().and_then(|major| major.parse::<u32>().ok()) {
+        Some(major) if major >= 7 => Ok(version.into()),
+        Some(_) => Err(format!("TypeScript {version} found; IntelliSense needs 7 or later")),
+        None => Err(format!("this looks like a different tool ({})", output.trim())),
+    }
+}
+
 /// How a usable-checked role's binary identifies itself: the `--version`
 /// output must begin with this text. Declared here, beside the catalog, so
 /// the runtime check carries no tool knowledge of its own (DA-8).
@@ -67,6 +79,7 @@ fn identity_prefix(language: &str, role: &str) -> Option<&'static str> {
     match (language, role) {
         ("rust", "language_server") => Some("rust-analyzer"),
         ("cpp", "language_server") => Some("clangd version"),
+        ("typescript" | "javascript", "language_server") => Some("Version "),
         _ => None,
     }
 }
@@ -116,6 +129,50 @@ fn language_table_mut<'a>(prefs: &'a mut toml::Value, language: &str) -> &'a mut
         .as_table_mut().expect("toolchains is a table")
         .entry(language).or_insert_with(|| toml::Value::Table(toml::map::Map::new()))
         .as_table_mut().expect("language is a table")
+}
+
+/// Every `tsc` that could be the user's own, in order: PATH, then npm's usual
+/// per-user folder, which desktop launches often lack. A project's
+/// `node_modules/.bin` is never searched: running it, even for its version,
+/// would run code the project supplies (S4-4).
+fn typescript_candidates(path: Option<std::ffi::OsString>, home: Option<PathBuf>) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = path.map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    if let Some(home) = home { dirs.push(home.join(".npm-global/bin")); }
+    let mut found: Vec<PathBuf> = vec![];
+    for dir in dirs.into_iter().filter(|dir| dir.is_absolute() && !dir.ends_with("node_modules/.bin")) {
+        let candidate = dir.join("tsc");
+        if candidate.is_file() && !found.contains(&candidate) { found.push(candidate); }
+    }
+    found
+}
+
+fn own_typescripts() -> Vec<PathBuf> { typescript_candidates(std::env::var_os("PATH"), std::env::var_os("HOME").map(PathBuf::from)) }
+
+/// The first line `--version` prints. The caller has decided it may be run.
+pub(crate) fn version_line(program: &Path) -> Result<String, String> {
+    let output = Command::new(program).arg("--version").output().map_err(|e| format!("{} could not run --version: {e}", program.display()))?;
+    if !output.status.success() { return Err(format!("{} reported a failure for --version; it is not usable", program.display())); }
+    Ok(String::from_utf8_lossy(&output.stdout).lines().next().unwrap_or("").trim().to_string())
+}
+
+/// The `tsc` to start the TypeScript server from, for a `typescript` or
+/// `javascript` project. A path chosen for TypeScript also serves JavaScript,
+/// so both can share one server.
+pub(crate) fn typescript_launcher(language: &str) -> Result<PathBuf, String> {
+    for of in [language, "typescript"] {
+        if let Some(path) = get_toolchain(of.into())?.defaults.get("language_server") {
+            if Path::new(path).is_file() { return Ok(PathBuf::from(path)); }
+            return Err(format!("The selected TypeScript language server is missing: {path}. Rescan or change it in File → Preferences → Toolchain."));
+        }
+    }
+    resolve_tool(language, "language_server").map_err(|_| typescript_missing(&own_typescripts(), &version_line))
+}
+
+/// Names what was found and how to fix it. Craidd shows the command and never runs it.
+fn typescript_missing(found: &[PathBuf], version: &dyn Fn(&Path) -> Result<String, String>) -> String {
+    let why = found.iter().find_map(|path| usable_typescript_version(&version(path).ok()?).err().map(|why| format!("{why} ({})", path.display())))
+        .unwrap_or_else(|| "TypeScript 7 or later was not found".into());
+    format!("{why}. Install it with \"npm install -g typescript\" and press Rescan in File → Preferences → Toolchain, or choose its tsc there.")
 }
 
 pub(crate) fn find_executable(name: &str) -> Option<PathBuf> {
@@ -180,11 +237,15 @@ fn probe_usable(language: &str, role: &str, name: &str, path: &Path) -> Result<T
         if !identity_matches(language, role, &version, prefix) {
             return Err(format!("Not usable: this looks like a different tool ({version})"));
         }
+        if matches!(language, "typescript" | "javascript") { usable_typescript_version(&version).map_err(|why| format!("Not usable: {why}"))?; }
     }
     Ok(ToolEntry { role: role.into(), name: name.into(), path: path.to_string_lossy().into_owned(), version })
 }
 
 fn discover(language: &str, role: &str, name: &str) -> Option<ToolEntry> {
+    if matches!((language, role), ("typescript" | "javascript", "language_server")) {
+        return own_typescripts().iter().find_map(|path| probe_usable(language, role, name, path).ok());
+    }
     let path = find_executable(name)?;
     if USABLE_CHECK_ROLES.contains(&role) { probe_usable(language, role, name, &path).ok() } else { Some(probe(role, name, &path)) }
 }
@@ -391,6 +452,17 @@ pub fn resolve_tool_entry(language: &str, role: &str) -> Result<ToolEntry, Strin
     }
 }
 
+/// The catalog entry a build command's program names. A user's own `tsc` build
+/// step is not the language server: it must keep running the `tsc` it always
+/// did, whatever its version (Stage 4).
+fn known_program(program: &str) -> Option<(&'static str, &'static str)> {
+    ["rust", "typescript", "cpp", "csharp", "python"].into_iter().find_map(|language| {
+        catalog(language).ok()?.iter()
+            .find(|(role, name)| *name == program && (language, *role) != ("typescript", "language_server"))
+            .map(|(role, _)| (language, *role))
+    })
+}
+
 /// Check a configured command against known toolchains before launching it.
 /// Explicit commands keep their exact executable (for example, `npm` must
 /// not silently become `pnpm`). Unknown commands remain available to users.
@@ -401,14 +473,7 @@ pub fn resolve_known_program(program: &str) -> Result<Option<PathBuf>, String> {
         return resolve_tool("rust", "build").map(Some);
     }
 
-    let match_found = ["rust", "typescript", "cpp", "csharp", "python"]
-        .into_iter()
-        .find_map(|language| {
-            catalog(language).ok()?.iter()
-                .find(|(_, name)| *name == program)
-                .map(|(role, _)| (language, *role))
-        });
-    let Some((language, role)) = match_found else { return Ok(None); };
+    let Some((language, role)) = known_program(program) else { return Ok(None); };
 
     let cached = get_toolchain(language.into())?;
     let already_scanned = cached.scanned;
@@ -671,6 +736,46 @@ mod tests {
     fn reprobing_is_a_pure_view_and_an_unknown_language_is_returned_as_is() {
         let tools = vec![entry("x", "y", "/z")];
         assert_eq!(with_reprobed("nonsense", tools, |_, _, _| panic!("must not probe")).0.len(), 1);
+    }
+
+    #[test]
+    fn only_version_7_or_later_is_usable() {
+        assert_eq!(usable_typescript_version("Version 7.1.2\n"), Ok("7.1.2".into()));
+        assert_eq!(usable_typescript_version("Version 7.2.0-dev.20261201"), Ok("7.2.0-dev.20261201".into()));
+        assert_eq!(usable_typescript_version("Version 10.0.0"), Ok("10.0.0".into()));
+        assert_eq!(usable_typescript_version("Version 6.0.2").unwrap_err(), "TypeScript 6.0.2 found; IntelliSense needs 7 or later");
+        for other in ["7.1.2", "The TypeScript Compiler - Version 1", "Version next", ""] { assert!(usable_typescript_version(other).is_err(), "{other}"); }
+    }
+
+    #[test]
+    fn a_users_tsc_build_step_is_not_taken_over_by_the_language_server_role() {
+        assert_eq!(known_program("tsc"), None);
+        assert_eq!(resolve_known_program("tsc"), Ok(None), "it runs from PATH as before");
+        // Every other program resolves as before.
+        for (program, entry) in [("node", ("typescript", "runtime")), ("npm", ("typescript", "package_manager")), ("cmake", ("cpp", "build_system")),
+            ("clangd", ("cpp", "language_server")), ("rust-analyzer", ("rust", "language_server")), ("dotnet", ("csharp", "sdk"))] {
+            assert_eq!(known_program(program), Some(entry), "{program}");
+        }
+    }
+
+    #[test]
+    fn typescript_is_looked_for_on_path_then_npms_folder_and_never_in_a_project() {
+        let base = std::env::temp_dir().join(format!("craidd-tsc-search-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        for dir in ["one", "home/.npm-global/bin", "ws/node_modules/.bin"] { fs::create_dir_all(base.join(dir)).unwrap(); fs::write(base.join(dir).join("tsc"), "").unwrap(); }
+        let path = std::env::join_paths([base.join("ws/node_modules/.bin"), "relative".into(), base.join("one"), base.join("empty"), base.join("one")]).unwrap();
+        assert_eq!(typescript_candidates(Some(path), Some(base.join("home"))), [base.join("one/tsc"), base.join("home/.npm-global/bin/tsc")]);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_missing_or_old_typescript_says_what_was_found_and_what_to_do() {
+        let old = typescript_missing(&["/a/tsc".into()], &|_| Ok("Version 6.0.2".into()));
+        assert!(old.starts_with("TypeScript 6.0.2 found; IntelliSense needs 7 or later (/a/tsc). Install it with \"npm install -g typescript\""), "{old}");
+        assert!(typescript_missing(&[], &|_| unreachable!()).starts_with("TypeScript 7 or later was not found. Install it with"));
+        let tsc = |version: &str| script(&format!("tsc-{version}"), &format!("echo Version {version}"));
+        assert!(probe_usable("typescript", "language_server", "tsc", &tsc("7.1.2")).is_ok());
+        assert_eq!(probe_usable("javascript", "language_server", "tsc", &tsc("6.0.2")).err().unwrap(), "Not usable: TypeScript 6.0.2 found; IntelliSense needs 7 or later");
     }
 
     #[test]

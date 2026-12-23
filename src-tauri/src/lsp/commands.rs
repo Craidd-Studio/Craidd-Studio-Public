@@ -22,6 +22,7 @@ use super::registry::{LaunchDecision, LspRegistry};
 use super::router::{project_ref, route_attach, AttachRoute, NotRouted, Route, SYMLINK_REASON};
 use super::rust_adapter::RustAdapter;
 use super::clangd_adapter::{contained_build_dir, ClangdAdapter};
+use super::typescript_adapter::TypeScriptAdapter;
 use super::providers::ProviderKind;
 use super::session::{Batch, Limits, ProviderError, PullError, RequestError, Session};
 
@@ -46,6 +47,7 @@ struct Tracked {
     /// workspace's manifests (`None` when unknown) for decision 21.
     root: PathBuf,
     project: super::adapter::ProjectRef,
+    /// The adapter's family: `typescript` for JavaScript projects too.
     language: String,
     members: Option<Vec<PathBuf>>,
     /// Content hash of each manifest when its last reload was sent.
@@ -121,11 +123,14 @@ pub(crate) struct LspManager {
     channels: Arc<Mutex<HashMap<String, Channel<LspEvent>>>>,
     rust: Arc<RustAdapter>,
     clangd: Arc<ClangdAdapter>,
+    typescript: Arc<TypeScriptAdapter>,
+    javascript: Arc<TypeScriptAdapter>,
 }
 
 impl Default for LspManager {
     fn default() -> Self {
-        Self { windows: Mutex::default(), channels: Arc::default(), rust: Arc::new(RustAdapter::new()), clangd: Arc::new(ClangdAdapter::new()) }
+        Self { windows: Mutex::default(), channels: Arc::default(), rust: Arc::new(RustAdapter::new()), clangd: Arc::new(ClangdAdapter::new()),
+            typescript: Arc::new(TypeScriptAdapter::new("typescript")), javascript: Arc::new(TypeScriptAdapter::new("javascript")) }
     }
 }
 
@@ -141,6 +146,9 @@ impl<A: LanguageAdapter> LanguageAdapter for Shared<A> {
     fn workspace_layout(&self, project: &super::adapter::ProjectRef) -> Option<(PathBuf, Vec<PathBuf>)> { self.0.workspace_layout(project) }
     fn language_id(&self, path: &Path) -> Option<&'static str> { self.0.language_id(path) }
     fn is_manifest(&self, path: &Path) -> bool { self.0.is_manifest(path) }
+    fn manifests_recheck(&self) -> bool { self.0.manifests_recheck() }
+    fn family(&self) -> &'static str { self.0.family() }
+    fn target_language_id(&self, path: &Path) -> Option<&'static str> { self.0.target_language_id(path) }
     fn forget(&self, folder: &Path) { self.0.forget(folder) }
 }
 
@@ -158,7 +166,8 @@ impl LspManager {
     pub(super) fn window(&self, label: &str) -> Arc<WindowLsp> {
         lock(&self.windows).entry(label.into()).or_insert_with(|| Arc::new(WindowLsp {
             registry: LspRegistry::new(Limits::default()),
-            adapters: vec![Box::new(Shared(self.rust.clone())), Box::new(Shared(self.clangd.clone()))],
+            adapters: vec![Box::new(Shared(self.rust.clone())), Box::new(Shared(self.clangd.clone())),
+                Box::new(Shared(self.typescript.clone())), Box::new(Shared(self.javascript.clone()))],
             sessions: Mutex::default(),
             retired: Mutex::default(),
         })).clone()
@@ -232,6 +241,10 @@ pub(crate) enum AttachReply {
         provisional: Option<super::adapter::Provisional>,
         /// Sessions this attach retired because the project's identity changed (IDE run N9).
         superseded: Vec<u64>,
+        /// Which completion items need Craidd's safe accept (`None`: every item with `data`).
+        owned_accept_key: Option<&'static str>,
+        /// Text the frontend adds to this server's diagnostics.
+        diagnostic_notes: Vec<super::adapter::DiagnosticNote>,
     },
     /// Unowned because of a symlink, and the real file is not project-owned either (decision 52, Option A).
     Symlinked { reason: String },
@@ -283,10 +296,10 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
         // The adapter words a refusal itself, so its notes never contradict it (IDE run N5).
         reference.build_refused = refused;
         let context = adapter.resolve(&reference);
-        let (notes, server, version, root, language_id, launch_lines, provisional) = match &context {
+        let (notes, server, version, root, language_id, launch_lines, provisional, owned_accept_key, diagnostic_notes) = match &context {
             Ok(c) => (c.notes.clone(), c.implementation.path.display().to_string(), c.implementation.version.clone(),
                 c.root.display().to_string(), adapter.language_id(&path).unwrap_or(c.lsp_language_id).to_string(), c.launch_lines.clone(),
-                c.provisional.clone()),
+                c.provisional.clone(), c.owned_accept_key, c.diagnostic_notes.clone()),
             Err(note) => return Ok((AttachReply::Unavailable { reason: note.0.clone() }, None)),
         };
         let identity = context.as_ref().ok().map(|c| c.identity());
@@ -298,15 +311,16 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
             LaunchDecision::Launch(session) => (session, true),
         };
         let generation = session.status().generation;
-        let superseded = worker.adopt(generation, &reference.id, adapter.language(), || Tracked {
+        let superseded = worker.adopt(generation, &reference.id, adapter.family(), || Tracked {
             session: session.clone(), identity: identity.expect("resolved"), project_folder: reference.folder.clone(), root: session_root,
-            project: reference.clone(), language: adapter.language().into(), members, reloaded_against: HashMap::new(),
+            project: reference.clone(), language: adapter.family().into(), members, reloaded_against: HashMap::new(),
             projects: Default::default() });
         let canonical = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone()).display().to_string();
         Ok((AttachReply::Routed {
             session: generation, uri: file_uri(&path), canonical, language_id,
             project_id: project.id.clone(), project_name: project.name.clone(), launched,
             server, version, root, notes, status: session.status(), via_symlink, provisional, superseded,
+            owned_accept_key, diagnostic_notes,
         }, launched.then_some((session, launch_lines))))
     }).await.map_err(|e| e.to_string())??;
     if let (AttachReply::Routed { session: generation, launched: true, .. }, Some((session, launch_lines))) = &reply {
@@ -562,13 +576,23 @@ pub(crate) async fn lsp_document_symbol(window: WebviewWindow, state: State<'_, 
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct TargetFile { path: String, text: String }
+pub(crate) struct TargetFile {
+    path: String, text: String,
+    /// The id to open it with; `None` keeps the originating document's.
+    language_id: Option<&'static str>,
+}
 
 /// Read an unowned navigation target (decision 49): only a path this session returned, text only, size-capped, never written.
 #[tauri::command]
 pub(crate) async fn lsp_read_target(window: WebviewWindow, state: State<'_, LspManager>, session: u64, path: String) -> Result<TargetFile, String> {
-    let session = state.session(window.label(), session)?;
-    tauri::async_runtime::spawn_blocking(move || session.read_target(Path::new(&path)).map(|(path, text)| TargetFile { path, text }))
+    let generation = session;
+    let session = state.session(window.label(), generation)?;
+    let lsp = state.window(window.label());
+    tauri::async_runtime::spawn_blocking(move || session.read_target(Path::new(&path)).map(|(path, text)| {
+        let family = lock(&lsp.sessions).get(&generation).map(|t| t.language.clone());
+        let language_id = lsp.adapters.iter().find(|a| Some(a.language()) == family.as_deref()).and_then(|a| a.target_language_id(Path::new(&path)));
+        TargetFile { path, text, language_id }
+    }))
         .await.map_err(|e| e.to_string())?
 }
 
@@ -620,7 +644,11 @@ pub(crate) fn manifest_action(affected: bool, root_changed: bool, ready: bool, h
 
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct ManifestReply { reloaded: Vec<u64>, restarted: Vec<u64> }
+pub(crate) struct ManifestReply {
+    reloaded: Vec<u64>, restarted: Vec<u64>,
+    /// The project must be resolved again: its root, notes or provisional state can have changed.
+    recheck: bool,
+}
 
 /// Craidd saved, or reloaded from disk, the manifest at `path`. A manifest
 /// changed by another program is not detected here (the accepted
@@ -633,11 +661,12 @@ pub(crate) async fn lsp_manifest_changed(window: WebviewWindow, state: State<'_,
     if !lsp.adapters.iter().any(|a| a.is_manifest(&path)) { return Ok(ManifestReply::default()); }
     tauri::async_runtime::spawn_blocking(move || {
         let content = std::fs::read(&path).ok().map(|bytes| super::adapter::configuration_identity(&Value::String(String::from_utf8_lossy(&bytes).into()), &[], &[]));
-        let watches = |language: &str| lsp.adapters.iter().any(|a| a.language() == language && a.is_manifest(&path));
+        let watches = |language: &str| lsp.adapters.iter().any(|a| a.language() == language && !a.manifests_recheck() && a.is_manifest(&path));
+        let recheck = lsp.adapters.iter().any(|a| a.manifests_recheck() && a.is_manifest(&path));
         let candidates: Vec<(u64, super::adapter::ProjectRef, String)> = lock(&lsp.sessions).iter()
             .filter(|(_, t)| watches(&t.language))
             .map(|(generation, t)| (*generation, t.project.clone(), t.language.clone())).collect();
-        let mut reply = ManifestReply::default();
+        let mut reply = ManifestReply { recheck, ..Default::default() };
         for (generation, project, language) in candidates {
             // Fresh layout through the adapter's stamp-keyed cache (bounded `cargo metadata`).
             let fresh = lsp.adapters.iter().find(|a| a.language() == language).and_then(|a| a.workspace_layout(&project));
@@ -762,11 +791,13 @@ mod tests {
             project_name: "n".into(), launched: true, server: "s".into(), version: "v".into(), root: "r".into(),
             notes: vec![], status: StatusRecord::new(1), via_symlink: false,
             provisional: Some(super::super::adapter::Provisional { missing: "m".into(), consequence: "c".into(), fix: "f".into() }),
-            superseded: vec![7],
+            superseded: vec![7], owned_accept_key: Some("autoImport"),
+            diagnostic_notes: vec![super::super::adapter::DiagnosticNote { codes: &["1"], contains: "x", append: "a", chip: None }],
         };
         let provisional = serde_json::to_value(&routed).unwrap()["provisional"].clone();
         assert_eq!(provisional, serde_json::json!({"missing": "m", "consequence": "c", "fix": "f"}));
-        assert_eq!(keys(routed), ["canonical", "kind", "languageId", "launched", "notes", "projectId", "projectName",
+        assert_eq!(serde_json::to_value(&routed).unwrap()["diagnosticNotes"], serde_json::json!([{"codes": ["1"], "contains": "x", "append": "a", "chip": null}]));
+        assert_eq!(keys(routed), ["canonical", "diagnosticNotes", "kind", "languageId", "launched", "notes", "ownedAcceptKey", "projectId", "projectName",
             "provisional", "root", "server", "session", "status", "superseded", "uri", "version", "viaSymlink"]);
         assert_eq!(keys(AttachReply::Symlinked { reason: "r".into() }), ["kind", "reason"]);
         let value = serde_json::to_value(AttachReply::NotRouted { reason: "r".into() }).unwrap();
@@ -801,7 +832,9 @@ mod tests {
         let manager = LspManager::default();
         let window = manager.window("stage2");
         let languages: Vec<&str> = window.adapters.iter().map(|a| a.language()).collect();
-        assert_eq!(languages, ["rust", "cpp"]);
+        assert_eq!(languages, ["rust", "cpp", "typescript", "javascript"]);
+        let families: Vec<&str> = window.adapters.iter().map(|a| a.family()).collect();
+        assert_eq!(families, ["rust", "cpp", "typescript", "typescript"], "a JavaScript project is served by the same kind of server");
         let cpp = window.adapters.iter().find(|a| a.language() == "cpp").unwrap();
         assert_eq!(cpp.configuration_section(), "clangd");
         assert_eq!(cpp.language_id(Path::new("/p/a.c")), Some("c"), "the per-file id passes through the shared wrapper");
@@ -819,7 +852,7 @@ mod tests {
         args.push(format!("--compile-commands-dir={database}"));
         super::super::adapter::ServerContext { implementation: super::super::adapter::ToolRef { path: program, version: "fake".into() }, args,
             root: std::env::temp_dir(), projects: vec![], init_options: json!({}), settings: None, env, lsp_language_id: "cpp", section: "clangd",
-            experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
+            experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, diagnostic_notes: vec![], watch: None }
     }
 
     fn attach(window: &WindowLsp, project: &str, context: super::super::adapter::ServerContext) -> (u64, Vec<u64>) {
@@ -830,7 +863,7 @@ mod tests {
         };
         let generation = session.status().generation;
         let reference = super::super::adapter::ProjectRef { id: project.into(), name: project.into(), language: "cpp".into(),
-            folder: std::env::temp_dir(), build_dir: None, build_root: None, build_refused: None };
+            folder: std::env::temp_dir(), solution_root: std::env::temp_dir(), build_dir: None, build_root: None, build_refused: None };
         let superseded = window.adopt(generation, project, "cpp", || Tracked { session: session.clone(), identity, project_folder: reference.folder.clone(),
             root: std::env::temp_dir(), project: reference.clone(), language: "cpp".into(), members: None, reloaded_against: HashMap::new(), projects: Default::default() });
         (generation, superseded)

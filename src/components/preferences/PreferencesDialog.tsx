@@ -58,8 +58,8 @@ const languageLabels: Record<string, string> = {
 };
 const roles: Record<string, string[]> = {
   rust: ["build", "compiler", "manager", "debugger", "language_server"],
-  typescript: ["runtime", "package_manager"],
-  javascript: ["runtime", "package_manager"],
+  typescript: ["runtime", "package_manager", "language_server"],
+  javascript: ["runtime", "package_manager", "language_server"],
   cpp: ["compiler", "build_system", "debugger"],
   csharp: ["sdk", "debugger", "unity_debugger"],
   python: ["runtime", "package_manager"],

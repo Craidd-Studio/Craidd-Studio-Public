@@ -185,7 +185,7 @@ impl LanguageAdapter for RustAdapter {
             experimental: serde_json::json!({ "serverStatusNotification": true }),
             // V27: health stays `error` after a fixed manifest until the workspace reloads.
             reload_method: Some("rust-analyzer/reloadWorkspace"),
-            manifests, notes, launch_lines: vec![], provisional: None })
+            manifests, notes, launch_lines: vec![], provisional: None, owned_accept_key: None, diagnostic_notes: vec![], watch: None })
     }
 }
 
@@ -213,7 +213,7 @@ mod tests {
         RustAdapter::with(|| Ok(ToolRef { path: "/usr/bin/rust-analyzer".into(), version: "test".into() }), cargo, METADATA_TIMEOUT)
     }
     fn project(folder: &Path) -> ProjectRef {
-        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "rust".into(), folder: folder.into(), build_dir: None, build_root: None, build_refused: None }
+        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "rust".into(), folder: folder.into(), solution_root: folder.into(), build_dir: None, build_root: None, build_refused: None }
     }
 
     #[test]

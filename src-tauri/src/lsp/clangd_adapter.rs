@@ -310,6 +310,7 @@ impl LanguageAdapter for ClangdAdapter {
             init_options: json!({}), settings: None, env: vec![], lsp_language_id: "cpp", section: "clangd",
             // clangd has no serverStatus or reload extension (V-C6): the hooks stay off.
             experimental: Value::Null, reload_method: None, manifests: None, notes, launch_lines, provisional,
+            owned_accept_key: None, diagnostic_notes: vec![], watch: None,
         })
     }
 }
@@ -332,7 +333,7 @@ mod tests {
             || Some(PathBuf::from("/usr/bin/g++")), |name| Some(PathBuf::from(format!("/usr/bin/{name}"))))
     }
     fn project(folder: &Path, build: Option<&Path>) -> ProjectRef {
-        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "cpp".into(), folder: folder.into(), build_dir: build.map(Path::to_path_buf),
+        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "cpp".into(), folder: folder.into(), solution_root: folder.into(), build_dir: build.map(Path::to_path_buf),
             // As the attach does: the slot's working directory is the project folder here.
             build_root: build.map(|_| folder.canonicalize().unwrap()), build_refused: None }
     }
