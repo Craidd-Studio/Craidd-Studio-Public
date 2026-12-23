@@ -5,6 +5,7 @@ import { buildSlots } from "./buildSlots.ts";
 import { moved } from "./launch";
 import { ACCEPT_COMMAND, guardMultiCursor, hasSeveralCursors, registerAcceptCommand, type Entry } from "./completionAccept.ts";
 import { contextToLsp, listToMonaco, type LspItem } from "./completion.ts";
+import { diagnosticsAt, fixesToMonaco } from "./codeActions.ts";
 import { hoverToMonaco } from "./hover.ts";
 import { symbolsToMonaco } from "./symbols.ts";
 import { locationsToTargets, openTarget, referencesToTargets, type NavigationDeps, type Selection, type Target } from "./navigation.ts";
@@ -14,11 +15,11 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { isFileTab } from "../../types/project";
 import { useSolution } from "../../store/solutionStore";
 import { useSplit } from "../../store/splitStore";
-import { appendLspOutput, endedDocs, isNavigationOnly, provisionalSource, serverName, useLsp, viewWithAttach, viewWithStatus, type LspSessionView, type Provisional } from "../../store/lspStore";
+import { appendLspOutput, endedDocs, isNavigationOnly, monacoAnswers, provisionalSource, serverName, useLsp, viewWithAttach, viewWithStatus, type LspSessionView, type Provisional } from "../../store/lspStore";
 import { LANGUAGES, monacoLanguageForFilename } from "../languages";
 import { resolveSpec, useBuild } from "../../store/buildStore";
 import { DocumentTracker, type Binding, type DocTransport } from "./documents";
-import { DiagnosticsModel, gateOpen, isAuthoritative, type Attribution, type Route } from "./diagnostics";
+import { describedMessage, DiagnosticsModel, gateOpen, noteApplies, type DiagnosticNote, isAuthoritative, type Attribution, type Route } from "./diagnostics";
 import { gateOpened, PullScheduler, type PullReply, type PullReport } from "./pulls";
 import { fileUri, isTerminal, uriToPath, toMonacoRange, toLspPosition, type Batch, type ContentChange, type DocView, type LspDiagnostic, type NegotiatedCaps, type StatusRecord } from "./protocol";
 import { metrics } from "./metrics";
@@ -32,8 +33,8 @@ import { LaunchGate } from "./launch";
  */
 
 /** Extensions some adapter treats as documents; a cheap pre-filter, routing still decides. Stage 2 adds the `cpp`
- * project language's extensions (clangd). */
-const DOCUMENT_EXTENSIONS = ["rs", "cpp", "cc", "cxx", "c", "h", "hpp", "hxx"];
+ * project language's extensions (clangd), Stage 4 TypeScript's and JavaScript's. */
+const DOCUMENT_EXTENSIONS = ["rs", "cpp", "cc", "cxx", "c", "h", "hpp", "hxx", "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 /**
  * Monaco language ids providers are registered on: every Craidd language id, plus the lexer id of each document
  * extension (`.c` and `.h` models are Monaco's `c`, not `cpp`). Providers check the model's session at call time.
@@ -62,6 +63,9 @@ interface AttachRouted {
   provisional?: Provisional | null;
   /** Sessions this attach retired because the project's server configuration changed (IDE run N9). */
   superseded?: number[];
+  /** Completion items whose `data` has this key take the owned accept; null or absent: every item with `data`. */
+  ownedAcceptKey?: string | null;
+  diagnosticNotes?: DiagnosticNote[];
 }
 type AttachReply = AttachRouted | { kind: "notRouted" | "skipped" | "unavailable" | "symlinked"; reason: string } | { kind: "disabled" };
 
@@ -71,6 +75,10 @@ const lastStatus = new Map<number, StatusRecord>();
 const schedulers = new Map<number, PullScheduler>();
 const awaitingReady = new Map<number, Set<string>>();
 const diagnostics = new DiagnosticsModel();
+/** What a session's adapter declared in its attach reply. */
+const declared = new Map<number, { ownedAcceptKey: string | null; notes: DiagnosticNote[] }>();
+/** Sessions whose project files changed: resolved again when one of their documents is next active. */
+const stale = new Set<number>();
 
 const transport: DocTransport = {
   open: (session, uri, languageId, text) => invoke<DocView>("lsp_open", { session, uri, languageId, text }),
@@ -208,6 +216,7 @@ function flushDiagnostics(): void {
   if (changed.length === 0) return;
   publishProblems();
   for (const update of changed) setMarkers(update.session, update.uri, update.route);
+  for (const session of new Set(changed.map((update) => update.session))) chipNotes(session);
 }
 
 /** Open, registered documents of pull-enabled sessions without an accepted pull report yet. */
@@ -226,10 +235,19 @@ function publishUnknown(): void {
 
 function publishProblems(): void {
   metrics.frameWrite();
-  useLsp.setState({ problems: diagnostics.problems(attributionOf), evictedFiles: diagnostics.evictedFiles(), notRetained: diagnostics.notRetained(),
+  useLsp.setState({ problems: diagnostics.problems(attributionOf, messageOf), evictedFiles: diagnostics.evictedFiles(), notRetained: diagnostics.notRetained(),
     pullUnknown: unknownCount() });
   metrics.stored(diagnostics.storedCount("push"), diagnostics.storedCount("pull"));
   resolveAttributions();
+}
+
+const messageOf = (session: number, item: LspDiagnostic) => describedMessage(declared.get(session)?.notes, item);
+
+/** The chip says what a declared diagnostic means for as long as the server reports it. */
+function chipNotes(session: number): void {
+  for (const note of declared.get(session)?.notes ?? []) {
+    if (note.chip) sessionNotice(session, note.chip, diagnostics.some(session, (item) => noteApplies(note, item)) ? note.chip : null, false);
+  }
 }
 
 const MARKER_SEVERITY = [8, 8, 4, 2, 1];
@@ -244,7 +262,7 @@ function setMarkers(session: number, uri: string, route: Route): void {
   monaco.editor.setModelMarkers(model, `lsp:${session}:${route}`, diagnostics.get(session, uri, route).map((item) => ({
     ...toMonacoRange(item.range),
     severity: MARKER_SEVERITY[item.severity ?? 1] ?? 8,
-    message: item.message,
+    message: messageOf(session, item),
     source: provisional ? provisionalSource(item.source) : item.source,
     code: typeof item.code === "object" ? String(item.code.value) : item.code === undefined ? undefined : String(item.code),
     tags: item.tags?.filter((t) => t === 1 || t === 2),
@@ -301,6 +319,7 @@ function onStatus(generation: number, status: StatusRecord): void {
     awaitingReady.delete(generation);
     markEnded(tracker.sessionEnded(generation), generation);
     clearSessionDiagnostics(generation);
+    stale.delete(generation);
     return;
   }
   if (status.phase === "ready" && status.caps) {
@@ -311,6 +330,7 @@ function onStatus(generation: number, status: StatusRecord): void {
   }
   const scheduler = schedulers.get(generation);
   if (previous && status.refresh !== previous.refresh) scheduler?.refresh();
+  if (previous && (status.projectChanged ?? 0) !== (previous.projectChanged ?? 0)) { stale.add(generation); revalidateActive(); }
   if (previous && status.writerRoom !== previous.writerRoom) {
     void tracker.retryResyncs(useSolution.getState().activeFileId);
     scheduler?.writerRoom();
@@ -452,6 +472,21 @@ function registerProviders(monaco: Monaco): void {
         return asLocations(monaco, targets);
       },
     }));
+    registrations.ensure(language.id, "codeAction", "", () => monaco.languages.registerCodeActionProvider(language.id, {
+      async provideCodeActions(model: editor.ITextModel, range: IRange, context: languages.CodeActionContext, token: CancellationToken) {
+        const none = { actions: [], dispose() {} };
+        const fileId = fileIdOf(model);
+        const binding = fileId ? tracker.binding(fileId) : null;
+        if (!fileId || !binding || !providerAvailable(sessionCaps(fileId), "codeAction")) return none;
+        if (context.only && !"quickfix".startsWith(context.only)) return none;
+        const at = { start: toLspPosition(range.startLineNumber, range.startColumn), end: toLspPosition(range.endLineNumber, range.endColumn) };
+        const about = diagnosticsAt([...diagnostics.get(binding.session, binding.uri, "pull"), ...diagnostics.get(binding.session, binding.uri, "push")], at);
+        if (about.length === 0) return none;
+        const versionId = model.getVersionId();
+        const result = await providerRequests.request("codeAction", fileId, { range: at, diagnostics: about, triggerKind: context.trigger === 1 ? 1 : 2 }, token);
+        return { actions: fixesToMonaco(result, { uri: binding.uri, resource: model.uri, versionId, markers: context.markers }) as unknown as languages.CodeAction[], dispose() {} };
+      },
+    }, { providedCodeActionKinds: ["quickfix"] }));
   }
   // Decision 46: Monaco never creates a model for a navigation target itself; Craidd's tab logic opens it.
   // attachMonaco runs once, so this registers once.
@@ -499,9 +534,9 @@ function navigationDeps(): NavigationDeps {
         return;
       }
       try {
-        const target = await invoke<{ path: string; text: string }>("lsp_read_target", { session: binding.session, path });
+        const target = await invoke<{ path: string; text: string; languageId?: string | null }>("lsp_read_target", { session: binding.session, path });
         useSolution.getState().revealReadOnly(target.path, target.text, line, column);
-        tracker.bind(target.path, { ...binding, uri: fileUri(target.path), canonical: target.path, syncKind: "incremental" });
+        tracker.bind(target.path, { ...binding, languageId: target.languageId ?? binding.languageId, uri: fileUri(target.path), canonical: target.path, syncKind: "incremental" });
         refreshDocInfo(target.path);
         void activateBound(target.path);
       } catch (error) {
@@ -518,7 +553,9 @@ let acceptRegistered = false;
 
 /** A notice on existing surfaces only (decision 44): an Output line (when `text` is set) and the chip's detail. */
 function chipNotice(fileId: string, prefix: string, text: string | null, output = true): void {
-  const session = tracker.binding(fileId)?.session;
+  sessionNotice(tracker.binding(fileId)?.session, prefix, text, output);
+}
+function sessionNotice(session: number | undefined, prefix: string, text: string | null, output: boolean): void {
   if (text !== null && output) appendLspOutput([{ session: session ?? 0, severity: 2, text: `[lsp] ${text}` }]);
   const view = session === undefined ? undefined : useLsp.getState().sessions[session];
   if (session !== undefined && view) {
@@ -574,7 +611,7 @@ function ensureCompletion(monaco: Monaco, languageId: string, caps: NegotiatedCa
       return listToMonaco(result, {
         word: { lineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn,
           text: model.getValueInRange({ startLineNumber: position.lineNumber, startColumn: word.startColumn, endLineNumber: position.lineNumber, endColumn: word.endColumn }) },
-        resolveProvider: live?.completion?.resolve === true, mode, ownedCommand: ACCEPT_COMMAND, allowOwned: !several,
+        resolveProvider: live?.completion?.resolve === true, mode, ownedKey: declared.get(tracker.binding(fileId)?.session ?? -1)?.ownedAcceptKey, ownedCommand: ACCEPT_COMMAND, allowOwned: !several,
         register: (id, item) => { const key = `${fileId}\u0000${id}`; completionEntries.set(key, { item, fileId, position: { line: line, character } }); return key; },
       }) as unknown as languages.CompletionList;
     },
@@ -652,6 +689,7 @@ function onActive(): void {
     notRouted: fileId !== null && useLsp.getState().docs[fileId]?.kind === "notRouted",
   });
   if (outcome === "activate" && fileId) void activateBound(fileId);
+  if (outcome === "activate" && binding && stale.has(binding.session)) revalidateActive();
 }
 
 /** Revalidate, then route and get-or-start. A failed revalidation is silent: simply no launch. */
@@ -667,7 +705,12 @@ async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<
   const languages = languageTable();
   let reply: AttachReply;
   try { reply = await invoke<AttachReply>("lsp_attach", { file: fileId, solution, languages, reason, builds: selectedBuildSlots() }); }
-  catch (error) { console.warn("[lsp] attach failed:", error); return; }
+  catch (error) {
+    console.warn("[lsp] attach failed:", error);
+    // Not left on "waiting": nothing is coming, and the document can use what works without a server.
+    useLsp.setState((state) => (state.docs[fileId]?.kind === "waiting" ? { docs: { ...state.docs, [fileId]: { kind: "unavailable", reason: String(error) } } } : state));
+    return;
+  }
   // Revalidate after the await: same solution, tab still open.
   if (key !== solutionKey || !useSolution.getState().tabs.filter(isFileTab).some((t) => t.fileId === fileId)) return;
   if (reply.kind === "disabled") return;
@@ -679,9 +722,19 @@ async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<
   if (reply.launched && reason !== "revalidate") metrics.launched(reason);
   // Option B (decision 52): the tab reached the owned file through a symlink, so it is an alias view of it (read-only, decision 12).
   if (reply.viaSymlink) useSolution.getState().markReadOnlyIfClean(fileId);
+  const wasProvisional = Boolean(useLsp.getState().sessions[reply.session]?.provisional);
+  const undescribed = !declared.has(reply.session) && (reply.diagnosticNotes ?? []).length > 0;
+  declared.set(reply.session, { ownedAcceptKey: reply.ownedAcceptKey ?? null, notes: reply.diagnosticNotes ?? [] });
+  stale.delete(reply.session);
   // The Channel's first status batch can arrive before this reply and create the view: merge, never skip.
   useLsp.setState((state) => ({ sessions: { ...state.sessions, [reply.session]: viewWithAttach(state.sessions[reply.session], {
     generation: reply.session, server: reply.server, version: reply.version, root: reply.root, notes: reply.notes, status: reply.status, provisional: reply.provisional ?? null }) } }));
+  chipNotes(reply.session);
+  // Results already shown are described again: the packages were installed, or they came before this reply.
+  if (undescribed || wasProvisional !== Boolean(reply.provisional)) {
+    publishProblems();
+    for (const uri of diagnostics.uris(reply.session)) for (const route of ["push", "pull"] as const) setMarkers(reply.session, uri, route);
+  }
   const binding: Binding = { session: reply.session, uri: reply.uri, canonical: reply.canonical, languageId: reply.languageId,
     projectId: reply.projectId, projectName: reply.projectName, syncKind: "incremental" };
   tracker.bind(fileId, binding);
@@ -742,9 +795,32 @@ function closeSolution(): void {
   awaitingReady.clear();
   for (const generation of lastStatus.keys()) { diagnostics.clearSession(generation); clearSessionMarkers(generation); }
   lastStatus.clear();
+  declared.clear();
+  stale.clear();
   tracker.forgetAll();
   useLsp.setState({ sessions: {}, docs: {}, problems: [], evictedFiles: 0, notRetained: 0 });
   void invoke("lsp_close_solution").catch(() => {});
+}
+
+// ---- Monaco's own TypeScript support, where there is no server ----
+
+export function monacoAnswersFor(monaco: Pick<Monaco, "Uri">, model: { uri: { toString(): string } }): boolean {
+  const { tabs, activeFileId, solution } = useSolution.getState();
+  const key = model.uri.toString();
+  const tab = tabs.filter(isFileTab).find((t) => monaco.Uri.parse(t.fileId).toString() === key);
+  return monacoAnswers(useLsp.getState(), tab ? { fileId: tab.fileId, active: tab.fileId === activeFileId } : null, Boolean(solution));
+}
+
+export function onMonacoAnswersChange(listener: () => void): void {
+  useLsp.subscribe((state, previous) => {
+    if (state.docs !== previous.docs || state.sessions !== previous.sessions || state.enabled !== previous.enabled || state.decided !== previous.decided) listener();
+  });
+  useSolution.subscribe((state, previous) => { if (state.activeFileId !== previous.activeFileId || state.solution !== previous.solution) listener(); });
+}
+
+/** Where Craidd cannot watch every folder, the moments something may have changed files stand in for it. */
+function checkFiles(): void {
+  if ([...lastStatus.values()].some((status) => status.fileChecks && !isTerminal(status.phase))) void invoke("lsp_check_files").catch(() => {});
 }
 
 // ---- Wiring ----
@@ -782,8 +858,8 @@ export async function startupComplete(): Promise<void> {
   metrics.install((line) => appendLspOutput([{ session: 0, severity: 4, text: line }]),
     () => ({ pullNeeded: [...schedulers.values()].reduce((n, s) => n + s.flagged().length, 0) }));
   let enabled = false;
-  try { enabled = await invoke<boolean>("lsp_enabled"); } catch { return; }
-  useLsp.setState({ enabled });
+  try { enabled = await invoke<boolean>("lsp_enabled"); } catch { useLsp.setState({ decided: true }); return; }
+  useLsp.setState({ enabled, decided: true });
   if (!enabled) return;
   const channel = new Channel<{ session: number; batch: Batch }>();
   channel.onmessage = (event) => onBatch(event.session, event.batch);
@@ -810,19 +886,24 @@ export async function startupComplete(): Promise<void> {
   useBuild.subscribe((state, previous) => {
     if (state.mainChoices.build !== previous.mainChoices.build || state.selectedProfileName !== previous.selectedProfileName
       || (state.status === "success" && previous.status !== "success")) revalidateActive();
+    if (previous.status === "running" && state.status !== "running") checkFiles();
   });
   useSplit.subscribe((state, previous) => { if (state.sideFileId !== previous.sideFileId && state.sideFileId) void activateBound(state.sideFileId); });
   window.addEventListener("craidd:file-saved", (event) => { void tracker.saved((event as CustomEvent<string>).detail); });
-  window.addEventListener("focus", () => { for (const scheduler of schedulers.values()) scheduler.focused(); });
+  window.addEventListener("focus", () => { for (const scheduler of schedulers.values()) scheduler.focused(); checkFiles(); });
+  window.addEventListener("craidd:terminal-quiet", checkFiles);
   // Decision 21: a manifest Craidd saved or reloaded from disk (its saved content changed).
   useSolution.subscribe((state, previous) => {
     for (const tab of state.tabs.filter(isFileTab)) {
-      if (!tab.fileId.endsWith("/Cargo.toml")) continue;
+      if (!/\.(toml|json|yaml)$/.test(tab.fileId)) continue; // a cheap pre-filter; the backend knows the manifests
       const before = previous.tabs.filter(isFileTab).find((t) => t.fileId === tab.fileId);
       if (before && before.originalContent !== tab.originalContent) {
-        void invoke<{ reloaded: number[]; restarted: number[] }>("lsp_manifest_changed", { path: tab.fileId })
+        void invoke<{ reloaded: number[]; restarted: number[]; recheck?: boolean } | null>("lsp_manifest_changed", { path: tab.fileId })
           // Decision 33: a moved workspace root is a new identity; the backend stopped the old session.
-          .then((reply) => { for (const generation of reply.restarted) afterRestart(generation); })
+          .then((reply) => {
+            for (const generation of reply?.restarted ?? []) afterRestart(generation);
+            if (reply?.recheck) { for (const session of lastStatus.keys()) stale.add(session); revalidateActive(); }
+          })
           .catch(() => {});
       }
     }

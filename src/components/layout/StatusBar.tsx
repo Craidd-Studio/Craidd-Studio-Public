@@ -2,7 +2,7 @@ import { isFileTab } from "../../types/project";
 import { useSolution } from "../../store/solutionStore";
 import { usePreferences } from "../../store/preferencesStore";
 import { useBuild } from "../../store/buildStore";
-import { chipLabel, chipState, provisionalText, restartOffered, serverName, useLsp } from "../../store/lspStore";
+import { chipLabel, chipState, provisionalText, hasMonacoFallback, restartOffered, serverName, useLsp } from "../../store/lspStore";
 import { restartSession, showLspOutput } from "../../lib/lsp/bridge";
 import ChipBoundary from "./ChipBoundary";
 
@@ -13,6 +13,7 @@ import ChipBoundary from "./ChipBoundary";
  * went unresponsive, and while its health is "error" (decision 38).
  */
 function LanguageServerChip({ fileId }: { fileId: string | null }) {
+  const limited = fileId && hasMonacoFallback(fileId) ? " · limited to open files" : "";
   const info = useLsp((s) => (fileId ? s.docs[fileId] : undefined));
   const view = useLsp((s) => (info?.kind === "bound" ? s.sessions[info.session] : undefined));
   if (!info || info.kind === "none" || info.kind === "notRouted") return null;
@@ -27,7 +28,7 @@ function LanguageServerChip({ fileId }: { fileId: string | null }) {
   if (info.kind === "waiting") return <span className="text-zinc-500">language server…</span>;
   if (info.kind === "unavailable") {
     return <button type="button" onClick={showLspOutput} title={info.reason} className="text-amber-400 hover:text-amber-300">
-      language server unavailable
+      language server unavailable{limited}
     </button>;
   }
   if (!view) return null;
@@ -44,7 +45,7 @@ function LanguageServerChip({ fileId }: { fileId: string | null }) {
     // IDE run N1: first, so it is the line a hover shows before anything else.
     view.provisional ? `Diagnostics are provisional. ${provisionalText(view.provisional)}` : null,
     view.server ? `${view.server} (${view.version})` : `Phase: ${view.status.phase}`, view.root ? `Root: ${view.root}` : null,
-    view.status.phase === "ready" ? (watcher ? `File watching failed (changes on disk may be missed): ${watcher}` : "File watching: server-side") : null,
+    view.status.phase === "ready" ? (watcher ? `File watching failed (changes on disk may be missed): ${watcher}` : view.status.fileWatching ?? "File watching: server-side") : null,
     view.status.terminalReason ? `Ended: ${view.status.terminalReason}` : null,
     view.status.readyFallback ? "The server reports no workspace status; diagnostics are pulled without waiting for it" : null,
     warn ? `Server ${warn.health}: ${warn.message ?? ""}` : null,
@@ -53,7 +54,7 @@ function LanguageServerChip({ fileId }: { fileId: string | null }) {
   ].filter(Boolean).join("\n");
   return <span className="flex items-center gap-1">
     <button type="button" onClick={showLspOutput} title={detail} className={`${colour} hover:text-zinc-200`}>
-      {info.alias ? `${name}: alias` : chipLabel(state, name)}{view.status.readyFallback ? " (no status)" : ""}{view.provisional ? " · provisional" : ""}{warn || watcher || view.provisional ? " ⚠" : ""}
+      {info.alias ? `${name}: alias` : chipLabel(state, name)}{state === "crashed" || state === "failed" || state === "stopped" ? limited : ""}{view.status.readyFallback ? " (no status)" : ""}{view.provisional ? " · provisional" : ""}{warn || watcher || view.provisional ? " ⚠" : ""}
     </button>
     {restartOffered(state, health?.health, watcher, view.provisional) && <button type="button" title={`Restart ${name}`} aria-label={`Restart ${name}`}
       onClick={() => void restartSession(info.session).catch((error) => console.warn("[lsp] restart failed:", error))}

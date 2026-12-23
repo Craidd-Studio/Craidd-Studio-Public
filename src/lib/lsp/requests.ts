@@ -30,7 +30,7 @@ export type SettleOutcome = "applied" | "stale" | "busy" | "empty" | "cancelled"
 
 export const COMMANDS: Record<ProviderKind, string> = {
   hover: "lsp_hover", definition: "lsp_definition", references: "lsp_references", documentSymbol: "lsp_document_symbol", completion: "lsp_completion", completionResolve: "lsp_completion_resolve",
-  signatureHelp: "lsp_signature_help",
+  signatureHelp: "lsp_signature_help", codeAction: "lsp_code_action",
 };
 
 export class ProviderRequests {

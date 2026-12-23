@@ -248,6 +248,7 @@ function Session({ cwd, visible, report, size, theme, register }: {
       wasHidden = !shown;
     });
     observer.observe(node);
+    let quiet: ReturnType<typeof setTimeout> | undefined;
     async function run() {
       resize();
       const [handle, name] = await invoke<[number, string]>("terminal_open", { cwd, rows: term.rows, cols: term.cols });
@@ -264,6 +265,9 @@ function Session({ cwd, visible, report, size, theme, register }: {
         if (disposed) return;
         if (!bytes.length) break;
         await new Promise<void>(done => term.write(bytes, done));
+        // A command probably finished: whoever cannot watch files looks now.
+        clearTimeout(quiet);
+        quiet = setTimeout(() => window.dispatchEvent(new CustomEvent("craidd:terminal-quiet")), 1000);
       }
       if (disposed) return;
       const code = await invoke<number>("terminal_exit", { id });
@@ -282,6 +286,7 @@ function Session({ cwd, visible, report, size, theme, register }: {
     return () => {
       disposed = true;
       clearTimeout(timer);
+      clearTimeout(quiet);
       node.removeEventListener("paste", onPaste, true);
       observer.disconnect();
       close();

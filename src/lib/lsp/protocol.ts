@@ -27,6 +27,8 @@ export interface NegotiatedCaps {
   documentSymbol: boolean;
   /** Absent from a backend older than Stage 2; read as off. */
   signatureHelp?: SignatureHelpCaps | null;
+  /** Quick fixes; on only for a server whose adapter asks for them. */
+  codeAction?: boolean;
   pull: PullCaps | null;
   serverName: string | null;
   serverVersion: string | null;
@@ -50,6 +52,12 @@ export interface StatusRecord {
   reloads: number;
   /** V2: the server's raw line reporting a file-watcher failure, if any. */
   watcherWarning: string | null;
+  /** A file the project is resolved from changed on disk. Absent, like the next two, from a backend before Stage 4. */
+  projectChanged?: number;
+  /** How Craidd watches files for a server that does not, for the chip; null when the server does it. */
+  fileWatching?: string | null;
+  /** Craidd cannot watch every folder: it must be asked to check (`lsp_check_files`). */
+  fileChecks?: boolean;
   revision: number;
 }
 
