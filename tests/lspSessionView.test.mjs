@@ -518,14 +518,14 @@ test("Monaco speaks for a document only when it has no server and none is on its
   const { lsp } = await fresh();
   const phase = (p) => ({ enabled: true, decided: true, docs: { f: { kind: "bound", session: 1, alias: null, state: "open" } }, sessions: { 1: { status: { phase: p } } } });
   const doc = (kind) => ({ ...phase("ready"), docs: kind ? { f: { kind, reason: "" } } : {} });
-  const active = { fileId: "f", active: true }, beside = { fileId: "f", active: false };
+  const active = { fileId: "f", besideOnly: false }, beside = { fileId: "f", besideOnly: true };
   const says = (state, tab = active, solution = true) => lsp.monacoAnswers(state, tab, solution);
   for (const p of ["spawning", "initializing", "ready", "shuttingDown"]) assert.equal(says(phase(p)), false, p);
   for (const p of ["exited", "crashed", "failed"]) assert.equal(says(phase(p)), true, p);
   for (const kind of ["unavailable", "notRouted", "none", "symlinked", "ended"]) assert.equal(says(doc(kind)), true, kind);
   assert.equal(says(doc("waiting")), false);
-  assert.equal(says(doc(null)), false, "about to attach");
-  assert.equal(says(doc(null), beside), true, "shown only beside the active document: it never attaches");
+  assert.equal(says(doc(null)), false, "about to attach, or left before it did");
+  assert.equal(says(doc(null), beside), true, "open only in the side editor: it never attaches");
   assert.equal(says({ ...doc(null), decided: false }), false, "startup has not settled it yet");
   assert.equal(says({ ...doc(null), enabled: false }), true, "CRAIDD_LSP=0");
   assert.equal(says(doc(null), active, false), true, "no solution, no servers");

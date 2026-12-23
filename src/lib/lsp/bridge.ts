@@ -808,7 +808,7 @@ export function monacoAnswersFor(monaco: Pick<Monaco, "Uri">, model: { uri: { to
   const { tabs, activeFileId, solution } = useSolution.getState();
   const key = model.uri.toString();
   const tab = tabs.filter(isFileTab).find((t) => monaco.Uri.parse(t.fileId).toString() === key);
-  return monacoAnswers(useLsp.getState(), tab ? { fileId: tab.fileId, active: tab.fileId === activeFileId } : null, Boolean(solution));
+  return monacoAnswers(useLsp.getState(), tab ? { fileId: tab.fileId, besideOnly: tab.fileId !== activeFileId && tab.fileId === useSplit.getState().sideFileId } : null, Boolean(solution));
 }
 
 export function onMonacoAnswersChange(listener: () => void): void {
@@ -816,6 +816,7 @@ export function onMonacoAnswersChange(listener: () => void): void {
     if (state.docs !== previous.docs || state.sessions !== previous.sessions || state.enabled !== previous.enabled || state.decided !== previous.decided) listener();
   });
   useSolution.subscribe((state, previous) => { if (state.activeFileId !== previous.activeFileId || state.solution !== previous.solution) listener(); });
+  useSplit.subscribe((state, previous) => { if (state.sideFileId !== previous.sideFileId) listener(); });
 }
 
 /** Where Craidd cannot watch every folder, the moments something may have changed files stand in for it. */

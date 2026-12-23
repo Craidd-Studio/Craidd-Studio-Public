@@ -120,12 +120,13 @@ export function appendLspOutput(lines: LspOutputLine[], droppedLogs?: number): v
  * support"): only when it has no server and none is on its way, so results never come from two sources or change
  * source midway. `tab` is null for a model that belongs to no tab, such as a diff.
  */
-export function monacoAnswers(state: Pick<LspState, "enabled" | "decided" | "docs" | "sessions">, tab: { fileId: string; active: boolean } | null, solution: boolean): boolean {
+export function monacoAnswers(state: Pick<LspState, "enabled" | "decided" | "docs" | "sessions">, tab: { fileId: string; besideOnly: boolean } | null, solution: boolean): boolean {
   if (!tab) return true;
   if (!state.decided) return false;
   if (!state.enabled || !solution) return true;
   const info = state.docs[tab.fileId];
-  if (!info) return !tab.active; // an active document is about to attach; one shown only beside it never does
+  // Not attached yet: it will be when it is next active, except a file open only in the side editor, which never is.
+  if (!info) return tab.besideOnly;
   if (info.kind === "waiting") return false;
   if (info.kind !== "bound") return true;
   const phase = state.sessions[info.session]?.status.phase;
