@@ -218,13 +218,15 @@ fn deliver(label: &str, window: &Weak<WindowLsp>, channels: &Mutex<HashMap<Strin
 #[tauri::command]
 pub(crate) fn lsp_enabled() -> bool { enabled() }
 
-/// The window's delivery channel. A reload subscribes again; every live
-/// session then re-sends its status and its acknowledgement gate opens.
+/// The window's delivery channel. A page subscribes once, before it attaches
+/// anything. A reload, or showing a hidden window, is a new page: every live
+/// session drops the old page's documents, then re-sends its status and its
+/// acknowledgement gate opens.
 #[tauri::command]
 pub(crate) fn lsp_subscribe(window: WebviewWindow, state: State<'_, LspManager>, channel: Channel<LspEvent>) {
     lock(&state.channels).insert(window.label().into(), channel);
     if let Some(lsp) = lock(&state.windows).get(window.label()).cloned() {
-        for tracked in lock(&lsp.sessions).values() { tracked.session.reset_delivery(); }
+        for tracked in lock(&lsp.sessions).values() { tracked.session.take_over(); tracked.session.reset_delivery(); }
     }
 }
 
@@ -279,6 +281,7 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
     builds: Option<Vec<BuildSlot>>) -> Result<AttachReply, String> {
     if !enabled() { return Ok(AttachReply::Disabled); }
     let label = window.label().to_string();
+    crate::open_solutions::note(&label, Path::new(&solution.root));
     let lsp = state.window(&label);
     let worker = lsp.clone();
     let hub = state.watch.clone();
@@ -781,6 +784,7 @@ pub(crate) fn close_window(app: &tauri::AppHandle, label: &str) {
     let state = app.state::<LspManager>();
     state.close_window_solution(label);
     lock(&state.channels).remove(label);
+    crate::open_solutions::closed(label);
 }
 
 #[cfg(test)]
@@ -815,7 +819,7 @@ mod tests {
             notes: vec![], status: StatusRecord::new(1), via_symlink: false,
             provisional: Some(super::super::adapter::Provisional { missing: "m".into(), consequence: "c".into(), fix: "f".into() }),
             superseded: vec![7], owned_accept_key: Some("autoImport"),
-            diagnostic_notes: vec![super::super::adapter::DiagnosticNote { codes: &["1"], contains: "x", append: "a", chip: None }],
+            diagnostic_notes: vec![super::super::adapter::DiagnosticNote { codes: &["1"], contains: "x", append: "a".into(), chip: None }],
         };
         let provisional = serde_json::to_value(&routed).unwrap()["provisional"].clone();
         assert_eq!(provisional, serde_json::json!({"missing": "m", "consequence": "c", "fix": "f"}));

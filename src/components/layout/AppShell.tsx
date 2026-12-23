@@ -214,7 +214,7 @@ export default function AppShell({ startProjectDialog = false, onCloseStartProje
     const api = import("@tauri-apps/api/core");
     for (const language of languages) {
       void api.then(({ invoke }) =>
-        invoke<ProjectToolchainCheck>("ensure_project_toolchain", { language })
+        invoke<ProjectToolchainCheck>("ensure_project_toolchain", { language, root: rootPath })
       ).then((check) => {
         if (cancelled) return;
         setToolchainChecks((previous) => [...previous.filter((item) => item.language !== language), check]);

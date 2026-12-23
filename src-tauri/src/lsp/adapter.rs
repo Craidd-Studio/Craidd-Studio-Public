@@ -79,9 +79,9 @@ pub(crate) struct ServerContext {
 pub(crate) struct DiagnosticNote {
     pub codes: &'static [&'static str], pub contains: &'static str,
     /// Appended to the message; may be empty.
-    pub append: &'static str,
+    pub append: String,
     /// Shown on the chip while the session lasts.
-    pub chip: Option<&'static str>,
+    pub chip: Option<String>,
 }
 
 /// What a server must hear about through `workspace/didChangeWatchedFiles`.

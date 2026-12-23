@@ -6,8 +6,9 @@
  * `monaco` and `tsMode` are passed in, so the module needs no Monaco import and tests can run it against fakes.
  */
 
-/** Errors that only mean "this worker cannot see that module or its types"; it sees open files and nothing else. */
-export const UNSEEN_MODULE_CODES = [2307, 2792, 2875, 2347, 2503, 7016, 2882, 2580, 2582, 2591, 2686];
+/** Errors that only mean "this worker cannot see that module or its types"; it sees open files and nothing else.
+ * 2688 is the same for `/// <reference types="vite/client" />`. A server's own errors never pass through here. */
+export const UNSEEN_MODULE_CODES = [2307, 2688, 2792, 2875, 2347, 2503, 7016, 2882, 2580, 2582, 2591, 2686];
 
 export const FORMATTING_ONLY = {
   completionItems: false, hovers: false, documentSymbols: false, definitions: false, references: false, documentHighlights: false,

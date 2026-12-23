@@ -48,8 +48,13 @@ pub(crate) enum DocError {
 
 struct Doc { language_id: String, version: i64, epoch: u64, sync: DocState, desynced_at: Option<Instant> }
 
+/// A document an earlier page had open. Its version and epoch carry on, so
+/// nothing answered for that page can pass for the next page's.
+struct Former { version: i64, epoch: u64, /// The writer was full: the server still has the old text.
+    owes_close: bool }
+
 #[derive(Default)]
-pub(crate) struct DocTable { docs: HashMap<String, Doc>, pub stats: DocStats }
+pub(crate) struct DocTable { docs: HashMap<String, Doc>, former: HashMap<String, Former>, pub stats: DocStats }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -73,17 +78,48 @@ impl DocTable {
     pub(crate) fn is_open(&self, uri: &str) -> bool { self.docs.contains_key(uri) }
     pub(crate) fn len(&self) -> usize { self.docs.len() }
     pub(crate) fn view(&self, uri: &str) -> Option<DocView> { self.docs.get(uri).map(|doc| doc.view(uri)) }
-    pub(crate) fn version(&self, uri: &str) -> Option<i64> { self.docs.get(uri).map(|doc| doc.version) }
+
+    /// Another page took over the session: a hidden window was shown again,
+    /// or its page reloaded. Its models are new, so every document closes and
+    /// the server reads the disk until the page opens it with its own text.
+    /// Nothing unsaved is lost: a window with unsaved files is never hidden.
+    pub(crate) fn take_over(&mut self, sink: &mut dyn Sink) {
+        for (uri, doc) in self.docs.drain() {
+            self.former.insert(uri, Former { version: doc.version, epoch: doc.epoch, owes_close: true });
+        }
+        self.close_former(sink);
+    }
+
+    /// Send the closes a full writer refused. True when none is left.
+    pub(crate) fn close_former(&mut self, sink: &mut dyn Sink) -> bool {
+        for (uri, former) in self.former.iter_mut().filter(|(_, f)| f.owes_close) {
+            if sink.admit(vec![did_close(uri)]).is_err() { return false; }
+            former.owes_close = false;
+        }
+        true
+    }
+
+    /// A push about text older than the document's, whichever page opened it.
+    pub(crate) fn is_stale(&self, uri: &str, version: i64) -> bool {
+        match self.docs.get(uri) {
+            Some(doc) => version < doc.version,
+            None => self.former.get(uri).is_some_and(|former| version <= former.version),
+        }
+    }
 
     /// Idempotent: re-activation of an open document sends nothing.
     pub(crate) fn open(&mut self, sink: &mut dyn Sink, uri: &str, language_id: &str, text: &str) -> Result<DocView, DocError> {
         if let Some(doc) = self.docs.get(uri) { return Ok(doc.view(uri)); }
-        match sink.admit(vec![did_open(uri, language_id, 1, text)]) {
+        let (version, epoch, owes_close) = self.former.get(uri).map_or((1, 1, false), |f| (f.version + 1, f.epoch + 1, f.owes_close));
+        let mut packets = vec![did_open(uri, language_id, version, text)];
+        if owes_close { packets.insert(0, did_close(uri)); }
+        match sink.admit(packets) {
             Ok(()) => {}
             Err(Refused::Full) => return Err(DocError::Busy),
             Err(Refused::Closed) => return Err(DocError::Closed),
         }
-        let doc = Doc { language_id: language_id.into(), version: 1, epoch: 1, sync: DocState::Synced, desynced_at: None };
+        self.former.remove(uri);
+        let doc = Doc { language_id: language_id.into(), version, epoch, sync: DocState::Synced, desynced_at: None };
         let view = doc.view(uri);
         self.docs.insert(uri.into(), doc);
         Ok(view)
@@ -182,7 +218,7 @@ impl DocTable {
     }
 
     /// Terminal session: every document leaves the table; nothing is sent.
-    pub(crate) fn clear(&mut self) { self.docs.clear(); }
+    pub(crate) fn clear(&mut self) { self.docs.clear(); self.former.clear(); }
 }
 
 #[cfg(test)]
@@ -231,6 +267,51 @@ mod tests {
         let changed = table.change(&mut sink, URI, 1, full("ab"), now).unwrap();
         assert_eq!(changed.version, 2);
         assert_eq!(sink.server[URI], "ab");
+    }
+
+    #[test]
+    fn a_new_page_never_inherits_the_old_pages_text() {
+        const OTHER: &str = "file:///ws/src/util.rs";
+        let (mut table, mut sink, now) = (DocTable::default(), Script { room: 20, ..Script::default() }, Instant::now());
+        table.open(&mut sink, URI, "rust", "old").unwrap();
+        table.change(&mut sink, URI, 1, full("old 2"), now).unwrap();
+        table.open(&mut sink, OTHER, "rust", "old").unwrap();
+        table.take_over(&mut sink);
+        assert!(sink.server.is_empty(), "the server reads the disk for a document the new page has not opened");
+        assert!(!table.is_open(URI) && !table.is_open(OTHER));
+        assert!(table.is_stale(URI, 2) && !table.is_stale(URI, 3), "a late push about the old text");
+        assert_eq!(table.change(&mut sink, URI, 1, full("x"), now), Err(DocError::NotOpen), "the old page can no longer edit");
+
+        let view = table.open(&mut sink, URI, "rust", "new").unwrap();
+        assert_eq!((view.version, view.epoch), (3, 2), "versions and epochs carry on");
+        assert_eq!(sink.server[URI], "new");
+        let sent = sink.admitted.len();
+        table.open(&mut sink, URI, "rust", "ignored").unwrap();
+        assert_eq!(sink.admitted.len(), sent, "re-activation still sends nothing");
+        assert!(table.is_stale(URI, 2));
+        // Two takeovers in a row, the second before the document was opened again.
+        table.take_over(&mut sink);
+        table.take_over(&mut sink);
+        assert_eq!(table.open(&mut sink, URI, "rust", "newer").unwrap().version, 4);
+    }
+
+    #[test]
+    fn a_full_writer_at_a_takeover_still_ends_with_the_new_text() {
+        const OTHER: &str = "file:///ws/src/util.rs";
+        let (mut table, mut sink) = (DocTable::default(), Script { room: 2, ..Script::default() });
+        table.open(&mut sink, URI, "rust", "old").unwrap();
+        table.open(&mut sink, OTHER, "rust", "old").unwrap();
+        table.take_over(&mut sink);
+        assert_eq!(sink.server[URI], "old", "nothing could be sent");
+        sink.room = 1;
+        assert_eq!(table.open(&mut sink, URI, "rust", "new"), Err(DocError::Busy), "close and open go together or not at all");
+        sink.room = 2;
+        assert_eq!(table.open(&mut sink, URI, "rust", "new").unwrap().version, 2);
+        assert_eq!(sink.server[URI], "new");
+        assert!(!table.close_former(&mut sink));
+        sink.room = 1;
+        assert!(table.close_former(&mut sink));
+        assert!(!sink.server.contains_key(OTHER));
     }
 
     #[test]

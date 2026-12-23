@@ -2,7 +2,7 @@
 
 [Design](design-lsp-stage-4-typescript.md) · [Server qualification](results-lsp-stage-4-qualification.md) · [UI harness](../../../../tests/ui/README.md)
 
-**Status:** **Slice 1 is built and waits for independent verification.** Completion, hover, diagnostics, signature help and go-to-definition work in the real IDE for `.ts`, `.tsx`, `.js` and `.jsx`, on a small project, a wizard Tauri project and Craidd's own source. Server-backed rename (S4-7c) is slice 2 and is not started.
+**Status:** **Slice 1 failed its first independent verification on four faults (F1 to F4). All four are fixed and wait to be checked again** ([Fixes](#fixes-after-verification)). Completion, hover, diagnostics, signature help and go-to-definition work in the real IDE for `.ts`, `.tsx`, `.js` and `.jsx`, on a small project, a wizard Tauri project and Craidd's own source. Server-backed rename (S4-7c) is slice 2 and is not started.
 
 **Tested:** 23 December 2026, Arch Linux, TypeScript 7.1.2, the embedded debug build (no development server), on a private headless display. Nothing here was checked by a person using the IDE.
 
@@ -15,6 +15,33 @@
 - Files changed by Git, a generator or another program are noticed while Craidd keeps focus.
 - Monaco's rename is gone everywhere (S4-7a). Quick fixes that would edit another file are not offered (S4-7b).
 - New Tauri projects include `src/vite-env.d.ts` (S4-10).
+
+## Fixes after verification
+
+The verification record is on the branch `verify/typescript-slice-1` (`448acfa`). Each new UI scenario was run on the old app and failed there, then on the fixed app and passed.
+
+| # | Fault | Now |
+|---|---|---|
+| F1 | After hiding and showing a window, the server kept the old text. A quick fix could write into the wrong lines | The shown window starts afresh. The server closes every document the old page had, reads the disk, and gets the new page's text when a file opens |
+| F2 | Discovery ran a `tsc` from inside the solution to learn its version | Nothing inside a solution open in any window is run by discovery, and no language server is started from there |
+| F3 | `baseUrl` was not explained before the project's TypeScript was installed | Explained from the range in `package.json`. With no clear range, nothing is claimed about the build. It updates after an install without a restart |
+| F4 | A false error 2688 for `vite/client` without a server | Hidden without a server. A server's own 2688 still shows |
+
+**F1 was in all three languages.** Rust, C++ and TypeScript each failed on the old app and pass now. The faulty file is the same on `master`, so Rust and C++ very likely have this fault there too. It was not run on `master`.
+
+**Unsaved text is safe in F1.** Craidd refuses to hide a window that has unsaved files, so a document the shown window has not opened yet always matches the disk.
+
+**What F2 changes for tools inside an open solution:**
+
+| Tool | Behaviour |
+|---|---|
+| Language servers: `tsc`, and now also rust-analyzer and clangd | Skipped. The next one on `PATH` outside the solution is used. Choosing one in Preferences is refused with the reason |
+| Other tools, such as `node` or `cmake` | Still listed and still used by builds you start. Their version reads "not checked" |
+| A `tsc` build step | Unchanged |
+
+This also applies when a home folder is opened as a solution: a rust-analyzer in `~/.cargo/bin` is then inside it and refused.
+
+**The verifier's own scripts,** run unchanged on the fixed app, all pass: `parked-stale` 3, `linked` 8, `trust-npm` 6, `tsconfig` 7. `fallback-vite-env` now reports no error. The hide-and-show scenarios passed in three runs of three.
 
 ## Real IDE results
 
@@ -50,13 +77,13 @@ About 0.8 s of each figure is the test opening the file, and up to 1.5 s is Crai
 |---|---|---|
 | Node | 310 pass, 0 fail | 324 pass, 0 fail |
 | Type check | Clean | Clean |
-| Rust library | 373 pass, 1 fail | 400 pass, 2 fail |
+| Rust library | 373 pass, 1 fail | 407 pass, 1 fail |
 | Real rust-analyzer and clangd (opt-in) | 6 of 6 | 6 of 6, plus 1 new for TypeScript |
 
-**The Rust failures are not new:**
+**The Rust failure is not new:**
 
 - `ldi_pair_requires_selected_managed_debug_and_library_build_slots` fails on `master` too: this machine has no `netcoredbg`.
-- Two older tests depend on timing, and either can be the second failure. Repeated under heavy load, `f2_refresh…` failed 3 of 120 times on `master` and 2 of 120 here. `a_forced_writer_overflow…` failed 62 of 200 on `master` and 72 of 200 here.
+- Two older tests depend on timing and passed in this run, but can fail in others. Repeated under heavy load, `f2_refresh…` failed 3 of 120 times on `master` and 2 of 120 here. `a_forced_writer_overflow…` failed 62 of 200 on `master` and 72 of 200 here.
 
 **What rust-analyzer and clangd receive:** the settings replies are unchanged. One frozen test passes on both `master` and this branch. The capabilities Craidd declares to them are unchanged too. The only intended difference is that `shutdown` and `exit` no longer carry `params: null`.
 
@@ -74,13 +101,14 @@ About 0.8 s of each figure is the test opening the file, and up to 1.5 s is Crai
 
 ## Known limits
 
+- An open tab keeps its text when its file changes on disk, until Craidd's window next gets the focus. The server follows the tab. This is how every window already worked.
 - A file opened only in the side editor never gets a server, in any language. TypeScript files there use Monaco.
 - Code generated inside `node_modules`, for example by Prisma, can still need ↻ Restart.
 - If a file changes between offering a quick fix and choosing it, Monaco refuses the fix.
 
 ## Size
 
-About 1,300 lines of product code and 1,300 of tests, against an estimate of about 2,500.
+About 1,300 lines of product code and 1,300 of tests, against an estimate of about 2,500. The verification fixes add about 210 and 350.
 
 ## Run it again
 
@@ -93,5 +121,5 @@ The test file's first lines list the optional settings for a real project and fo
 
 ---
 
-*Last updated: 23 December 2026 (Stage 4 slice 1). Author: ShinkuKira21*
+*Last updated: 23 December 2026 (Stage 4 slice 1, verification fixes). Author: ShinkuKira21*
 *This document is a record.*

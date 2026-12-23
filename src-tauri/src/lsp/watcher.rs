@@ -187,7 +187,8 @@ fn refusal() -> String { "Linux allows no more file watches (fs.inotify.max_user
 /// Folders Git ignores under `root`. The repository's own settings may name a
 /// program to run for `core.fsmonitor`; that is switched off.
 fn git_ignored(root: &Path) -> HashSet<PathBuf> {
-    let Some(git) = crate::commands::toolchain::find_executable("git") else { return HashSet::new() };
+    let git = crate::commands::toolchain::find_executable("git").filter(|git| !crate::open_solutions::leads_inside(git, root));
+    let Some(git) = git else { return HashSet::new() };
     let mut command = std::process::Command::new(git);
     command.args(["-c", "core.fsmonitor=false", "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"])
         .current_dir(root).env("GIT_OPTIONAL_LOCKS", "0")

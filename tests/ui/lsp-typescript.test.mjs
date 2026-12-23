@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { launch, openSolution, switchToLabel } from "./lib/harness.mjs";
@@ -23,8 +23,8 @@ async function project(t, files, projects) {
   for (const [path, text] of Object.entries(all)) { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), text); }
   return { root, cln: join(root, "lab.cln"), write: (path, text) => writeFile(join(root, path), text) };
 }
-const start = async (t, name, { server = true } = {}) => {
-  const app = await launch(name, { environment: server ? { PATH: `${TS7}:${process.env.PATH}` } : {} });
+const start = async (t, name, { server = true, path = [] } = {}) => {
+  const app = await launch(name, { environment: { PATH: [...path, ...(server ? [TS7] : []), process.env.PATH].join(":") } });
   t.after(() => app.close());
   return { app, ed: editorOf(app) };
 };
@@ -204,6 +204,163 @@ test("two windows on one solution share no server, and closing one leaves the ot
   await ed.waitProblems((text) => !/2345/.test(text), "the window left behind still follows the disk", 10_000);
   await ed.goTo("2:18");
   assert.match(await ed.hover(), /addNumbers/);
+});
+
+/** Window 2 opens `files`, is hidden, `change` runs, and it is shown again: a new page on the server it kept. */
+async function hideAndShow(t, name, lab, files, chip, change = async () => {}) {
+  const { app, ed } = await start(t, name);
+  const labels = [];
+  for (let n = 0; n < 2; n += 1) {
+    labels.push(await openSolution(app, lab.cln, "lab"));
+    for (const file of files) { await ed.open(...file); await ed.waitChip(chip, 60_000); }
+    await ed.waitProblems((text) => !/not available yet|results pending/.test(text), "the first results", 60_000);
+    await sleep(1000);
+  }
+  await switchToLabel(app, labels[0]);
+  await app.invoke("set_linked_window_visible", { targetLabel: labels[1], visible: false });
+  await sleep(1500);
+  await change();
+  await sleep(1000);
+  await app.invoke("set_linked_window_visible", { targetLabel: labels[1], visible: true });
+  await sleep(4000);
+  await switchToLabel(app, labels[1]);
+  await ed.waitChip(chip, 30_000);
+  return { app, ed };
+}
+
+test("a file changed while its window was hidden: the server has the text on screen", options, async (t) => {
+  const own = `import { addNumbers } from "./util";\nexport const total: number = addNumbers(1, 2);\n`;
+  const lab = await project(t, { ...TS_FILES, "src/main.ts": own }, TS_PROJECT);
+  const { app, ed } = await hideAndShow(t, "ts-hidden-changed", lab, [["src", "main.ts"]], /^typescript$/,
+    () => lab.write("src/main.ts", `// one\n// two\n// three\n${own.replace(": number", ": string")}`));
+  await ed.waitProblems((text) => /main\.ts:5:\d+ · 2322/.test(text), "the error at the line on screen", 15_000);
+  await ed.goTo("5:33");
+  assert.match(await ed.hover(), /addNumbers\(first: number, second: number\): number/);
+  await ed.escape(); await ed.goTo("5:1");
+  await app.wd.keys(..."export const more = 1;"); await app.wd.keys(WebDriver.KEYS.ENTER);
+  await ed.waitProblems((text) => /main\.ts:6:\d+ · 2322/.test(text) && text.split(/main\.ts:\d/).length === 2, "typing moves the one error and adds none", 15_000);
+  await app.screenshot("shown");
+});
+
+test("a file open before hiding and not clicked since follows the disk", options, async (t) => {
+  const own = `import { addNumbers } from "./util";\nexport const total: number = addNumbers(1, 2);\n`;
+  const lab = await project(t, { ...TS_FILES, "src/main.ts": own }, TS_PROJECT);
+  const { app, ed } = await hideAndShow(t, "ts-hidden-other", lab, [["src", "util.ts"], ["src", "main.ts"]], /^typescript$/);
+  await lab.write("src/util.ts", UTIL.replace("second: number", "second: string"));
+  await ed.waitProblems((text) => /main\.ts:2:\d+ · 2345/.test(text), "the change to util.ts", 15_000);
+  // Craidd reloads clean tabs when its window gets the focus; the tab then opens on the server with that text.
+  await app.wd.execute(`window.dispatchEvent(new Event("focus"))`);
+  await sleep(800);
+  await ed.open("src", "util.ts");
+  await app.waitFor("the new text", async () => ({ done: /second: string/.test(await ed.text()) }), 10_000);
+  await sleep(1500);
+  assert.match(await ed.problems(), /main\.ts:2:\d+ · 2345/, "and main.ts still has its error");
+});
+
+test("a quick fix after hiding and showing lands in the class, not in the lines above", options, async (t) => {
+  const own = `import type { Shape } from "./util";\nclass Square implements Shape {}\nexport const made = new Square();\n`;
+  const lab = await project(t, { ...TS_FILES, "src/fix.ts": own }, TS_PROJECT);
+  const { app, ed } = await hideAndShow(t, "ts-hidden-fix", lab, [["src", "fix.ts"]], /^typescript$/,
+    () => lab.write("src/fix.ts", `// one\n// two\n// three\n// four\n${own}`));
+  await ed.goTo("2:4");
+  assert.ok(!(await ed.fixes().catch(() => [])).some((f) => /Implement/.test(f)), "nothing is offered on the comment");
+  await ed.escape();
+  await ed.goTo("6:9");
+  assert.ok((await ed.fixes()).some((f) => f.includes("Implement interface 'Shape'")));
+  await app.wd.keys(WebDriver.KEYS.ENTER);
+  await app.waitFor("the member inside the class", async () => { const value = await ed.text(); return { done: /class Square implements Shape \{\s*size: number;?\s*\}/.test(value) && value.startsWith("// one\n// two\n// three\n// four\nimport"), value }; }, 5_000);
+  await app.screenshot("fixed");
+});
+
+for (const [language, chip, path, projects, extra, before, after, wanted] of [
+  ["Rust", /^rust-analyzer$/, ["src", "main.rs"], { "Crate.craidd": "rust" }, { "Cargo.toml": `[package]\nname = "crate_one"\nversion = "0.1.0"\nedition = "2021"\n` },
+    `fn add(a: i32, b: i32) -> i32 { a + b }\nfn main() {\n    let total: i32 = add(1, 2);\n    println!("{total}");\n}\n`, ["total: i32", "total: String"], /main\.rs:5:\d+ · E0308/],
+  ["C++", /^clangd/, ["main.cpp"], { "Native.craidd": "cpp" }, { "compile_flags.txt": "-std=c++20\n" },
+    `static int add(int a, int b) { return a + b; }\nint main() {\n    int total = add(1, 2);\n    return total != 0;\n}\n`, ["int total", "const char* total"], /main\.cpp:5/],
+]) test(`${language}: a file changed while its window was hidden`, options, async (t) => {
+  const lab = await project(t, { ...extra, [path.join("/")]: before }, projects);
+  const { app, ed } = await hideAndShow(t, `hidden-${language}`, lab, [path], chip, () => lab.write(path.join("/"), `// one\n// two\n${before.replace(...after)}`));
+  await app.screenshot("shown");
+  await ed.waitProblems((text) => wanted.test(text), "the error at the line on screen", 20_000);
+});
+
+test("a tsc inside the solution is never run, and one outside is still found (S4-4)", options, async (t) => {
+  const lab = await project(t, TS_FILES, TS_PROJECT);
+  const outside = await mkdtemp(join(tmpdir(), "cui-links-"));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  const log = join(outside, "ran");
+  for (const file of ["tools/bin/tsc", "tools/bin/node", "node_modules/typescript/bin/tsc"]) {
+    await mkdir(dirname(join(lab.root, file)), { recursive: true });
+    await lab.write(file, `#!/bin/sh\necho "${file} $*" >> '${log}'\necho 'Version 7.1.2'\n`);
+    await chmod(join(lab.root, file), 0o755);
+  }
+  await symlink(join(lab.root, "tools/bin/tsc"), join(outside, "tsc"));
+  const inside = [join(lab.root, "tools/bin"), join(lab.root, "node_modules/typescript/bin"), outside];
+  const ran = () => readFile(log, "utf8").catch(() => "");
+
+  await t.test("only inside: refused with the reason", async (t) => {
+    const { app, ed } = await start(t, "ts-inside-only", { server: false, path: inside });
+    await openSolution(app, lab.cln, "lab");
+    await ed.open("src", "util.ts");
+    const chip = await ed.waitChip(/unavailable · limited to open files/);
+    assert.match(chip.title, process.env.CRAIDD_TEST_OLD_TSC ? /inside the open solution|needs 7 or later/ : /inside the open solution/);
+    for (const file of [join(lab.root, "tools/bin/tsc"), join(outside, "tsc")]) {
+      await assert.rejects(app.invoke("set_tool_default", { language: "typescript", role: "language_server", path: file }), /inside the open solution/);
+    }
+    await app.invoke("scan_toolchain", { language: "typescript" });
+    assert.equal(await ran(), "", "nothing inside was run");
+  });
+  await t.test("found before the solution opened, then not used", async (t) => {
+    const { app, ed } = await start(t, "ts-inside-reused", { path: inside });
+    await app.invoke("scan_toolchain", { language: "typescript" });
+    const before = await ran();
+    assert.notEqual(before, "", "no solution was open yet, so it was an ordinary tool");
+    await openSolution(app, lab.cln, "lab");
+    await ed.open("src", "util.ts");
+    await ed.waitChip(/^typescript$/);
+    await sleep(1000);
+    assert.equal(await ran(), before, "nothing inside was run once the solution was open");
+    assert.equal((await ownProcesses(app, SERVER)).length, 1);
+  });
+});
+
+test("baseUrl is explained before the project's TypeScript is installed, and again after", options, async (t) => {
+  const tsconfig = TS_FILES["tsconfig.json"].replace(`"strict"`, `"baseUrl": "./src", "strict"`);
+  const lab = await project(t, { "tsconfig.json": tsconfig, "package.json": `{ "name": "lab" }\n`, "src/util.ts": UTIL, "src/use.ts": `import { addNumbers } from "util";\nexport const n = addNumbers(1, 2);\n` }, TS_PROJECT);
+  const { app, ed } = await start(t, "ts-baseurl");
+  await openSolution(app, lab.cln, "lab");
+  await ed.open("src", "use.ts");
+  const says = (what, wanted) => app.waitFor(what, async () => { const value = (await ed.chip())?.title ?? ""; return { done: wanted.test(value), value }; }, 15_000);
+  const unknown = await says("no claim about the build", /ignores this project's baseUrl/);
+  assert.match(unknown, /If your build uses an older TypeScript/);
+  assert.doesNotMatch(unknown, /not affected/);
+  await lab.write("package.json", `{ "name": "lab", "devDependencies": { "typescript": "~5.8.3" } }\n`);
+  assert.doesNotMatch(await says("the range asked for", /package\.json asks for TypeScript ~5\.8\.3, so your build is not affected/), /If your build uses/);
+  await app.screenshot("asked");
+  await mkdir(join(lab.root, "node_modules/typescript"), { recursive: true });
+  await lab.write("node_modules/typescript/package.json", `{ "name": "typescript", "version": "5.8.3" }`);
+  await lab.write("node_modules/.package-lock.json", "{}");
+  const after = await says("the installed version, with no restart", /This project builds with 5\.8\.3/);
+  assert.match(after, /Your build is not affected/);
+  assert.doesNotMatch(after, /asks for/);
+  await ed.waitProblems((text) => /5102/.test(text) && /Your build is not affected/.test(text) && !/asks for/.test(text), "the error's own text follows");
+});
+
+test("a missing `reference types` package is an error only from a server", options, async (t) => {
+  const lab = await project(t, { ...TS_FILES, "src/vite-env.d.ts": `/// <reference types="vite/client" />\n`, "src/own.ts": "const wrong: string = 1;\n" }, TS_PROJECT);
+  const { app, ed } = await start(t, "ts-reference");
+  await openSolution(app, lab.cln, "lab");
+  await ed.open("src", "vite-env.d.ts");
+  await ed.waitChip(/^typescript$/);
+  await ed.waitProblems((text) => /2688/.test(text), "the server's real error");
+  const [server] = await ownProcesses(app, SERVER);
+  process.kill(server, "SIGKILL");
+  await ed.waitChip(/crashed · limited to open files/, 10_000);
+  await ed.open("src", "own.ts");
+  await app.waitFor("Monaco checks this file", async () => ({ done: (await ed.squiggles()) === 1 }), 20_000, 50);
+  await ed.open("src", "vite-env.d.ts");
+  await sleep(2000);
+  assert.equal(await ed.squiggles(), 0, "no false error without a server");
 });
 
 test("a Git switch in Craidd's own terminal reaches the server while the window keeps focus (V-T4)", options, async (t) => {

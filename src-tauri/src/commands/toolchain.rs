@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
+use crate::open_solutions;
+
 static PREFS_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Serialize)]
@@ -148,9 +150,18 @@ fn typescript_candidates(path: Option<std::ffi::OsString>, home: Option<PathBuf>
 
 fn own_typescripts() -> Vec<PathBuf> { typescript_candidates(std::env::var_os("PATH"), std::env::var_os("HOME").map(PathBuf::from)) }
 
-/// The first line `--version` prints. The caller has decided it may be run.
+/// The only place Craidd runs a tool to learn what it is. Nothing inside an
+/// open solution is run, and neither is an interpreter from inside one.
+fn run_version(program: &Path, language: &str) -> Result<std::process::Output, String> {
+    if let Some(why) = open_solutions::refusal(program, language) { return Err(why); }
+    let mut command = Command::new(program);
+    if let Some(path) = open_solutions::safe_path(std::env::var_os("PATH")) { command.env("PATH", path); }
+    command.arg("--version").output().map_err(|e| format!("{} could not run --version: {e}", program.display()))
+}
+
+/// The first line a `tsc` prints for `--version`.
 pub(crate) fn version_line(program: &Path) -> Result<String, String> {
-    let output = Command::new(program).arg("--version").output().map_err(|e| format!("{} could not run --version: {e}", program.display()))?;
+    let output = run_version(program, "typescript")?;
     if !output.status.success() { return Err(format!("{} reported a failure for --version; it is not usable", program.display())); }
     Ok(String::from_utf8_lossy(&output.stdout).lines().next().unwrap_or("").trim().to_string())
 }
@@ -161,6 +172,7 @@ pub(crate) fn version_line(program: &Path) -> Result<String, String> {
 pub(crate) fn typescript_launcher(language: &str) -> Result<PathBuf, String> {
     for of in [language, "typescript"] {
         if let Some(path) = get_toolchain(of.into())?.defaults.get("language_server") {
+            if let Some(why) = open_solutions::refusal(Path::new(path), language) { return Err(why); }
             if Path::new(path).is_file() { return Ok(PathBuf::from(path)); }
             return Err(format!("The selected TypeScript language server is missing: {path}. Rescan or change it in File → Preferences → Toolchain."));
         }
@@ -170,21 +182,21 @@ pub(crate) fn typescript_launcher(language: &str) -> Result<PathBuf, String> {
 
 /// Names what was found and how to fix it. Craidd shows the command and never runs it.
 fn typescript_missing(found: &[PathBuf], version: &dyn Fn(&Path) -> Result<String, String>) -> String {
-    let why = found.iter().find_map(|path| usable_typescript_version(&version(path).ok()?).err().map(|why| format!("{why} ({})", path.display())))
-        .unwrap_or_else(|| "TypeScript 7 or later was not found".into());
+    let old = found.iter().find_map(|path| usable_typescript_version(&version(path).ok()?).err().map(|why| format!("{why} ({})", path.display())));
+    if let (None, Some(refused)) = (&old, found.iter().find_map(|path| open_solutions::refusal(path, "typescript"))) { return refused; }
+    let why = old.unwrap_or_else(|| "TypeScript 7 or later was not found".into());
     format!("{why}. Install it with \"npm install -g typescript\" and press Rescan in File → Preferences → Toolchain, or choose its tsc there.")
 }
 
-pub(crate) fn find_executable(name: &str) -> Option<PathBuf> {
+pub(crate) fn find_executable(name: &str) -> Option<PathBuf> { find_executables(name).into_iter().next() }
+
+/// Every program of that name, in the order they would be found.
+fn find_executables(name: &str) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
     // Desktop launches often do not inherit the interactive shell's PATH.
     if let Some(home) = std::env::var_os("HOME") { dirs.push(PathBuf::from(home).join(".cargo/bin")); }
-    for dir in dirs {
-        let candidate = dir.join(name);
-        if candidate.is_file() { return Some(candidate); }
-    }
-    None
+    dirs.into_iter().map(|dir| dir.join(name)).filter(|candidate| candidate.is_file()).collect()
 }
 
 // DotRush's Mono debugger is a framework-dependent .dll, not a PATH executable.
@@ -210,7 +222,11 @@ pub(crate) fn dotrush_mono_debuggers(home: &Path) -> Vec<ToolEntry> {
 }
 
 fn probe(role: &str, name: &str, path: &Path) -> ToolEntry {
-    let version = Command::new(path).arg("--version").output()
+    // Still listed: a build the user starts runs it as before.
+    if open_solutions::contains(path) {
+        return ToolEntry { role: role.into(), name: name.into(), path: path.to_string_lossy().into_owned(), version: "Version not checked: inside the open solution".into() };
+    }
+    let version = run_version(path, "")
         .map(|o| {
             let bytes = if o.stdout.is_empty() { &o.stderr } else { &o.stdout };
             String::from_utf8_lossy(bytes).lines().next().unwrap_or("Version unavailable").trim().to_string()
@@ -227,8 +243,7 @@ const USABLE_CHECK_ROLES: &[&str] = &["language_server"];
 
 /// Why a binary was rejected, in words the UI can show.
 fn probe_usable(language: &str, role: &str, name: &str, path: &Path) -> Result<ToolEntry, String> {
-    let output = Command::new(path).arg("--version").output()
-        .map_err(|e| format!("{} could not run --version: {e}", path.display()))?;
+    let output = run_version(path, language)?;
     if !output.status.success() {
         return Err(format!("{} reported a failure for --version; it is not usable", path.display()));
     }
@@ -246,8 +261,11 @@ fn discover(language: &str, role: &str, name: &str) -> Option<ToolEntry> {
     if matches!((language, role), ("typescript" | "javascript", "language_server")) {
         return own_typescripts().iter().find_map(|path| probe_usable(language, role, name, path).ok());
     }
-    let path = find_executable(name)?;
-    if USABLE_CHECK_ROLES.contains(&role) { probe_usable(language, role, name, &path).ok() } else { Some(probe(role, name, &path)) }
+    if USABLE_CHECK_ROLES.contains(&role) {
+        let path = find_executables(name).into_iter().find(|path| !open_solutions::contains(path))?;
+        return probe_usable(language, role, name, &path).ok();
+    }
+    Some(probe(role, name, &find_executable(name)?))
 }
 
 /// Re-probe on read (DA-8): every catalog tool the stored scan lacks, or
@@ -255,7 +273,10 @@ fn discover(language: &str, role: &str, name: &str) -> Option<ToolEntry> {
 /// never written; only the user's Rescan or Save persists anything.
 fn with_reprobed(language: &str, mut tools: Vec<ToolEntry>, find: impl Fn(&str, &str, &str) -> Option<ToolEntry>) -> (Vec<ToolEntry>, bool) {
     let Ok(definitions) = catalog(language) else { return (tools, false) };
-    let mut changed = false;
+    // A language server found before its folder was opened as a solution no longer counts.
+    let known = tools.len();
+    tools.retain(|t| !(USABLE_CHECK_ROLES.contains(&t.role.as_str()) && open_solutions::contains(Path::new(&t.path))));
+    let mut changed = tools.len() != known;
     for (role, name) in definitions {
         let present = tools.iter().any(|t| t.role == *role && t.name == *name && Path::new(&t.path).is_file());
         if present { continue; }
@@ -269,19 +290,25 @@ fn with_reprobed(language: &str, mut tools: Vec<ToolEntry>, find: impl Fn(&str, 
 }
 
 /// One re-probe result per (language, role, name) for the life of the app,
-/// found or not, so a read never spawns a process twice. Rescan clears it.
-static REPROBE_CACHE: Mutex<BTreeMap<(String, String, String), Option<ToolEntry>>> = Mutex::new(BTreeMap::new());
+/// found or not, so a read never spawns a process twice. Rescan clears it, and
+/// so does opening or closing a solution, which changes what may be run.
+type Reprobes = BTreeMap<(String, String, String), Option<ToolEntry>>;
+static REPROBE_CACHE: Mutex<(Vec<PathBuf>, Reprobes)> = Mutex::new((Vec::new(), BTreeMap::new()));
 
 fn cached_discover(language: &str, role: &str, name: &str) -> Option<ToolEntry> {
     let key = (language.to_string(), role.to_string(), name.to_string());
-    if let Some(hit) = REPROBE_CACHE.lock().ok().and_then(|c| c.get(&key).cloned()) { return hit; }
+    let roots = open_solutions::roots();
+    if let Ok(mut cache) = REPROBE_CACHE.lock() {
+        if cache.0 != roots { *cache = (roots.clone(), BTreeMap::new()); }
+        if let Some(hit) = cache.1.get(&key) { return hit.clone(); }
+    }
     let found = discover(language, role, name);
-    if let Ok(mut cache) = REPROBE_CACHE.lock() { cache.insert(key, found.clone()); }
+    if let Ok(mut cache) = REPROBE_CACHE.lock() { if cache.0 == roots { cache.1.insert(key, found.clone()); } }
     found
 }
 
 fn clear_reprobe_cache(language: &str) {
-    if let Ok(mut cache) = REPROBE_CACHE.lock() { cache.retain(|(l, _, _), _| l != language); }
+    if let Ok(mut cache) = REPROBE_CACHE.lock() { cache.1.retain(|(l, _, _), _| l != language); }
 }
 
 fn snapshot(language: &str, prefs: &toml::Value, path: &Path) -> ToolchainSnapshot {
@@ -354,7 +381,9 @@ pub fn scan_toolchain(language: String) -> Result<ToolchainSnapshot, String> {
 /// Each invocation runs on a worker thread, so scanning installed tools
 /// cannot delay opening a solution or interacting with the editor.
 #[tauri::command]
-pub async fn ensure_project_toolchain(language: String) -> Result<ProjectToolchainCheck, String> {
+pub async fn ensure_project_toolchain(window: tauri::WebviewWindow, language: String, root: Option<String>) -> Result<ProjectToolchainCheck, String> {
+    // The first scan after a solution opens can come before the window is registered.
+    if let Some(root) = root { open_solutions::note(window.label(), Path::new(&root)); }
     tauri::async_runtime::spawn_blocking(move || {
         catalog(&language)?;
         let cached = get_toolchain(language.clone())?;
@@ -800,13 +829,62 @@ mod tests {
     }
 
     #[test]
+    fn nothing_inside_an_open_solution_is_run_to_learn_its_version() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let base = std::env::temp_dir().join(format!("craidd-tsc-inside-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (ws, out) = (base.join("ws"), base.join("out"));
+        for dir in [ws.join("tools/bin"), ws.join("node_modules/typescript/bin"), out.clone()] { fs::create_dir_all(dir).unwrap(); }
+        let program = |path: &Path, version: &str| {
+            fs::write(path, format!("#!/bin/sh\necho ran >> '{}'\necho '{version}'\n", base.join("ran").display())).unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        let (tool, module) = (ws.join("tools/bin/tsc"), ws.join("node_modules/typescript/bin/tsc"));
+        for path in [&tool, &module] { program(path, "Version 7.1.2"); }
+        symlink(&tool, out.join("linked")).unwrap();
+        let ran = || fs::read_to_string(base.join("ran")).unwrap_or_default().lines().count();
+        let inside = [tool.clone(), module, out.join("linked")];
+
+        // Found and remembered before the solution is open.
+        let found = probe_usable("typescript", "language_server", "tsc", &tool).unwrap();
+        assert_eq!(ran(), 1);
+        open_solutions::register("toolchain-test", Some(&ws));
+        for path in &inside {
+            for language in ["typescript", "javascript"] {
+                let why = probe_usable(language, "language_server", "tsc", path).err().unwrap();
+                assert!(why.contains("inside the open solution. Craidd never runs a language server that a project supplies"), "{why}");
+            }
+            assert!(version_line(path).is_err());
+            assert!(probe("runtime", "node", path).version.contains("inside the open solution"), "still listed, not run");
+        }
+        let (tools, changed) = with_reprobed("typescript", vec![found], |_, _, _| None);
+        assert!(changed && tools.is_empty(), "a remembered one no longer counts");
+        assert!(set_tool_default("typescript".into(), "language_server".into(), Some(tool.display().to_string())).err().unwrap().contains("inside the open solution"));
+        assert!(typescript_missing(&inside, &version_line).contains("inside the open solution"));
+        assert_eq!(ran(), 1, "nothing inside ran again");
+
+        // One outside is still found after refused ones, and its interpreter does not come from inside either.
+        program(&out.join("tsc"), "Version 7.1.2");
+        let mut candidates = inside.to_vec();
+        candidates.push(out.join("tsc"));
+        assert_eq!(candidates.iter().find_map(|path| probe_usable("typescript", "language_server", "tsc", path).ok()).unwrap().path, out.join("tsc").display().to_string());
+        assert_eq!(ran(), 2);
+        symlink(&tool, out.join("node")).unwrap();
+        let path = std::env::join_paths([ws.join("tools/bin"), out.clone(), "/usr/bin".into()]).unwrap();
+        assert_eq!(open_solutions::safe_path(Some(path)), Some("/usr/bin".into()));
+        open_solutions::closed("toolchain-test");
+        assert!(probe_usable("typescript", "language_server", "tsc", &tool).is_ok(), "allowed again once closed");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn a_reprobe_result_is_cached_for_the_app_session_until_rescan() {
         // A miss is remembered too, and Rescan's clear forgets it.
         clear_reprobe_cache("zz-test");
-        REPROBE_CACHE.lock().unwrap().insert(("zz-test".into(), "r".into(), "n".into()), None);
+        REPROBE_CACHE.lock().unwrap().1.insert(("zz-test".into(), "r".into(), "n".into()), None);
         assert!(cached_discover("zz-test", "r", "n").is_none(), "answered from the cache without a probe");
         clear_reprobe_cache("zz-test");
-        assert!(!REPROBE_CACHE.lock().unwrap().keys().any(|(l, _, _)| l == "zz-test"));
+        assert!(!REPROBE_CACHE.lock().unwrap().1.keys().any(|(l, _, _)| l == "zz-test"));
     }
 
     #[test]

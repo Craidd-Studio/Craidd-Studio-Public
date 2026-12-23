@@ -723,7 +723,7 @@ async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<
   // Option B (decision 52): the tab reached the owned file through a symlink, so it is an alias view of it (read-only, decision 12).
   if (reply.viaSymlink) useSolution.getState().markReadOnlyIfClean(fileId);
   const wasProvisional = Boolean(useLsp.getState().sessions[reply.session]?.provisional);
-  const undescribed = !declared.has(reply.session) && (reply.diagnosticNotes ?? []).length > 0;
+  const redescribed = JSON.stringify(declared.get(reply.session)?.notes ?? []) !== JSON.stringify(reply.diagnosticNotes ?? []);
   declared.set(reply.session, { ownedAcceptKey: reply.ownedAcceptKey ?? null, notes: reply.diagnosticNotes ?? [] });
   stale.delete(reply.session);
   // The Channel's first status batch can arrive before this reply and create the view: merge, never skip.
@@ -731,7 +731,7 @@ async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<
     generation: reply.session, server: reply.server, version: reply.version, root: reply.root, notes: reply.notes, status: reply.status, provisional: reply.provisional ?? null }) } }));
   chipNotes(reply.session);
   // Results already shown are described again: the packages were installed, or they came before this reply.
-  if (undescribed || wasProvisional !== Boolean(reply.provisional)) {
+  if (redescribed || wasProvisional !== Boolean(reply.provisional)) {
     publishProblems();
     for (const uri of diagnostics.uris(reply.session)) for (const route of ["push", "pull"] as const) setMarkers(reply.session, uri, route);
   }

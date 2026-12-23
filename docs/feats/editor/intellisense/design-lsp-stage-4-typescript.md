@@ -4,7 +4,7 @@
 
 **Roadmap track:** Phase 3 language intelligence, Stage 4. See the [current roadmap](../../../roadmaps/Roadmap-v0.0.4A.md).
 
-**Status:** **Approved; slice 1 is built and awaits independent verification** ([results](results-lsp-stage-4-slice-1.md)). The operator approved every decision on 23 December 2026, as listed under [Decisions](#decisions-for-the-operator). The real TypeScript 7.1.2 server was [tested](results-lsp-stage-4-qualification.md) outside the IDE and passed. Slice 1 is everything below except server-backed rename (S4-7c), which is slice 2: it is in January's scope and starts after slice 1 is independently verified.
+**Status:** **Approved; slice 1 is built, its verification faults are fixed, and it awaits a second check** ([results](results-lsp-stage-4-slice-1.md)). The operator approved every decision on 23 December 2026, as listed under [Decisions](#decisions-for-the-operator). The real TypeScript 7.1.2 server was [tested](results-lsp-stage-4-qualification.md) outside the IDE and passed. Slice 1 is everything below except server-backed rename (S4-7c), which is slice 2: it is in January's scope and starts after slice 1 is independently verified.
 
 **Applies to:** projects declared `typescript` or `javascript`, through a server from the user's own install.
 
@@ -70,7 +70,7 @@
 - **Where Craidd looks:** the path set in Preferences, then `PATH`, then `~/.npm-global/bin`. A desktop launch often lacks npm and nvm folders on `PATH`, so the Preferences path is the reliable route.
 - **Launch:** Craidd resolves the npm script to the native program beside it and starts that, so Node need not be on `PATH`. If it cannot, it starts the script.
 - **Build commands are untouched.** `resolve_known_program` looks names up in the catalog, so adding `tsc` would capture a user's own `tsc` build step. The new role is excluded there, with a test.
-- **Project code never runs.** A server in `node_modules` is code the project supplies, and opening a folder is not consent to run it. Craidd refuses a server path inside the open solution, including through a symlink, and never sets `runExternalCode`. A later opt-in would need its own trust design (S4-4).
+- **Project code never runs.** A server in `node_modules` is code the project supplies, and opening a folder is not consent to run it. Craidd refuses a server path inside a solution open in any window, including through a symlink and before asking its version, and never sets `runExternalCode`. A later opt-in would need its own trust design (S4-4).
 - **No hidden network use.** Automatic type downloads are off. Craidd runs no `npm install`.
 
 ## Projects, roots and files
@@ -236,5 +236,5 @@ Bundling or installing TypeScript; quick fixes that touch other files; formattin
 
 ---
 
-*Last updated: 23 December 2026 (slice 1 built). Author: ShinkuKira21*
+*Last updated: 23 December 2026 (slice 1 verification fixes). Author: ShinkuKira21*
 *This document is a design.*
