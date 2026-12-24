@@ -24,7 +24,7 @@ function inspect(port) {
   server.on("upgrade", (request, socket) => {
     client?.destroy(); client = socket; socket.on("error", () => {});
     socket.write("HTTP/1.1 101 x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Accept: " + createHash("sha1").update(request.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64") + "\\r\\n\\r\\n");
-    text({ method: "Target.targetCreated", params: { targetInfo: { targetId: "page-1", type: "page", isProvisional: false } } });
+    if (page !== "mute") text({ method: "Target.targetCreated", params: { targetInfo: { targetId: "page-1", type: "page", isProvisional: false } } });
     let held = Buffer.alloc(0);
     socket.on("data", (data) => {
       held = Buffer.concat([held, data]);
@@ -187,6 +187,14 @@ test("a window that offers no debugger is explained, and one that appears later 
   await d.said(/did not offer a debugger, so breakpoints in its TypeScript won't stop[\s\S]*Rust debugging continues/);
   await d.ask("x-page", { open: true });
   await d.said(/only this computer can reach/);
+});
+
+test("an inspector that never answers is given up on, and Rust goes on", { ...options, timeout: 60_000 }, async (t) => {
+  const d = await session(t, { open: false });
+  await d.ask("x-page", { open: "mute" });
+  await d.said(/its debugger did not answer[\s\S]*Rust debugging continues/);
+  await d.ask("x-stop");
+  assert.equal((await d.next("stopped")).threadId, 7);
 });
 
 test("the adapter ends with lldb-dap, and with Craidd", options, async (t) => {

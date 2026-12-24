@@ -34,6 +34,7 @@ let untilRustStops = new Promise((resolve) => { rustStopped = resolve; });
 let ending = false;
 let rustThreads = [];
 let reminder;
+let shown = null; // The paused window that Craidd was last told about.
 const asked = new Map(); // Requests on their way through lldb-dap whose answer matters here.
 
 onMessages(process.stdin, (text) => {
@@ -72,7 +73,7 @@ onMessages(lldb.stdout, (text) => {
     return;
   }
   if (type === "event" && message.event === "process" && app) void findWindows();
-  if (type === "event" && message.event === "stopped") { rustStop = message; rustStopped(); }
+  if (type === "event" && message.event === "stopped") { rustStop = message; shown = null; rustStopped(); }
   if (type === "event" && message.event === "thread") {
     rustThreads = rustThreads.filter(({ id }) => id !== body.threadId);
     if (body.reason === "started") rustThreads.push({ id: body.threadId, name: `Thread ${body.threadId}` });
@@ -87,11 +88,15 @@ function rustRuns() {
   if (!rustStop) return;
   rustStop = null;
   untilRustStops = new Promise((resolve) => { rustStopped = resolve; });
-  // A Rust step is over in a moment, and its own stop is then the one to show.
+  remind();
+}
+
+/** After one side goes on, show a window that is still paused, unless something stops first: a step is over in a moment. */
+function remind() {
   clearTimeout(reminder);
   reminder = setTimeout(() => {
     const paused = [...windows.values()].find((window) => window.frames.length);
-    if (paused && !rustStop) stoppedAt(paused);
+    if (paused && !rustStop && !shown) stoppedAt(paused);
   }, 150);
 }
 
@@ -179,7 +184,7 @@ async function enable(window) {
 
 function forget(window) {
   window.scripts.clear();
-  window.frames = [];
+  resumed(window);
   for (const { points } of wanted.values()) for (const point of points) point.remotes.delete(window);
 }
 
@@ -329,6 +334,7 @@ const references = new Map();
 
 function resumed(window) {
   window.frames = [];
+  if (shown === window) shown = null;
   for (const table of [frameIds, references]) for (const [id, item] of table) if (item.window === window) table.delete(id);
 }
 
@@ -342,7 +348,7 @@ function where(window, { scriptId, lineNumber, columnNumber = 0 }) {
 
 const isProgram = (window, frame) => { const { file } = where(window, frame.location); return !!file && !isLibrary(file); };
 
-function stoppedAt(window) { event("stopped", { reason: window.reason, threadId: window.id, allThreadsStopped: false }); }
+function stoppedAt(window) { shown = window; event("stopped", { reason: window.reason, threadId: window.id, allThreadsStopped: false }); }
 
 async function paused(window, { reason, data, callFrames }) {
   await Promise.all([...new Set(callFrames.map((frame) => frame.location.scriptId))].map((id) => window.scripts.get(id)?.ready));
@@ -380,13 +386,14 @@ const windowOf = (id) => {
 /** With Rust paused this waits in the window's queue, and takes effect when Rust runs. */
 async function run({ threadId }, method, stepping) {
   const window = windowOf(threadId);
+  if (!rustStop) await Promise.race([queue, untilRustStops]); // Breakpoints changed just before count.
   if (!window.frames.length) throw new Error("the window is not paused; choose a paused thread first");
   window.step = stepping ? { ...where(window, window.frames[0].location), depth: window.frames.length, method, left: MAX_SAME_LINE_STEPS } : null;
   resumed(window);
   void rpc(window, method).catch(() => {});
   event("continued", { threadId, allThreadsContinued: false });
   if (rustStop) sendText(process.stdout, JSON.stringify(rustStop));
-  else { const other = [...windows.values()].find((item) => item.frames.length); if (other) stoppedAt(other); }
+  else remind();
   return { allThreadsContinued: false };
 }
 

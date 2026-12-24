@@ -1,7 +1,7 @@
 # TypeScript debugging: investigation and proposed January slice
 
 **Roadmap track:** Wider Linux IDE release gate.
-**Status:** Approved for January by the operator on 23 December 2026, after a scratch prototype. Step 1, Node programs, is built: see the [results](results-typescript-debugging-node.md). Step 2, the Tauri window, is not started. js-debug has not been downloaded or run.
+**Status:** Approved for January by the operator on 23 December 2026, after a scratch prototype. Step 1, Node programs, is built: see the [results](results-typescript-debugging-node.md). Step 2, the Tauri window, is built: see its [results](results-typescript-debugging-tauri.md). Both await lead review. js-debug has not been downloaded or run.
 
 CJB job `4e727cdc-09ff-48d3-9228-4d78afb26447`. The language server is separate:
 job `60da341a-ad9a-4d1f-a3f6-ec831c1dc227`. Prototype: job

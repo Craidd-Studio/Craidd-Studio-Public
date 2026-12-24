@@ -1344,7 +1344,7 @@ pub async fn start_debug_for_label(app: AppHandle, label: String, request_spec: 
         }
         match frontend {
             Ok(mut lease) => {
-                // A release build shows the files built into it, not Vite's, and offers no debugger.
+                // The inspector's port is for debug builds only.
                 if let Some(lease) = lease.as_mut().filter(|_| profile.eq_ignore_ascii_case("release")) { lease.window = None; }
                 lease
             }

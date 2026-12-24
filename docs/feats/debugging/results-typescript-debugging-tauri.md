@@ -1,0 +1,150 @@
+# TypeScript debugging, step 2: the Tauri window
+
+**Status:** Built and tested on the Arch host on 24 December 2026. Awaiting lead review.
+
+CJB job `8a634b6d-1c32-49c3-95ce-1f1f76d04a43`. Design:
+[TypeScript debugging](design-typescript-debugging.md), option B. Step 1:
+[Node programs](results-typescript-debugging-node.md).
+
+## What it does
+
+Debug on a Tauri project now covers both halves of the app in one session. Rust
+is debugged as before. Each window of the app appears as one more thread, named
+"Tauri window", with breakpoints and stepping in its `.ts` and `.tsx` files.
+There is nothing to configure.
+
+Craidd's adapter stands between Craidd and `lldb-dap` for this kind of run only.
+It passes everything about Rust through and adds the window through WebKitGTK's
+own inspector. It needs Node 22.2 or later. Nothing was downloaded and no
+dependency was added.
+
+Setting `CRAIDD_DEBUG_WINDOW=0` in the build profile's environment debugs Rust
+alone, by the same path as before.
+
+## Results
+
+Arch host, WebKitGTK 2.54.5, Node 24.21.0, Tauri 2 with the wizard's React and
+Vite template. "IDE" means the real application on a private headless desktop
+(`tests/ui/debug-tauri.test.mjs`). "Direct" means the adapter with the real app,
+driven by a script outside the IDE. "Stand-in" means the adapter between a
+pretend `lldb-dap` and a pretend inspector (`tests/tauriDebugAdapter.test.mjs`).
+
+| Check | Where | Result |
+| --- | --- | --- |
+| Breakpoint in `.tsx`, call stack, variables, Watch, hover, step | IDE | Pass |
+| Code that runs once as the page loads | IDE | Pass: the window is reloaded once at the start, and the output says so |
+| Condition; a condition that is not valid | Direct | Pass: the second is explained in the output |
+| Step over `await` | Direct | Pass |
+| File edited while the app runs: breakpoints follow Vite's update | IDE, direct | Pass |
+| Pause the window by itself, from the Threads list | IDE | Pass |
+| Uncaught error in the window | Direct | Pass: stops on the line |
+| Stop ends the app, while paused and while running | IDE | Pass |
+| An app with two windows: each is a thread of its own, steps by itself, and Rust can stop between | Direct | Pass |
+| The app ends by itself | IDE | Pass: the session ends |
+| Two Craidd windows at once: Stop in one leaves the other stepping | IDE | Pass |
+| Node missing or too old | IDE (too old) | Pass: Rust is still debugged and the output gives the reason |
+
+Screenshots: [window paused](evidence/2026-12-24-typescript-tauri/window-paused.png),
+[Rust paused](evidence/2026-12-24-typescript-tauri/rust-paused.png),
+[window paused by hand](evidence/2026-12-24-typescript-tauri/window-paused-by-hand.png),
+[two Craidd windows](evidence/2026-12-24-typescript-tauri/two-windows.png).
+
+## Rust and the window together
+
+| Situation | What happens |
+| --- | --- |
+| The window is paused | Rust keeps running and can stop at its own breakpoints |
+| Rust is paused | The window stands still too, because WebKit's inspector lives in the Rust process. Its last call stack can be read. Its values can't, and Craidd says why |
+| Both are paused, and Rust continues | Craidd shows the window's stop again |
+| Both are paused, and the window continues | Rust stays paused and is shown. The window goes on when Rust does |
+| A step in the window calls Rust, which stops | Continue Rust, and the window's step finishes |
+
+Each row passed with the real app, so neither side can hold the other for good.
+
+## The local port
+
+WebKitGTK's inspector listens on a random free port, for debug runs only. The
+operator accepted this as D-6 in the design.
+
+| Check | Result |
+| --- | --- |
+| Addresses | `127.0.0.1` only. This machine's network address refuses the connection |
+| The second port seen in the prototype | WebKit's own link between the app and its web process. It is opened with the first, on `127.0.0.1`, and closes with it |
+| After Stop while paused, Stop while running, the app being killed, or the adapter being killed | Both closed |
+| A web page in a browser on this machine | Refused. WebKit answers 403 to a foreign origin or host name, for the page list and the debugger alike. The same request without them was accepted |
+| A normal Run (`npm run tauri dev`) | Opens nothing |
+| A release build | Opens nothing |
+| Debug with `CRAIDD_DEBUG_WINDOW=0` | Opens nothing |
+
+**Remaining risk, larger than Node's.** WebKit's port has no password. While you
+debug, any program on this computer, including one run by another user, can
+find the port and connect. It could then run code in the app's window and call
+the Rust commands that the window may call. WebKit serves one debugger at a
+time, so such a program disconnects Craidd, which reports it in the output. A
+program that got in first and was then replaced by Craidd would not be reported.
+
+**Release builds and the variable.** Craidd never sets
+`WEBKIT_INSPECTOR_HTTP_SERVER` for a Run or a release profile. If someone sets
+it by hand, a release build opens the port as well. That is WebKit's behaviour,
+with or without Craidd.
+
+## WebKitGTK versions
+
+Only 2.54.5 was tested. Two cases were tested with the stand-in:
+
+- **No debugger offered.** After 30 seconds the output says that breakpoints in
+  TypeScript won't stop, and Rust debugging continues. If a window offers one
+  later, it is picked up.
+- **It connects but doesn't answer.** After 15 seconds the output says that this
+  WebKitGTK may not fit, and Rust debugging continues.
+
+A version that answers differently in some detail could still show wrong or
+missing values. That has to be tried on each distribution.
+
+## Rust, C/C++ and C#
+
+A Rust program that is not a Tauri app, and every C++ and C# program, starts its
+debugger exactly as before.
+
+| Check | Result |
+| --- | --- |
+| Rust test suite | 419 pass and 1 fails, as on `master` 9912884 with step 1. The failure needs `netcoredbg`, which this machine does not have |
+| Real `lldb-dap` tests for Rust and C++ | @@LLDB@@ |
+| JavaScript tests outside the IDE | @@JS@@ |
+| Step 1's Node tests in the IDE | @@NODE@@ |
+
+C# debugging was not run here, for the same missing `netcoredbg`. No C# code changed.
+
+## The three points from step 1
+
+- **A command that names a Node**, such as `/opt/other/node main.ts`, is now
+  debugged with that Node. If it is not there, or too old, the message says so.
+- **`--inspect-port 0.0.0.0:9229` in `NODE_OPTIONS`** is removed with its value.
+- **A condition or Watch over about 60,000 characters** is refused with a message
+  that says it is too long.
+
+## Limits
+
+- The Pause button pauses the side that stopped last, and Rust at first. To pause
+  the window, click it in the Threads list.
+- Hovering in the window's files shows names and their members only. WebKit can't
+  promise that a longer expression changes nothing. Watch accepts any expression.
+- Pause takes effect when the window's own code next runs.
+- A breakpoint shows as set at once, even on a line with no code.
+- The window is debugged when its files come from Vite. With the release profile
+  only Rust is debugged, so that a release build never opens the port.
+- Web workers, frames from other sites, and `.vue` or `.svelte` files are not covered.
+- With a linked Native window (Live Driver Injection), only Rust is debugged.
+- Browsers remain deferred.
+
+## Not established
+
+- WebKitGTK versions other than 2.54.5, other distributions, and packaged builds
+  of Craidd.
+- Opening the app's own developer tools while Craidd is debugging it.
+- Large real projects and long sessions.
+
+---
+
+*Last updated: Phase 3.y, 24 December 2026. Author(s): ShinkuKira21.*
+*This document is a record.*

@@ -1,6 +1,6 @@
 # TypeScript debugging, step 1: Node programs
 
-**Status:** Built and tested on the Arch host on 24 December 2026. Awaiting lead review. The Tauri window (step 2) is not started.
+**Status:** Built and tested on the Arch host on 24 December 2026. Awaiting lead review. Step 2 is [the Tauri window](results-typescript-debugging-tauri.md), which also covers three small points raised in the review of this step.
 
 CJB job `8a634b6d-1c32-49c3-95ce-1f1f76d04a43`. Design:
 [TypeScript debugging](design-typescript-debugging.md), option B.
