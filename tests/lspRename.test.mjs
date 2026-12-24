@@ -127,3 +127,15 @@ test("a new name that is already used in an open or unopened file is pointed out
   l.set("/s/a.ts", "area + zone");
   assert.match((await planRename(l.host, target, "zone")).notes[0], /"zone" is already used in a\.ts/);
 });
+
+test("a name exported with exports.name = is refused where it is declared, since its uses elsewhere are unknown", async () => {
+  const lab1 = (file, text) => { const l = lab({ [file]: text }); l.host.textAt = (f, { start, end }) => l.open[f].slice(start.character, end.line > start.line ? undefined : end.character); return l; };
+  for (const text of ["exports.area = area", "module.exports.area = 1", "a = exports . area = f"]) {
+    const l = lab1("/s/a.cjs", text);
+    await assert.rejects(planRename(l.host, target, "zone"), /exported with "exports\.area = …" in a\.cjs.*Nothing was changed/, text);
+  }
+  for (const [file, text] of [["/s/a.cjs", "exports.area(1)"], ["/s/a.cjs", "exports.area == 1"], ["/s/a.cjs", "my.exports.area = 1"], ["/s/a.cjs", "exports.other = area"], ["/s/a.ts", "exports.area = 1"]]) {
+    const l = lab1(file, text);
+    assert.equal((await planRename(l.host, target, "zone")).files.length, 2, text);
+  }
+});

@@ -20,6 +20,19 @@ export interface DiskStat {
   size: number;
 }
 
+/**
+ * A file's text without its byte-order mark, and the mark to write back. Monaco
+ * drops a mark from the text it is given, so a tab that kept it in `content`
+ * would differ from its own editor: typing would lose the mark, and showing the
+ * tab again would type it into line 1. Everything that opens or reloads a file
+ * goes through this; only `withMark` text is hashed or written.
+ */
+export function splitMark(text: string): { content: string; mark: string } {
+  const mark = /^\uFEFF*/.exec(text)![0];
+  return { content: text.slice(mark.length), mark };
+}
+export const withMark = (tab: { content: string; mark?: string }): string => (tab.mark ?? "") + tab.content;
+
 /** SHA-256 of the text's UTF-8 bytes, as hex: the bytes `read_file` read and `overwrite_file` writes. */
 export async function contentHash(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));

@@ -575,11 +575,29 @@ pub(crate) async fn lsp_prepare_rename(window: WebviewWindow, state: State<'_, L
     run_provider(window, state, session, uri, ProviderKind::PrepareRename, at(line, character)).await
 }
 
+const NO_ANSWER: &str = "The language server gave no answer. Nothing was changed.";
+
 /// A rename asked for at a use of an import, asked again at the declaration,
 /// so it reaches the whole project. The first answer stands where the name is
 /// not the declared one, or renaming the declaration would not reach that use.
 /// A name declared outside the solution is refused, not given a local alias.
-pub(super) fn from_declaration(session: &Session, answer: Value, uri: &str, (line, character): (u32, u32), old: &str, new: &str, root: &Path) -> Result<Value, String> {
+/// Asked at a shorthand `{ name }`, the server renames an import of that name
+/// without its export, so there the question is asked at the import instead.
+pub(super) fn from_declaration(session: &Session, answer: Value, uri: &str, asked: (u32, u32), old: &str, new: &str, root: &Path) -> Result<Value, String> {
+    let (mut answer, (mut line, mut character)) = (answer, asked);
+    let place = super::rename::Position { line, character };
+    let file = super::providers::uri_path(uri);
+    if super::rename::kept_properties(&answer, old, new).iter().any(|(path, e)| Some(path) == file.as_ref() && e.range.start <= place && place <= e.range.end) {
+        let mut here = at(line, character);
+        here["textDocument"] = json!({ "uri": uri });
+        let found = session.follow_up(ProviderKind::Definition, here).ok_or(NO_ANSWER)?;
+        let local = found.as_array().into_iter().flatten().find(|place| place["uri"].as_str().and_then(super::providers::uri_path) == file);
+        if let Some(start) = local.and_then(|place| serde_json::from_value::<super::rename::Position>(place["range"]["start"].clone()).ok()) {
+            let there = json!({ "textDocument": { "uri": uri }, "position": start, "newName": new });
+            answer = session.follow_up(ProviderKind::Rename, there).ok_or(NO_ANSWER)?;
+            (line, character) = (start.line, start.character);
+        }
+    }
     if !super::rename::only_aliases(&answer, old, new) { return Ok(answer); }
     let mut here = at(line, character);
     here["textDocument"] = json!({ "uri": uri });
@@ -595,6 +613,28 @@ pub(super) fn from_declaration(session: &Session, answer: Value, uri: &str, (lin
         Some(Some(why)) if outside.iter().all(Option::is_some) => Err(format!("\"{old}\" is not declared in the solution's own code: {why}.")),
         _ => Ok(answer),
     }
+}
+
+/// Correct or refuse what the server gets wrong for CommonJS. It writes
+/// `{ old: new }` in `module.exports = { old }` whichever of the two was
+/// renamed, the property or the function it holds. Asked at that very place it
+/// means the function, so if those edits are not in the answer, only the
+/// property was renamed and `{ new: old }` is right.
+pub(super) fn correct_shorthand(session: &Session, mut answer: Value, uri: &str, (line, character): (u32, u32), old: &str, new: &str) -> Result<Value, String> {
+    let (mut settled, mut wrong) = (vec![], vec![]);
+    for (path, edit) in super::rename::kept_properties(&answer, old, new) {
+        if settled.contains(&(path.clone(), edit.range.clone())) { continue; }
+        let there = json!({ "textDocument": { "uri": super::adapter::file_uri(&path) }, "position": edit.range.start, "newName": new });
+        let own = session.follow_up(ProviderKind::Rename, there)
+            .ok_or_else(|| format!("The language server did not say what \"{old}\" is in {}. Nothing was changed.", path.display()))?;
+        if super::rename::includes(&answer, &own, &path) { settled.extend(super::rename::kept_properties(&own, old, new).into_iter().map(|(p, e)| (p, e.range))); }
+        else { wrong.push((path, edit)); }
+    }
+    super::rename::turn_round(&mut answer, &wrong, old, new);
+    if !super::rename::reaches(&answer, uri, line, character) {
+        return Err(format!("The language server would rename \"{old}\" where it is declared but not here, which would break this use. It does this for names exported with \"exports.{old} = …\"."));
+    }
+    Ok(answer)
 }
 
 /// Ask for a rename and check every file it would change. Writes nothing: the
@@ -618,6 +658,7 @@ pub(crate) async fn lsp_rename(window: WebviewWindow, state: State<'_, LspManage
     let asked = uri.clone();
     let planned = tauri::async_runtime::spawn_blocking(move || -> Result<_, String> {
         let answer = from_declaration(&server, answer, &asked, (line, character), &old_name, &new_name, &root)?;
+        let answer = correct_shorthand(&server, answer, &asked, (line, character), &old_name, &new_name)?;
         let (files, changes) = super::rename::plan(&answer, &old_name, &new_name, &root, &tabs)?;
         let notes = super::rename::notes(&answer, &old_name, &new_name);
         let paths: Vec<PathBuf> = files.iter().map(|f| PathBuf::from(&f.path)).collect();

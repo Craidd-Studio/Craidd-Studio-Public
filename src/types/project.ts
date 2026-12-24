@@ -87,8 +87,11 @@ export interface FileEditorTab {
   name: string;
   language: Language | "plaintext";
   monacoLanguage: string;
+  /** The editor's text: never the byte-order mark, which is `mark`. */
   content: string;
   originalContent: string;
+  /** The byte-order mark the file has on disk, put back by Save. */
+  mark?: string;
   dirty: boolean;
   diskState: DiskState;
   /** What was last read from or written to disk; null for a read-only navigation target. */

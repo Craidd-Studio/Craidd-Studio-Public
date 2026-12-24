@@ -382,6 +382,70 @@ test("rename: checked name, list first, open files in the editor and the rest on
   await ed.waitProblems((text) => /No problems/.test(text), "no errors once saved");
 });
 
+test("rename: CommonJS exports give working code or a reason, and Revert says it does not save", options, async (t) => {
+  const files = { "tsconfig.json": RENAME_FILES["tsconfig.json"],
+    "src/lib.cjs": "function area(n) { return n * 3; }\nmodule.exports = { area };\n", "src/use.cjs": `const lib = require("./lib.cjs");\nlib.area(2);\n`,
+    "src/old.cjs": "function twice(n) { return n * 2; }\nexports.twice = twice;\n", "src/last.cjs": `const old = require("./old.cjs");\nold.twice(2);\n` };
+  const lab = await project(t, files, TS_PROJECT);
+  const { app, ed } = await start(t, "ts-rename-cjs");
+  await openSolution(app, lab.cln, "lab");
+  await ed.open("src", "use.cjs");
+  await ed.waitChip(/^typescript$/);
+  await ed.rename("2:5", "zone");
+  await ed.press("Rename");
+  assert.match(await ed.waitRename(/Renamed area to zone: 2 edits in 2 files/), /Revert puts it back in the editor and does not save/);
+  await app.screenshot("done");
+  await saveFile(app, ed, lab.root, ["src", "use.cjs"], /zone/);
+  assert.equal(await readFile(join(lab.root, "src/lib.cjs"), "utf8"), "function area(n) { return n * 3; }\nmodule.exports = { zone: area };\n");
+  assert.equal(typeCheck(lab.root), "");
+  assert.equal(execFileSync("node", ["-p", "require('./lib.cjs').zone(2)"], { cwd: join(lab.root, "src"), encoding: "utf8" }), "6\n");
+  await ed.press("Dismiss");
+  await ed.open("src", "last.cjs");
+  await ed.rename("2:5", "double", /would break this use/);
+  await ed.escape();
+  await ed.open("src", "old.cjs");
+  await ed.rename("2:9", "double", /exported with "exports\.twice = …" in old\.cjs/);
+  await ed.press("Cancel");
+  await ed.rename("1:10", "double", /2 edits in 1 file/);
+});
+
+test("a byte-order mark survives typing, leaving the tab, rename and Revert, and line 1 keeps its columns", options, async (t) => {
+  const MARK = "\uFEFF", lib = "export const area = 1; export const other = area;\n", use = `import { area } from "./lib";\nexport const two = area;\n`;
+  const lab = await project(t, { "tsconfig.json": RENAME_FILES["tsconfig.json"], "src/lib.ts": MARK + lib, "src/use.ts": MARK + use, "src/none.ts": "export {};\n", "note.txt": MARK + "one\ntwo\n" }, TS_PROJECT);
+  const { app, ed } = await start(t, "ts-mark");
+  const disk = (file) => readFile(join(lab.root, file), "utf8");
+  const wait = (file, text) => app.waitFor(`${file} saved`, async () => { const value = await disk(file); return { done: value === text, value: JSON.stringify(value) }; }, 5_000);
+  const typeAtStart = async () => { await ed.goTo("1:1"); await app.wd.keys("x"); await sleep(300); await save(app); };
+  await openSolution(app, lab.cln, "lab");
+  await ed.open("note.txt");                                          // the first file of the window, never left
+  await typeAtStart();
+  await wait("note.txt", `${MARK}xone\ntwo\n`);
+  await ed.open("src", "lib.ts");
+  await ed.waitChip(/^typescript$/);
+  await ed.open("note.txt");                                          // left and shown again
+  await typeAtStart();
+  await wait("note.txt", `${MARK}xxone\ntwo\n`);
+
+  await ed.open("src", "lib.ts");                                     // also shown again: line 1 must not have moved
+  await ed.goTo("1:14");
+  assert.match(await ed.hover(), /const area: 1/);
+  await ed.escape();
+  await ed.rename("1:14", "zone");
+  await ed.press("Rename");
+  await ed.waitRename(/Renamed area to zone: 4 edits in 2 files/);
+  await sleep(300); await ed.focus(); await save(app);
+  await wait("src/lib.ts", MARK + lib.replaceAll("area", "zone"));
+  assert.equal(await disk("src/use.ts"), MARK + use.replaceAll("area", "zone"));
+  await ed.press("Revert rename");
+  await app.waitFor("the panel gone", async () => ({ done: (await ed.renaming()) === "" }), 5_000);
+  await ed.focus(); await sleep(300); await save(app);
+  await wait("src/lib.ts", MARK + lib);
+  assert.equal(await disk("src/use.ts"), MARK + use);
+  await ed.open("src", "none.ts");
+  await typeAtStart();
+  await wait("src/none.ts", "xexport {};\n");
+});
+
 test("rename: a write that fails puts everything back, and a change behind the list is shown before anything is written", options, async (t) => {
   const lab = await project(t, RENAME_FILES, TS_PROJECT);
   const { app, ed } = await start(t, "ts-rename-fails");

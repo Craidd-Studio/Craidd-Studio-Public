@@ -1503,3 +1503,66 @@ fn real_typescript_smoke() {
     assert_eq!(names.into_iter().collect::<Vec<_>>(), ["src", "tsconfig.json"], "nothing was written beside the project");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// What the server gets wrong around `{ name }` and CommonJS exports (opt-in, as above).
+#[test]
+#[ignore]
+fn real_typescript_rename_of_shorthands_and_commonjs() {
+    use super::adapter::{file_uri, LanguageAdapter, ProjectRef};
+    use super::providers::ProviderKind;
+    use super::typescript_adapter::TypeScriptAdapter;
+    let Some(tsc) = std::env::var_os("CRAIDD_TS7").map(PathBuf::from) else { eprintln!("CRAIDD_TS7 unset: skipped"); return; };
+    const LIB: &str = "function area(n) { return n; }\nmodule.exports = { area };\n";
+    const USE: &str = "const lib = require('./lib.cjs');\nlib.area(1);\nconst { area } = lib;\narea(2);\n";
+    // Files, the file and place asked from, and every file afterwards; None is a refusal.
+    type Files = &'static [(&'static str, &'static str)];
+    let cases: &[(&str, Files, (usize, u32, u32), Option<&[&str]>)] = &[
+        ("a use", &[("lib.cjs", LIB), ("use.cjs", USE)], (1, 1, 4),
+            Some(&["function area(n) { return n; }\nmodule.exports = { zone: area };\n", "const lib = require('./lib.cjs');\nlib.zone(1);\nconst { zone: area } = lib;\narea(2);\n"])),
+        ("the function", &[("lib.cjs", LIB), ("use.cjs", USE)], (0, 0, 9), Some(&["function zone(n) { return n; }\nmodule.exports = { area: zone };\n", USE])),
+        ("the shorthand", &[("lib.cjs", LIB), ("use.cjs", USE)], (0, 1, 19), Some(&["function zone(n) { return n; }\nmodule.exports = { area: zone };\n", USE])),
+        ("a destructured use", &[("lib.cjs", LIB), ("use.cjs", USE)], (1, 3, 0),
+            Some(&[LIB, "const lib = require('./lib.cjs');\nlib.area(1);\nconst { area: zone } = lib;\nzone(2);\n"])),
+        ("a use of a name passed on", &[("lib.cjs", LIB), ("mid.cjs", "const { area } = require('./lib.cjs');\narea(1);\nmodule.exports = { area };\n"), ("use.cjs", "require('./mid.cjs').area(1);\n")], (2, 0, 21),
+            Some(&[LIB, "const { area } = require('./lib.cjs');\narea(1);\nmodule.exports = { zone: area };\n", "require('./mid.cjs').zone(1);\n"])),
+        ("a use of exports.name", &[("lib.cjs", "function area(n) { return n; }\nexports.area = area;\n"), ("use.cjs", "const lib = require('./lib.cjs');\nlib.area(1);\n")], (1, 1, 4), None),
+        ("a TypeScript use", &[("lib.ts", "function area(n: number) { return n; }\nexport const lib = { area };\n"), ("use.ts", "import { lib } from './lib';\nlib.area(1);\n")], (1, 1, 4),
+            Some(&["function area(n: number) { return n; }\nexport const lib = { zone: area };\n", "import { lib } from './lib';\nlib.zone(1);\n"])),
+        ("a shorthand of an import", &[("lib.ts", "export function area(n: number) { return n; }\n"), ("use.ts", "import { area } from './lib';\nexport const box = { area };\narea(1);\n")], (1, 1, 21),
+            Some(&["export function zone(n: number) { return n; }\n", "import { zone } from './lib';\nexport const box = { area: zone };\nzone(1);\n"])),
+    ];
+    for (number, (what, files, (asked, line, character), wanted)) in cases.iter().enumerate() {
+        let dir = std::env::temp_dir().join(format!("craidd-ts-cjs-{}-{number}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let dir = dir.canonicalize().unwrap();
+        std::fs::write(dir.join("tsconfig.json"), r#"{"compilerOptions":{"allowJs":true,"checkJs":true,"noEmit":true,"module":"esnext","moduleResolution":"bundler"},"include":["*"]}"#).unwrap();
+        for (name, text) in files.iter() { std::fs::write(dir.join(name), text).unwrap(); }
+        let own = tsc.clone();
+        let adapter = TypeScriptAdapter::with("typescript", move |_| Ok(own.clone()), crate::commands::toolchain::version_line);
+        let context = adapter.resolve(&ProjectRef { id: "ts".into(), name: "ts".into(), language: "typescript".into(), folder: dir.clone(), solution_root: dir.clone(),
+            build_dir: None, build_root: None, build_refused: None }).unwrap();
+        let session = Session::start(context.own_launch_spec(), Limits::default(), 1);
+        let long = Duration::from_secs(20);
+        assert!(session.wait_until(long, |s| s.phase == Phase::Ready || s.phase.is_terminal()));
+        for (name, text) in files.iter() { session.open_document(&file_uri(&dir.join(name)), if name.ends_with(".ts") { "typescript" } else { "javascript" }, text).unwrap(); }
+        let uri = file_uri(&dir.join(files[*asked].0));
+        let (request, _) = session.begin_provider(ProviderKind::Rename, &uri, json!({ "position": { "line": line, "character": character }, "newName": "zone" })).unwrap();
+        let Outcome::Result(answer) = request.wait(long) else { panic!("{what}: no rename") };
+        let answer = super::commands::from_declaration(&session, answer, &uri, (*line, *character), "area", "zone", &dir)
+            .and_then(|answer| super::commands::correct_shorthand(&session, answer, &uri, (*line, *character), "area", "zone"));
+        match (answer, wanted) {
+            (Err(why), None) => assert!(why.contains("would break this use"), "{what}: {why}"),
+            (Ok(answer), Some(wanted)) => {
+                let (_, changes) = super::rename::plan(&answer, "area", "zone", &dir, &[]).unwrap();
+                for ((name, before), wanted) in files.iter().zip(wanted.iter()) {
+                    let after = changes.iter().find(|c| c.path == dir.join(name)).map_or(before.to_string(), |c| String::from_utf8(c.to.clone()).unwrap());
+                    assert_eq!(after, *wanted, "{what}: {name}");
+                }
+            }
+            (answer, _) => panic!("{what}: {answer:?}"),
+        }
+        session.stop();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

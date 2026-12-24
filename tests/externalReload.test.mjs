@@ -196,6 +196,49 @@ test("a reload reaches the tab's existing editor model as one edit, background t
   } finally { await w.cleanup(); }
 });
 
+test("a byte-order mark stays out of the editor and is written back by every save; a file without one never gains it", async () => {
+  const w = await world();
+  const MARK = "\uFEFF", store = useSolution.getState, disk = (path) => readFile(path, "utf8");
+  try {
+    await writeFile(w.util, MARK + OLD);
+    await focus();                                                    // the reload path
+    const { monaco, model } = fakeMonaco();
+    // As Monaco does: text given to a new model loses its mark, text put in by an edit does not.
+    const make = (file) => model(file, tab(file).content.replace(/^\uFEFF/, ""));
+    attachEditorSync(monaco, editorRouting(monaco));
+    const type = (m, text) => { m.text = text; m.fire(); };
+    const util = make(w.util), main = make(w.main);
+    assert.equal(tab(w.util).content, util.getValue(), "the tab and its editor hold the same text");
+    type(util, "x" + OLD);
+    assert.equal(await store().saveFile(w.util), "saved");
+    assert.equal(await disk(w.util), MARK + "x" + OLD, "typed at the very start");
+    assert.equal(tab(w.util).dirty, false);
+    assert.equal(await store().saveFile(w.util), "saved", "the mark is part of what the tab last synced");
+
+    store().closeTab(w.util);                                         // the open path
+    await store().openFile(w.util, "util.rs");
+    assert.equal(tab(w.util).content, "x" + OLD);
+    store().updateTabContent(w.util, NEW);
+    await store().saveFile(w.util);
+    assert.equal(await disk(w.util), MARK + NEW);
+    await store().reloadTabFromDisk(w.util);
+    assert.equal(tab(w.util).content, NEW);
+    const copy = w.util.replace("util.rs", "copy.rs");
+    await store().saveFileAs(w.util, copy).catch(() => {});           // the stubs end it after the write
+    assert.equal(await disk(copy), MARK + NEW, "Save As keeps it");
+
+    type(main, "typed");
+    await store().saveFile(w.main);
+    assert.equal(await disk(w.main), "typed", "no mark appears");
+    await writeFile(w.main, MARK + "typed");                          // another program adds only a mark
+    await focus();
+    assert.deepEqual([tab(w.main).content, main.edits], ["typed", 0]);
+    type(main, "again");
+    await store().saveFile(w.main);
+    assert.equal(await disk(w.main), MARK + "again");
+  } finally { await w.cleanup(); }
+});
+
 test("followStore skips read-only tabs, disposed models and tabs whose content did not change", () => {
   const tabs = [{ fileId: "/a.rs", content: "new" }, { fileId: "/b.rs", content: "store", readOnly: true }, { fileId: "/c.rs", content: "new" }];
   const deps = { tabs: () => tabs, uriOf: (id) => id, update() {} };
