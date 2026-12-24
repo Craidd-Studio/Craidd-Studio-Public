@@ -26,8 +26,12 @@ refuses to park it while a session is registered. Exit its shells or hide just
 the panel instead.
 
 Use Ctrl+C for interrupt and Ctrl+Z for shell job control. Select text and use
-Ctrl+Shift+C to copy. Ctrl+Shift+V requests paste. The browser may restrict
-clipboard access. A paste containing line breaks or control characters asks
+Ctrl+Shift+C to copy and Ctrl+Shift+V to paste. If the clipboard holds no text,
+or the desktop refuses to hand it over, a message says so. A middle click pastes
+the selected text (the PRIMARY selection), as in other Linux terminals. If your
+desktop has middle-click paste turned off, as GNOME does by default, it does
+nothing. While a program such as Vim is tracking the mouse, the click goes to
+that program; hold Shift to paste instead. A paste containing line breaks or control characters asks
 first, and nothing reaches the shell until **Paste** is pressed. This applies
 to every way of pasting. Paste at most 16,384 UTF-16 code units at a time.
 While the terminal has focus, IDE shortcuts yield to terminal keys.
@@ -103,6 +107,43 @@ nothing. Until 23 December 2026 this affected terminal paste and close, unsaved
 configuration changes, LDI origin moves and reproductions, and the linked
 action reset. `tests/confirmAction.test.mjs` rejects new uses.
 
+### 24-bit colours and the page's style policy
+
+xterm.js colours 24-bit text with an inline `style` attribute, so the embedded
+page has to allow inline styles. Tauri would add a nonce to `style-src`, and
+browsers then ignore `'unsafe-inline'`: that text fell back to the default
+colour, while the 16 and 256-colour palettes, which use classes, still worked.
+`tauri.conf.json` exempts `style-src`, and only that, from Tauri's change.
+`tauri dev` sends no policy and cannot show the fault.
+
+The trade-off is that HTML injected into the page could also style itself, for
+example to cover a control with a misleading one. It still cannot run inline
+scripts. Program output cannot use this: xterm.js draws it as text, never as
+HTML. The options and the approval are in the
+[bug record](../../bugs/29-11-2026/packaged-editor-csp.md).
+`tests/ui/inline-styles.test.mjs` checks the terminal, the editor and that an
+injected script stays blocked.
+
+### Reading the clipboard
+
+WebKitGTK refuses `execCommand("paste")` and `navigator.clipboard.readText()`,
+so Ctrl+Shift+V asks the backend. `terminal_clipboard` in
+[terminal.rs](../../../src-tauri/src/terminal.rs) requests the text through GTK,
+which works on X11 and Wayland, without blocking the GTK thread. It gives up
+after five seconds if the program that owns the text does not answer. The text
+then goes through the same checks as any other paste.
+
+Middle click needs the same route. WebKitGTK does react to it with a paste, but
+the `paste` event it sends to the page is always filled from the clipboard
+(`createDataTransferForClipboardEvent` in WebKit's `Editor.cpp`, read at
+2.52.6). A page that handles `paste` itself, as Craidd must for its multi-line
+question, can never see the PRIMARY selection. The terminal therefore cancels
+that paste on `mouseup` and asks the backend for the selection.
+
+This lets the IDE's own page read clipboard and selected text without a
+browser prompt. Craidd reads them only when you paste. Code running in that page can already open
+a shell, so this gives it no wider reach.
+
 ### Symbols through an input method
 
 Many desktops send keys through IBus. WebKitGTK then reports a symbol such as
@@ -137,7 +178,10 @@ Build from the repository root with `npm ci` and `npm run test:ui:build`.
 With tauri-driver, WebKitWebDriver, Bash, Git, Vim, GDB and a Linux desktop
 available, run `node --test tests/ui/terminal.test.mjs`. The harness uses
 a scratch home. Inspect test-results/ui for screenshots and driver logs
-on failure. Check the first failing step, remove only confirmed stale test
+on failure. To leave your own desktop, focus and clipboard alone, put
+`tests/ui/headless-desktop.sh` in front of the command. It needs Mutter, and
+`GDK_BACKEND=x11` selects X11 instead of Wayland. The clipboard checks in
+`tests/ui/terminal-clipboard.test.mjs` run only there. Check the first failing step, remove only confirmed stale test
 processes, then rerun the affected scenario.
 
 Use foreground `yes flood` for a supervised stress test. Verify the editor
@@ -150,5 +194,5 @@ shell integration and persistent sessions are outside this scope.
 
 ---
 
-*Last updated: Phase 3.y, 23 December 2026. Author(s): ShinkuKira21.*
+*Last updated: Phase 3.y, 24 December 2026. Author(s): ShinkuKira21.*
 *This document is a design.*

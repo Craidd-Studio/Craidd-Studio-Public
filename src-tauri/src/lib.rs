@@ -118,7 +118,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            terminal::terminal_open, terminal::terminal_control, terminal::terminal_read, terminal::terminal_exit, terminal::terminal_close,
+            terminal::terminal_open, terminal::terminal_control, terminal::terminal_read, terminal::terminal_exit, terminal::terminal_close, terminal::terminal_clipboard,
             commands::metrics::metric_action,
             commands::perf::perf_action,
             read_file,

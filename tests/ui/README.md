@@ -83,3 +83,12 @@ unusual. The preview is synthetic, so it checks the steps and nothing the
 backend does. It guards against one click on Next also submitting Configure,
 which `prerelease-wizard.test.mjs` cannot see because it starts with no folder
 open.
+
+## Private headless desktop
+
+`tests/ui/headless-desktop.sh COMMAND` runs a test on its own headless Mutter
+desktop with a separate D-Bus, clipboard and keyboard focus, so it does not
+disturb the desktop you are using. `GDK_BACKEND=x11` runs the app under X11;
+the default is Wayland. It needs `mutter`, `dbus-run-session` and, for
+`terminal-clipboard.test.mjs`, Python with GTK 3. It is not a full desktop
+session: input methods, portals and settings daemons are missing.
