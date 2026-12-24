@@ -131,6 +131,35 @@ pub(crate) fn reaches(answer: &Value, uri: &str, line: u32, character: u32) -> b
     uri_path(uri).is_some_and(|path| every_edit(answer).iter().any(|(p, e)| *p == path && e.range.start <= at && at <= e.range.end))
 }
 
+/// The places written `{ old: new }`: a shorthand `{ old }` whose property keeps its name.
+pub(crate) fn kept_properties(answer: &Value, old: &str, new: &str) -> Vec<(PathBuf, Edit)> {
+    let kept = format!("{old}: {new}");
+    every_edit(answer).into_iter().filter(|(_, e)| e.new_text == kept).collect()
+}
+
+/// Whether every edit `own` makes in `path` is also one of `answer`'s.
+pub(crate) fn includes(answer: &Value, own: &Value, path: &Path) -> bool {
+    let places = |v: &Value| -> Vec<Range> { every_edit(v).into_iter().filter(|(p, _)| p == path).map(|(_, e)| e.range).collect() };
+    let (all, own) = (places(answer), places(own));
+    !own.is_empty() && own.iter().all(|range| all.contains(range))
+}
+
+/// Write `{ new: old }` at these places instead.
+pub(crate) fn turn_round(answer: &mut Value, places: &[(PathBuf, Edit)], old: &str, new: &str) {
+    let right = |uri: &str, edits: &mut Value| {
+        let Some(path) = uri_path(uri) else { return };
+        for edit in edits.as_array_mut().into_iter().flatten() {
+            let Ok(this) = serde_json::from_value::<Edit>(edit.clone()) else { continue };
+            if places.iter().any(|(p, e)| *p == path && *e == this) { edit["newText"] = Value::String(format!("{new}: {old}")); }
+        }
+    };
+    if let Some(changes) = answer.get_mut("documentChanges").and_then(Value::as_array_mut) {
+        for change in changes { if let Some(uri) = change["textDocument"]["uri"].as_str().map(String::from) { right(&uri, &mut change["edits"]); } }
+    } else if let Some(changes) = answer.get_mut("changes").and_then(Value::as_object_mut) {
+        for (uri, edits) in changes { right(uri, edits); }
+    }
+}
+
 /// What the server leaves under the old name, so the user is not surprised.
 pub(crate) fn notes(answer: &Value, old: &str, new: &str) -> Vec<String> {
     let mut notes = vec![];
@@ -258,23 +287,29 @@ fn replace_all(changes: &[Change], replace: &mut dyn FnMut(&Path, &Path) -> std:
     let same = |c: &Change| std::fs::read(&c.path).is_ok_and(|now| now == c.from);
     let changed = |c: &Change| format!("{} has changed. No file was written.", c.path.display());
     let mut staged: Vec<PathBuf> = vec![];
-    let discard = |staged: &[PathBuf]| for path in staged { let _ = std::fs::remove_file(path); };
+    // A folder that has turned read-only keeps its temporary files: say so, since nothing else will.
+    let discard = |staged: &[PathBuf]| -> String {
+        let left: Vec<&PathBuf> = staged.iter().filter(|p| std::fs::remove_file(p).is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound)).collect();
+        let folders: std::collections::BTreeSet<String> = left.iter().filter_map(|p| Some(p.parent()?.display().to_string())).collect();
+        if left.is_empty() { return String::new(); }
+        format!(" Craidd could not remove its temporary files, {} named .craidd-save-…, from {}. You can delete them.", left.len(), folders.into_iter().collect::<Vec<_>>().join(", "))
+    };
     for change in changes {
         let made = if same(change) { stage_overwrite(&change.path, &change.to).map_err(|e| format!("{} cannot be written: {e}. No file was changed.", change.path.display())) } else { Err(changed(change)) };
-        match made { Ok(path) => staged.push(path), Err(why) => { discard(&staged); return Err(why); } }
+        match made { Ok(path) => staged.push(path), Err(why) => return Err(why + &discard(&staged)), }
     }
-    if let Some(change) = changes.iter().find(|c| !same(c)) { discard(&staged); return Err(changed(change)); }
+    if let Some(change) = changes.iter().find(|c| !same(c)) { return Err(changed(change) + &discard(&staged)); }
     for (at, change) in changes.iter().enumerate() {
         let failed = if same(change) { replace(&staged[at], &change.path).err().map(|e| e.to_string()) } else { Some("it has just changed".into()) };
         let Some(why) = failed else { continue };
-        discard(&staged[at..]);
+        let mut left = staged[at..].to_vec();
         // Only what this rename wrote goes back; a file changed since is somebody else's.
         let stuck: Vec<String> = changes[..at].iter().filter(|c| {
             let ours = std::fs::read(&c.path).is_ok_and(|now| now == c.to);
-            !ours || stage_overwrite(&c.path, &c.from).and_then(|t| std::fs::rename(&t, &c.path).inspect_err(|_| { let _ = std::fs::remove_file(&t); })).is_err()
+            !ours || stage_overwrite(&c.path, &c.from).and_then(|t| std::fs::rename(&t, &c.path).inspect_err(|_| left.push(t))).is_err()
         }).map(|c| c.path.display().to_string()).collect();
         let outcome = if stuck.is_empty() { "Every file was put back as it was.".into() } else { format!("These could not be put back and need checking: {}", stuck.join(", ")) };
-        return Err(format!("{} could not be written: {why}. {outcome}", change.path.display()));
+        return Err(format!("{} could not be written: {why}. {outcome}{}", change.path.display(), discard(&left)));
     }
     let mut folders: Vec<&Path> = changes.iter().filter_map(|c| c.path.parent()).collect();
     folders.dedup();
@@ -418,5 +453,37 @@ mod tests {
         let ticket = renames.planned("w", changes());
         renames.forget("w");
         assert!(renames.write("w", ticket, false, &dir.0).unwrap_err().contains("no longer current"));
+    }
+
+    #[test]
+    fn temporary_files_that_cannot_be_removed_are_named_with_their_folder() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = Dir::new("left");
+        let paths = [dir.file("a.ts", "area"), dir.file("locked/b.ts", "area"), dir.file("locked/c.ts", "area")];
+        let changes: Vec<Change> = paths.iter().map(|p| Change { path: p.clone(), from: b"area".to_vec(), to: b"zone".to_vec() }).collect();
+        let locked = dir.0.join("locked");
+        let mode = |bits| fs::set_permissions(&locked, fs::Permissions::from_mode(bits)).unwrap();
+        let why = replace_all(&changes, &mut |from, to| { let done = fs::rename(from, to); mode(0o555); done }).unwrap_err();
+        mode(0o755);
+        let left = fs::read_dir(&locked).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with(".craidd-save-")).count();
+        assert_eq!((dir.text("a.ts").as_str(), left), ("area", 2));
+        assert!(why.contains("Every file was put back as it was. Craidd could not remove its temporary files, 2 named .craidd-save-…, from ") && why.contains(&*locked.to_string_lossy()), "{why}");
+    }
+
+    #[test]
+    fn a_shorthand_is_turned_round_only_where_it_is_named_wrong() {
+        let (a, b) = (Path::new("/s/a.cjs"), Path::new("/s/b.cjs"));
+        let before = answer(&[(a, json!([at(1, 19, 23, "area: zone"), at(3, 2, 6, "area: zone")])), (b, json!([at(1, 19, 23, "area: zone"), at(5, 0, 4, "zone")]))]);
+        let documents = json!({ "documentChanges": before["changes"].as_object().unwrap().iter().map(|(uri, edits)| json!({ "textDocument": { "uri": uri }, "edits": edits })).collect::<Vec<_>>() });
+        for mut whole in [before, documents] {
+            let kept = kept_properties(&whole, "area", "zone");
+            assert_eq!(kept.len(), 3);
+            assert!(includes(&whole, &answer(&[(a, json!([at(3, 2, 6, "area: zone")]))]), a));
+            assert!(!includes(&whole, &answer(&[(a, json!([at(0, 9, 13, "zone"), at(1, 19, 23, "area: zone")]))]), a), "the function is not renamed");
+            assert!(!includes(&whole, &answer(&[]), a), "no answer proves nothing");
+            turn_round(&mut whole, &kept[..1], "area", "zone");
+            let texts: Vec<_> = every_edit(&whole).into_iter().map(|(p, e)| (p, e.range.start.line, e.new_text)).collect();
+            assert_eq!(texts, [(a.into(), 1, "zone: area".into()), (a.into(), 3, "area: zone".to_string()), (b.into(), 1, "area: zone".into()), (b.into(), 5, "zone".into())]);
+        }
     }
 }

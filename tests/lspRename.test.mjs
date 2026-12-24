@@ -127,3 +127,24 @@ test("a new name that is already used in an open or unopened file is pointed out
   l.set("/s/a.ts", "area + zone");
   assert.match((await planRename(l.host, target, "zone")).notes[0], /"zone" is already used in a\.ts/);
 });
+
+test("a name exported with exports.name = is refused where it is declared, since its uses elsewhere are unknown", async () => {
+  const lab1 = (file, text) => { const l = lab({ [file]: text }); l.host.textAt = (f, { start, end }) => l.open[f].slice(start.character, end.line > start.line ? undefined : end.character); return l; };
+  for (const text of ["exports.area = area", "module.exports.area = 1", "a = exports . area = f"]) {
+    const l = lab1("/s/a.cjs", text);
+    await assert.rejects(planRename(l.host, { ...target, fileId: "/s/a.cjs", character: text.indexOf("area") }, "zone"), /exported with "exports\.area = …" in a\.cjs.*Nothing was changed/, text);
+  }
+  for (const [file, text] of [["/s/a.cjs", "exports.area(1)"], ["/s/a.cjs", "exports.area == 1"], ["/s/a.cjs", "my.exports.area = 1"], ["/s/a.cjs", "exports.other = area"], ["/s/a.ts", "exports.area = 1"]]) {
+    const l = lab1(file, text);
+    assert.equal((await planRename(l.host, { ...target, fileId: file, character: text.indexOf("area") }, "zone")).files.length, 2, text);
+  }
+});
+
+test("a tab reloaded under the dialog, so that the name has moved, is refused before the server is asked", async () => {
+  const l = lab();
+  l.host.settle = async () => { l.set("/s/a.ts", "// theirs, area"); };
+  await assert.rejects(planRename(l.host, target, "zone"), /a\.ts has changed, and "area" is no longer where you pressed F2/);
+  assert.deepEqual(l.log, []);
+  const at = lab({ "/s/a.ts": "of(area)" });
+  for (const character of [3, 5, 7]) assert.equal((await planRename(at.host, { ...target, character }, "zone")).files.length, 2, "the cursor anywhere on the name");
+});

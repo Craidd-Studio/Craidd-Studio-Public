@@ -119,7 +119,7 @@ function Done() {
   };
   return <div role="status" aria-label="Rename result" className="fixed bottom-10 right-4 z-[115] max-w-md rounded border border-zinc-700 bg-zinc-900 px-4 py-3 text-xs leading-5 text-zinc-200 shadow-xl">
     <p>Renamed {applied.old} to {applied.name}: {plural(applied.edits, "edit")} in {plural(applied.written + applied.open.length, "file")}.</p>
-    {applied.open.length > 0 && <p className="text-zinc-400">{plural(applied.open.length, "open file")} not saved yet. Undo works in each one separately.</p>}
+    {applied.open.length > 0 && <p className="text-zinc-400">{plural(applied.open.length, "open file")} not saved yet. Undo works in each one separately. Revert puts {applied.open.length === 1 ? "it" : "them"} back in the editor and does not save: save again any you have saved since.</p>}
     {applied.written > 0 && <p className="text-zinc-400">{plural(applied.written, "file")} written to disk. Undo does not cover {applied.written === 1 ? "it" : "them"}; Revert does.</p>}
     {error && <p role="alert" className="mt-1 text-amber-300 break-words">{error}</p>}
     <div className="mt-2 flex justify-end gap-3">

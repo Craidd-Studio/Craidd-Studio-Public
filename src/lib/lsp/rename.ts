@@ -71,6 +71,11 @@ export async function planRename(host: RenameHost, target: RenameTarget, name: s
   // The server would answer from the disk for these, and miss or misplace what was typed.
   const unseen = host.tabs().find((tab) => tab.dirty && !tab.readOnly && !host.onServer(tab.fileId, target.session));
   if (unseen) throw new Error(`${unseen.name} has unsaved changes that the language server cannot see. Save it first.`);
+  // A tab reloaded while the dialog was open may have moved the name away from where F2 was pressed.
+  const { line, character, old } = target;
+  if (!host.textAt(target.fileId, { start: { line, character: Math.max(0, character - old.length) }, end: { line, character: character + old.length } }).includes(old)) {
+    throw new Error(`${base(target.fileId)} has changed, and "${old}" is no longer where you pressed F2. Close this and press F2 on it again.`);
+  }
   const stamps = () => host.tabs().map((tab) => `${tab.fileId} ${host.stamp(tab.fileId)}`);
   const before = stamps();
   const plan = await host.ask(target, name);
@@ -84,6 +89,9 @@ export async function planRename(host: RenameHost, target: RenameTarget, name: s
     if (file.edits.some((edit) => host.textAt(tab.fileId, edit.range) !== target.old)) {
       throw new Error(`${file.name} is not what the language server has. Wait a moment and try again.`);
     }
+    if (/\.[cm]?jsx?$/.test(file.path) && file.edits.some((edit) => isExportsMember(host, tab.fileId, edit.range))) {
+      throw new Error(`"${target.old}" is exported with "exports.${target.old} = …" in ${base(file.name)}. The language server does not find its uses in other files, so renaming it could break them. Nothing was changed.`);
+    }
     file.hasNewName = new RegExp(`(?<![\\p{ID_Continue}$])${name.replace(/\$/g, "\\$")}(?![\\p{ID_Continue}$])`, "u").test(host.text(tab.fileId));
   }
   const touched = new Set(plan.files.map((file) => file.tab));
@@ -91,6 +99,12 @@ export async function planRename(host: RenameHost, target: RenameTarget, name: s
   const taken = plan.files.filter((file) => file.hasNewName).map((file) => base(file.name));
   if (taken.length > 0) notes.push(`"${name}" is already used in ${taken.slice(0, 3).join(", ")}${taken.length > 3 ? ` and ${taken.length - 3} more` : ""}. Check that the two do not clash.`);
   return { ...plan, notes, stamps: before.filter((stamp) => touched.has(stamp.slice(0, stamp.lastIndexOf(" ")))) };
+}
+
+/** The left side of `exports.name = …`. */
+function isExportsMember(host: RenameHost, fileId: string, { start, end }: LspRange): boolean {
+  return /(^|[^.\w$])(module\s*\.\s*)?exports\s*\.\s*$/.test(host.textAt(fileId, { start: { line: start.line, character: 0 }, end: start }))
+    && /^\s*=(?!=)/.test(host.textAt(fileId, { start: end, end: { line: end.line + 1, character: 0 } }));
 }
 
 const identity = (plan: RenamePlan) => JSON.stringify([plan.files, plan.stamps]);

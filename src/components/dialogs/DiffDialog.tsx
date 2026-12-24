@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { DiffEditor } from "@monaco-editor/react";
 import { useSolution } from "../../store/solutionStore";
 import { usePreferences } from "../../store/preferencesStore";
+import { splitMark } from "../../lib/diskIdentity";
 import { CRAIDD_DARK_THEME, defineCraiddDarkTheme } from "../../lib/editorThemes";
 
 export default function DiffDialog({
@@ -23,7 +24,7 @@ export default function DiffDialog({
       try {
         const { invoke } = await import("@tauri-apps/api/core");
         const c = await invoke<string>("read_file", { path: fileId });
-        if (!cancelled) setDiskContent(c);
+        if (!cancelled) setDiskContent(splitMark(c).content);
       } catch (err) {
         console.error("[craidd] DiffDialog read failed:", err);
         if (!cancelled) setDiskContent("");
