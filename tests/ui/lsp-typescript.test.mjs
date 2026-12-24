@@ -8,7 +8,7 @@ import { chmod, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { launch, openSolution, switchToLabel } from "./lib/harness.mjs";
-import { editorOf, memory, ownProcesses, sleep } from "./lib/editor.mjs";
+import { editorOf, F2, memory, ownProcesses, sleep } from "./lib/editor.mjs";
 import { WebDriver } from "./lib/webdriver.mjs";
 
 const TS7 = process.env.CRAIDD_TEST_TS7;
@@ -282,6 +282,257 @@ for (const [language, chip, path, projects, extra, before, after, wanted] of [
   const { app, ed } = await hideAndShow(t, `hidden-${language}`, lab, [path], chip, () => lab.write(path.join("/"), `// one\n// two\n${before.replace(...after)}`));
   await app.screenshot("shown");
   await ed.waitProblems((text) => wanted.test(text), "the error at the line on screen", 20_000);
+});
+
+// ---- Rename (S4-7c) ----
+
+const RENAME_FILES = {
+  "tsconfig.json": TS_FILES["tsconfig.json"],
+  "src/area.ts": `export function area(size: number): number {\n  return size;\n}\n`,
+  "src/use.ts": `import { area } from "./area";\nexport const one = area(1);\nexport const both = { area };\n`,
+  "src/view.tsx": `import { area } from "./area";\r\nexport const two = area(2);\r\n`,
+  "src/plain.js": `import * as all from "./area";\nexport const three = all.area(3);\n`,
+  "src/again.ts": `export { area } from "./area";\n`,
+  "src/other.ts": `export const area = "not the same name";\n`,
+};
+const RENAMED = {
+  "src/area.ts": RENAME_FILES["src/area.ts"].replace("area(", "zone("),
+  "src/use.ts": `import { zone } from "./area";\nexport const one = zone(1);\nexport const both = { area: zone };\n`,
+  "src/view.tsx": RENAME_FILES["src/view.tsx"].replaceAll("area }", "zone }").replace("area(2)", "zone(2)"),
+  "src/plain.js": RENAME_FILES["src/plain.js"].replace("all.area", "all.zone"),
+  "src/again.ts": `export { zone as area } from "./area";\n`,
+  "src/other.ts": RENAME_FILES["src/other.ts"],
+};
+const onDisk = async (lab, files = RENAMED) => Object.fromEntries(await Promise.all(Object.keys(files).map(async (f) => [f, await readFile(join(lab.root, f), "utf8")])));
+const originals = Object.fromEntries(Object.keys(RENAMED).map((f) => [f, RENAME_FILES[f]]));
+const typeCheck = (root) => { try { return execFileSync(join(TS7, "tsc"), ["-p", root, "--noEmit"], { encoding: "utf8" }); } catch (error) { return error.stdout; } };
+const save = (app) => app.wd.keys([WebDriver.KEYS.CONTROL, "s"]);
+
+test("rename: checked name, list first, open files in the editor and the rest on disk, Undo and Revert (S4-7c)", options, async (t) => {
+  const lab = await project(t, RENAME_FILES, TS_PROJECT);
+  const { app, ed } = await start(t, "ts-rename");
+  await openSolution(app, lab.cln, "lab");
+  await ed.open("src", "area.ts");
+  await ed.open("src", "use.ts");
+  await ed.waitChip(/^typescript$/);
+  // Unsaved text is part of the project too.
+  await ed.goTo("4:1");
+  await app.wd.keys(..."export const four = area(4);");
+  await ed.waitProblems((text) => /No problems/.test(text), "no errors to begin with");
+  const typed = `${RENAME_FILES["src/use.ts"]}export const four = area(4);`;
+
+  await ed.rename("2:20", "not valid", /is not a valid name/);
+  await app.wd.keys([WebDriver.KEYS.CONTROL, "a"]); await app.wd.keys(..."class");
+  await ed.waitRename(/"class" is a reserved word/);
+  await app.wd.keys(WebDriver.KEYS.ENTER);
+  await app.wd.keys([WebDriver.KEYS.CONTROL, "a"]); await app.wd.keys(..."zone"); await app.wd.keys(WebDriver.KEYS.ENTER);
+  const list = await ed.waitRename(/Nothing has been changed yet/);
+  await app.screenshot("preview");
+  assert.match(list, /9 edits in 5 files/);
+  for (const row of [/src\/again\.ts\s+1/, /src\/area\.ts\s+open\s+1/, /src\/plain\.js\s+1/, /src\/use\.ts\s+open\s+4/, /src\/view\.tsx\s+2/]) assert.match(list, row);
+  assert.match(list, /again\.ts will still export it as "area"/);
+  assert.match(list, /2 open files will be edited but not saved. 3 other files will be written to disk/);
+  await ed.press("Cancel");
+  await sleep(300);
+  assert.equal(await ed.renaming(), "");
+  assert.deepEqual(await onDisk(lab), originals, "cancelled: nothing on disk");
+  assert.equal(await ed.text(), typed, "and nothing in the editor");
+
+  await ed.rename("2:20", "zone");
+  await ed.press("Rename");
+  const said = await ed.waitRename(/Renamed area to zone: 9 edits in 5 files/);
+  await app.screenshot("done");
+  assert.match(said, /2 open files not saved yet/);
+  assert.match(said, /3 files written to disk. Undo does not cover them; Revert does/);
+  assert.equal(await ed.text(), `${RENAMED["src/use.ts"]}export const four = zone(4);`);
+  assert.deepEqual(await onDisk(lab), { ...RENAMED, "src/area.ts": originals["src/area.ts"], "src/use.ts": originals["src/use.ts"] }, "open files are not saved for the user");
+  await sleep(1000);
+  await ed.waitProblems((text) => /No problems/.test(text), "the server has the new names everywhere");
+  await ed.goTo("2:20");
+  assert.match(await ed.hover(), /zone\(size: number\): number/);
+
+  // Undo is one step in this file; Revert then puts back everything else.
+  await ed.escape(); await ed.focus();
+  await app.wd.keys([WebDriver.KEYS.CONTROL, "z"]);
+  await app.waitFor("one undo", async () => ({ done: (await ed.text()) === typed }), 5_000);
+  await ed.press("Revert rename");
+  await app.waitFor("the panel gone", async () => ({ done: (await ed.renaming()) === "", value: await ed.renaming() }), 5_000);
+  assert.deepEqual(await onDisk(lab), originals);
+  await ed.open("src", "area.ts");
+  assert.equal(await ed.text(), RENAME_FILES["src/area.ts"]);
+  await sleep(1000);
+  await ed.waitProblems((text) => /No problems/.test(text), "no errors after Revert");
+
+  // From the declaration this time, saved, and checked by the compiler.
+  await ed.rename("1:18", "zone");
+  await ed.press("Rename");
+  await ed.waitRename(/Renamed area to zone/);
+  await ed.press("Dismiss");
+  await save(app); await sleep(500);
+  await ed.open("src", "use.ts"); await save(app);
+  await app.waitFor("both saved", async () => ({ done: /four = zone/.test(await readFile(join(lab.root, "src/use.ts"), "utf8")) }), 5_000);
+  assert.deepEqual(await onDisk(lab), { ...RENAMED, "src/use.ts": `${RENAMED["src/use.ts"]}export const four = zone(4);` });
+  assert.equal(typeCheck(lab.root), "");
+  await ed.waitProblems((text) => /No problems/.test(text), "no errors once saved");
+});
+
+test("rename: a write that fails puts everything back, and a change behind the list is shown before anything is written", options, async (t) => {
+  const lab = await project(t, RENAME_FILES, TS_PROJECT);
+  const { app, ed } = await start(t, "ts-rename-fails");
+  await openSolution(app, lab.cln, "lab");
+  await ed.open("src", "use.ts");
+  await ed.waitChip(/^typescript$/);
+  await ed.rename("2:20", "zone");
+  await lab.write("src/plain.js", `// another program\n${RENAME_FILES["src/plain.js"]}all.area(5);\n`);
+  await sleep(1000);
+  await ed.press("Rename");
+  const again = await ed.waitRename(/The project changed while you were looking/);
+  assert.match(again, /src\/plain\.js\s+2/, "the new list");
+  assert.equal(await ed.text(), RENAME_FILES["src/use.ts"].trimEnd() + "\n");
+  assert.equal(await readFile(join(lab.root, "src/area.ts"), "utf8"), RENAME_FILES["src/area.ts"]);
+  // The file changes at the last moment, after the second look: only the write itself can notice.
+  const now = await onDisk(lab);
+  await app.wd.execute(`const real = window.fetch; window.fetch = async (url, init) => {
+    if (String(url).includes("lsp_rename_write")) { window.__atWrite = document.querySelector(".monaco-editor .view-lines").innerText;
+      await window.__TAURI_INTERNALS__.invoke("overwrite_file", { path: ${JSON.stringify(join(lab.root, "src/view.tsx"))}, content: "// theirs\\n" }); }
+    return real(url, init); };`);
+  await ed.press("Rename");
+  const why = await ed.waitRename(/view\.tsx has changed\. No file was written/);
+  await app.screenshot("refused");
+  assert.match(await app.wd.execute("return window.__atWrite;"), /zone/, "the open file had been edited by then");
+  assert.ok(!/still have the new name/.test(why));
+  assert.equal(await ed.text(), RENAME_FILES["src/use.ts"]);
+  assert.deepEqual(await onDisk(lab), { ...now, "src/view.tsx": "// theirs\n" });
+});
+
+test("rename: refused by name when a file is read-only, unsaved in another window or outside; a hidden window starts afresh", options, async (t) => {
+  const outside = await mkdtemp(join(tmpdir(), "cui-shared-"));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await writeFile(join(outside, "far.ts"), `export function far() { return 1; }\n`);
+  const lab = await project(t, { ...RENAME_FILES, "src/far.ts": `import { far } from "${join(outside, "far")}";\nexport const x = far();\n` }, TS_PROJECT);
+  const { app, ed } = await start(t, "ts-rename-refused");
+  const labels = [];
+  /** Keys reach only the window in front. */
+  const front = async (label) => { await app.invoke("focus_linked_window", { targetLabel: label }); await switchToLabel(app, label); await sleep(700); };
+  for (const file of ["view.tsx", "use.ts"]) {
+    labels.push(await openSolution(app, lab.cln, "lab"));
+    await ed.open("src", file);
+    await ed.waitChip(/^typescript$/);
+  }
+  await chmod(join(lab.root, "src/plain.js"), 0o444);
+  await ed.rename("2:20", "zone", /plain\.js is read-only/);
+  await ed.press("Cancel");
+  await chmod(join(lab.root, "src/plain.js"), 0o644);
+
+  await front(labels[0]);
+  await ed.goTo("3:1"); await app.wd.keys(..."// mine");
+  await app.waitFor("the unsaved text", async () => ({ done: /mine/.test(await ed.text()), value: await ed.text() }), 5_000);
+  await sleep(1500);
+  await front(labels[1]);
+  await ed.rename("2:20", "zone", /view\.tsx has unsaved changes in window CS\d/);
+  await app.screenshot("other-window");
+  await ed.press("Cancel");
+  assert.deepEqual(await onDisk(lab), originals);
+  await front(labels[0]); await save(app); await sleep(1000);
+
+  // The declaration is outside: it is refused, or only this file's import changes. The file outside never does.
+  await front(labels[1]);
+  await ed.open("src", "far.ts");
+  await ed.waitChip(/^typescript$/);
+  await sleep(1000);
+  const list = await ed.rename("2:18", "near", /Nothing has been changed yet|outside the solution/);
+  if (/Nothing has/.test(list)) assert.match(list, /1 file\b[\s\S]*Only this file's import changes/);
+  // Hidden with its list on screen, and shown: a new page, where the old list and its ticket are gone.
+  await switchToLabel(app, labels[0]);
+  await app.invoke("set_linked_window_visible", { targetLabel: labels[1], visible: false });
+  await sleep(1500);
+  await lab.write("src/use.ts", `// moved\n${RENAME_FILES["src/use.ts"]}`);
+  await app.invoke("set_linked_window_visible", { targetLabel: labels[1], visible: true });
+  await sleep(4000);
+  await switchToLabel(app, labels[1]);
+  assert.equal(await ed.renaming(), "");
+  await assert.rejects(app.invoke("lsp_rename_write", { ticket: 1, revert: false }), /no longer current/);
+  // use.ts is a tab nobody has clicked in this page; its text is still found and edited.
+  await ed.open("src", "area.ts");
+  await ed.waitChip(/^typescript$/);
+  const fresh = await ed.rename("1:18", "zone");
+  assert.match(fresh, /src\/use\.ts\s+open\s+3/);
+  await ed.press("Rename");
+  await ed.waitRename(/Renamed area to zone/);
+  await ed.open("src", "use.ts");
+  assert.equal(await ed.text(), `// moved\n${RENAMED["src/use.ts"]}`);
+  await sleep(1000);
+  await ed.waitProblems((text) => /No problems/.test(text), "the server agrees");
+  assert.match(await readFile(join(lab.root, "src/view.tsx"), "utf8"), /zone\(2\)[\s\S]*mine/);
+  assert.equal(await readFile(join(outside, "far.ts"), "utf8"), `export function far() { return 1; }\n`);
+});
+
+test("rename: without a server it says why; Rust and C++ have none", options, async (t) => {
+  const lab = await project(t, { ...RENAME_FILES, "zrs/Cargo.toml": `[package]\nname = "crate_one"\nversion = "0.1.0"\nedition = "2021"\n`, "zrs/src/main.rs": `fn area() {}\nfn main() { area(); }\n`,
+    "cc/compile_flags.txt": "-std=c++20\n", "cc/main.cpp": `static void area() {}\nint main() { area(); }\n` }, { "zrs/Crate.craidd": "rust", "cc/Native.craidd": "cpp", ...TS_PROJECT });
+  const { app, ed } = await start(t, "ts-rename-none");
+  await openSolution(app, lab.cln, "lab");
+  await ed.open("src", "use.ts");
+  await ed.waitChip(/^typescript$/);
+  process.kill((await ownProcesses(app, SERVER))[0], "SIGKILL");
+  await ed.waitChip(/crashed/, 10_000);
+  await ed.goTo("2:20"); await app.wd.keys(F2);
+  assert.match(await ed.waitRename(/not available/), /needs the TypeScript language server.*It has stopped/s);
+  await app.screenshot("no-server");
+  await ed.press("Close");
+  for (const [file, chip] of [[["zrs", "src", "main.rs"], /^rust-analyzer$/], [["cc", "main.cpp"], /^clangd/]]) {
+    await ed.open(...file);
+    await ed.waitChip(chip, 60_000);
+    await sleep(1000);
+    await ed.goTo("2:14"); await app.wd.keys(F2);
+    await sleep(700);
+    assert.equal(await ed.renaming(), "", file.at(-1));
+    assert.equal(await app.wd.execute(`return [...document.querySelectorAll(".rename-box, .rename-input")].filter((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).visibility !== "hidden").length;`), 0, "nor Monaco's own");
+    const reply = await app.wd.execute("return document.querySelector('.monaco-editor[data-uri]').dataset.uri;");
+    for (let session = 1; session < 5; session += 1) {
+      const answer = await app.invoke("lsp_rename", { session, uri: reply, line: 1, character: 14, oldName: "area", newName: "zone", tabs: [] }).catch((error) => String(error));
+      assert.ok(typeof answer === "string" || ["disabled", "notSynced"].includes(answer.kind), JSON.stringify(answer));
+    }
+  }
+});
+
+test("rename across a real project, with a type check before and after", { ...options, skip: options.skip || (process.env.CRAIDD_TS_RENAME ? false : "set CRAIDD_TS_RENAME to a disposable .cln") }, async (t) => {
+  const cln = process.env.CRAIDD_TS_RENAME;
+  const git = (...args) => execFileSync("git", ["-C", dirname(cln), ...args], { encoding: "utf8" });
+  assert.ok(cln.startsWith("/tmp/"), "only ever a scratch copy");
+  const before = typeCheck(dirname(cln));
+  const { app, ed } = await start(t, "ts-rename-real");
+  await openSolution(app, cln, "real");
+  await ed.open("src", "App.tsx");
+  await ed.waitChip(/^typescript$/);
+  await ed.open("src", "store", "solutionStore.ts");
+  await ed.waitChip(/^typescript$/);
+  await sleep(3000);
+  const line = (await readFile(join(dirname(cln), "src/store/solutionStore.ts"), "utf8")).split("\n").findIndex((l) => l.startsWith("export const useSolution")) + 1;
+  let began = Date.now();
+  const list = await ed.rename(`${line}:16`, "useOpenSolution");
+  const previewMs = Date.now() - began;
+  await app.screenshot("preview");
+  began = Date.now();
+  await ed.press("Rename");
+  const said = await ed.waitRename(/Renamed useSolution/, 60_000);
+  const applyMs = Date.now() - began;
+  await app.screenshot("done");
+  await save(app);
+  await ed.open("src", "App.tsx"); await save(app);
+  await sleep(1500);
+  const changed = git("diff", "--numstat").trim().split("\n");
+  const after = typeCheck(dirname(cln));
+  console.log(`# ${JSON.stringify({ list: /\d+ edits in \d+ files/.exec(list)[0], said: said.split("\n").slice(0, 3), previewMs, applyMs, filesChanged: changed.length, errorsBefore: before.split("\n").length - 1, errorsAfter: after.split("\n").length - 1 })}`);
+  assert.equal(after.replaceAll("useOpenSolution", "useSolution"), before);
+  // `const { useSolution } = await import(…)` rightly keeps its local name: `{ useOpenSolution: useSolution }`.
+  assert.equal(git("status", "--porcelain").split("\n").filter((l) => l && !l.startsWith(" M")).length, 0, "no file added, removed or left behind");
+  assert.equal(git("diff").split("\n").filter((l) => /^\+(?!\+\+)/.test(l)).map((l) => l.replace("useOpenSolution: useSolution", "useSolution").replaceAll("useOpenSolution", "useSolution").slice(1)).join("\n"),
+    git("diff").split("\n").filter((l) => /^-(?!--)/.test(l)).map((l) => l.slice(1)).join("\n"), "only the name changed");
+  await ed.press("Revert rename");
+  await app.waitFor("reverted", async () => ({ done: (await ed.renaming()) === "", value: await ed.renaming() }), 30_000);
+  await save(app); await ed.open("src", "store", "solutionStore.ts"); await save(app); await sleep(1000);
+  assert.equal(git("status", "--porcelain"), "", "and Revert puts every file back");
 });
 
 test("a tsc inside the solution is never run, and one outside is still found (S4-4)", options, async (t) => {

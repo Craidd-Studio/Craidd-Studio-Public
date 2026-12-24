@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { WebDriver } from "./webdriver.mjs";
 
 const { CONTROL, SHIFT, ENTER, ESCAPE } = WebDriver.KEYS;
-export const F1 = "\uE031", F12 = "\uE03C", HOME = "\uE011", END = "\uE010", BACKSPACE = "\uE003";
+export const F1 = "\uE031", F2 = "\uE032", F12 = "\uE03C", HOME = "\uE011", END = "\uE010", BACKSPACE = "\uE003";
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const VISIBLE = "const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };";
@@ -81,11 +81,27 @@ export function editorOf(app) {
     },
     async define(ending) {
       await editor.focus(); await wd.keys(F12);
-      return app.waitFor(`definition in ${ending}`, async () => { const value = await editor.uri(); return { done: Boolean(value?.endsWith(ending)), value }; }, 5_000, 50);
+      return app.waitFor(`definition in ${ending}`, async () => { const value = await editor.uri(); return { done: Boolean(value?.endsWith(ending)), value }; }, 5_000, 50).catch(async (error) => {
+        // One key press, seen once to go nowhere: a message means the server had no answer, a stray focus or cursor that the key was lost.
+        const seen = await run(`return { focus: document.activeElement?.className, inFront: document.hasFocus(), message: [...document.querySelectorAll(".monaco-editor-overlaymessage")].map((e) => e.innerText).join(" "), cursor: document.querySelector(".cursors-layer .cursor")?.style.cssText };`);
+        throw new Error(`${error.message} ${JSON.stringify(seen)}`);
+      });
     },
     async fixes() {
       await editor.focus(); await wd.keys([CONTROL, "."]);
       return app.waitFor("quick fixes", async () => { const value = await run(`return [...document.querySelectorAll(".action-widget .monaco-list-row")].filter(shown).map((r) => r.innerText.trim());`); return { done: value.length > 0, value }; }, 5_000, 50);
+    },
+    /** What the rename dialog or its result panel says; empty when neither is there. */
+    renaming: () => run(`return [...document.querySelectorAll("[role=dialog][aria-label^='Rename'], [aria-label='Rename result']")].filter(shown).map((e) => e.innerText).join("\\n");`),
+    waitRename: (pattern, ms = 15_000) => app.waitFor(`rename: ${pattern}`, async () => { const value = await editor.renaming(); return { done: pattern.test(value), value }; }, ms, 50),
+    press: (label) => run(`const b = [...document.querySelectorAll("[role=dialog] button, [aria-label='Rename result'] button")].find((b) => b.textContent.trim() === arguments[0]); if (!b || b.disabled) throw new Error("no button " + arguments[0]); b.click();`, [label]),
+    /** F2 at `at`, type `name`, and wait for `expect` in the dialog. */
+    async rename(at, name, expect = /Nothing has been changed yet/) {
+      await editor.goTo(at); await wd.keys(F2);
+      await editor.waitRename(/^Rename /);
+      await sleep(150);
+      await wd.keys(...name); await wd.keys(ENTER);
+      return editor.waitRename(expect);
     },
     escape: () => wd.keys(ESCAPE),
     async tab(name) { await run(`[...document.querySelectorAll("button")].find((b) => b.textContent.trim().replace(/[\\d\\s()]+$/, "") === arguments[0])?.click();`, [name]); },

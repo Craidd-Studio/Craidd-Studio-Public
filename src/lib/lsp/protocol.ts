@@ -29,6 +29,7 @@ export interface NegotiatedCaps {
   signatureHelp?: SignatureHelpCaps | null;
   /** Quick fixes; on only for a server whose adapter asks for them. */
   codeAction?: boolean;
+  rename?: boolean;
   pull: PullCaps | null;
   serverName: string | null;
   serverVersion: string | null;

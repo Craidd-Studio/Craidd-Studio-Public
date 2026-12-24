@@ -310,7 +310,7 @@ impl LanguageAdapter for ClangdAdapter {
             init_options: json!({}), settings: None, env: vec![], lsp_language_id: "cpp", section: "clangd",
             // clangd has no serverStatus or reload extension (V-C6): the hooks stay off.
             experimental: Value::Null, reload_method: None, manifests: None, notes, launch_lines, provisional,
-            owned_accept_key: None, quick_fixes: false, diagnostic_notes: vec![], watch: None,
+            owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None,
         })
     }
 }

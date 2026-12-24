@@ -8,9 +8,9 @@ use serde_json::{json, Map, Value};
 /// Client capabilities for Stage 1 (design: "Client capabilities").
 /// `lazy_additional_edits` stays false until lazy resolution is verified
 /// safe (V10); eager mode (F2) is then the default. `experimental` is
-/// declared by the adapter, never by the core. `quick_fixes` likewise: a server
+/// declared by the adapter, never by the core. `edits_code` likewise: a server
 /// that Craidd takes no fixes from is told what it always was.
-pub(crate) fn client_capabilities(lazy_additional_edits: bool, quick_fixes: bool, experimental: &Value) -> Value {
+pub(crate) fn client_capabilities(lazy_additional_edits: bool, edits_code: bool, experimental: &Value) -> Value {
     let mut resolve = vec!["documentation", "detail"];
     if lazy_additional_edits { resolve.push("additionalTextEdits"); }
     let mut caps = json!({
@@ -45,9 +45,10 @@ pub(crate) fn client_capabilities(lazy_additional_edits: bool, quick_fixes: bool
         // Advertising refresh commits Craidd to answering it (class Q) and re-pulling.
         "workspace": { "workspaceFolders": true, "configuration": true, "diagnostics": { "refreshSupport": true } },
     });
-    if quick_fixes {
+    if edits_code {
         caps["textDocument"]["codeAction"] = json!({ "dynamicRegistration": false, "isPreferredSupport": true,
             "codeActionLiteralSupport": { "codeActionKind": { "valueSet": ["quickfix"] } } });
+        caps["textDocument"]["rename"] = json!({ "dynamicRegistration": false, "prepareSupport": true });
     }
     if experimental.as_object().is_some_and(|e| !e.is_empty()) { caps["experimental"] = experimental.clone(); }
     caps
@@ -100,6 +101,8 @@ pub(crate) struct NegotiatedCaps {
     pub signature_help: Option<SignatureHelp>,
     /// Offered by the server; the session turns it off unless its adapter wants fixes.
     pub code_action: bool,
+    /// Likewise.
+    pub rename: bool,
     pub pull: Option<Pull>,
     pub server_name: Option<String>,
     pub server_version: Option<String>,
@@ -198,6 +201,7 @@ pub(crate) fn validate(result: &Value) -> Result<NegotiatedCaps, String> {
     let references = provider(caps, "referencesProvider", &mut notes);
     let document_symbol = provider(caps, "documentSymbolProvider", &mut notes);
     let code_action = provider(caps, "codeActionProvider", &mut notes);
+    let rename = provider(caps, "renameProvider", &mut notes);
     let signature_help = match caps.get("signatureHelpProvider") {
         None => None,
         Some(Value::Object(options)) => {
@@ -246,6 +250,7 @@ pub(crate) fn validate(result: &Value) -> Result<NegotiatedCaps, String> {
         references: references && documents, document_symbol: document_symbol && documents,
         signature_help: signature_help.filter(|_| documents),
         code_action: code_action && documents,
+        rename: rename && documents,
         pull: pull.filter(|_| documents),
         server_name, server_version, notes,
     })
@@ -325,6 +330,9 @@ mod tests {
         assert!(bad.signature_help.is_none() && bad.notes.iter().any(|n| n.contains("signatureHelpProvider has an invalid shape")));
         assert!(ok(json!({"signatureHelpProvider": {}})).signature_help.is_none(), "no document sync, no signature help");
         let client = client_capabilities(true, false, &json!({}));
+        assert!(client["textDocument"].get("rename").is_none() && client["textDocument"].get("codeAction").is_none(), "Rust and C++ servers are not asked to edit code");
+        assert_eq!(client_capabilities(true, true, &json!({}))["textDocument"]["rename"]["prepareSupport"], true);
+        assert!(ok(json!({"textDocumentSync": 2, "renameProvider": {"prepareProvider": true}})).rename && !ok(json!({"textDocumentSync": 2, "renameProvider": 3})).rename);
         assert_eq!(client["textDocument"]["signatureHelp"]["contextSupport"], true);
     }
 

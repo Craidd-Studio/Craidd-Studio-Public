@@ -6,6 +6,8 @@ import { moved } from "./launch";
 import { ACCEPT_COMMAND, guardMultiCursor, hasSeveralCursors, registerAcceptCommand, type Entry } from "./completionAccept.ts";
 import { contextToLsp, listToMonaco, type LspItem } from "./completion.ts";
 import { diagnosticsAt, fixesToMonaco } from "./codeActions.ts";
+import { isName, type RenameHost, type RenamePlan } from "./rename.ts";
+import { useRename } from "../../store/renameStore";
 import { hoverToMonaco } from "./hover.ts";
 import { symbolsToMonaco } from "./symbols.ts";
 import { locationsToTargets, openTarget, referencesToTargets, type NavigationDeps, type Selection, type Target } from "./navigation.ts";
@@ -488,6 +490,7 @@ function registerProviders(monaco: Monaco): void {
       },
     }, { providedCodeActionKinds: ["quickfix"] }));
   }
+  registerRename(monaco);
   // Decision 46: Monaco never creates a model for a navigation target itself; Craidd's tab logic opens it.
   // attachMonaco runs once, so this registers once.
   monaco.editor.registerEditorOpener({
@@ -545,6 +548,114 @@ function navigationDeps(): NavigationDeps {
     },
   };
 }
+
+// ---- Rename (S4-7c): Craidd's own command; Monaco has no rename provider, so its own never appears ----
+
+const RENAME_IDS = new Set(["typescript", "javascript"]);
+
+function registerRename(monaco: Monaco): void {
+  monaco.editor.addEditorAction({
+    id: "craidd.renameSymbol", label: "Rename Symbol", keybindings: [monaco.KeyCode.F2],
+    precondition: "editorLangId == typescript || editorLangId == javascript", keybindingContext: "editorTextFocus",
+    contextMenuGroupId: "1_modification", contextMenuOrder: 1.1,
+    run: async (source: editor.ICodeEditor) => {
+      const model = source.getModel();
+      const position = source.getPosition();
+      const fileId = model ? fileIdOf(model as editor.ITextModel) : null;
+      if (!fileId || !position) return;
+      const target = await renameTarget(fileId, toLspPosition(position.lineNumber, position.column));
+      useRename.setState({ host: renameHost, dialog: typeof target === "string" ? { reason: target } : { target } });
+    },
+  });
+}
+
+/** What the cursor is on, or why it cannot be renamed. */
+async function renameTarget(fileId: string, at: { line: number; character: number }) {
+  const tab = useSolution.getState().tabs.filter(isFileTab).find((t) => t.fileId === fileId);
+  if (tab?.readOnly) return "This file is open read-only.";
+  const binding = tracker.binding(fileId);
+  if (!binding || !providerAvailable(sessionCaps(fileId), "rename")) return `Renaming needs the TypeScript language server, to find every use in the project. ${noServerReason(fileId)}`;
+  let why = "There is nothing here that can be renamed.";
+  const found = await providerRequests.request("prepareRename", fileId, at, undefined, (reason) => { why = reason; }) as { placeholder?: string } | null;
+  if (typeof found?.placeholder !== "string") return why;
+  if (!isName(found.placeholder)) return `"${found.placeholder}" is text in quotes, not a name. Craidd renames names only.`;
+  return { fileId, session: binding.session, ...at, old: found.placeholder };
+}
+
+function noServerReason(fileId: string): string {
+  const { enabled, docs, sessions } = useLsp.getState();
+  if (!enabled) return "Language servers are turned off.";
+  const info = docs[fileId];
+  if (info?.kind === "unavailable" || info?.kind === "symlinked") return info.reason;
+  if (info?.kind === "notRouted") return `This file has none: ${info.reason}.`;
+  if (info?.kind === "ended" || (info?.kind === "bound" && isTerminal(sessions[info.session]?.status.phase ?? "exited"))) return "It has stopped. Restart it from the status bar.";
+  if (info?.kind === "bound" && info.alias) return `This file is open under another name: ${info.alias}.`;
+  return "It is still starting. Try again in a moment.";
+}
+
+const renameTabs = () => useSolution.getState().tabs.filter(isFileTab).filter((tab) => RENAME_IDS.has(tab.monacoLanguage));
+const onServer = (fileId: string, session: number) => tracker.binding(fileId)?.session === session && tracker.state(fileId) === "open";
+
+/** The tab's model, made now if its editor has not been shown yet; the editor finds it by path later. */
+function modelOfTab(fileId: string): editor.ITextModel {
+  const tab = useSolution.getState().tabs.filter(isFileTab).find((t) => t.fileId === fileId);
+  const model = modelFor(fileId) ?? (tab && monacoRef ? monacoRef.editor.createModel(tab.content, tab.monacoLanguage, monacoRef.Uri.parse(fileId)) : null);
+  if (!model) throw new Error(`${fileId} is not open`);
+  return model;
+}
+
+const renameHost: RenameHost = {
+  tabs: () => renameTabs().map((tab) => ({ fileId: tab.fileId, name: tab.name, dirty: tab.dirty, inSync: tab.diskState === "inSync", readOnly: tab.readOnly === true })),
+  // A tab not clicked since the window opened is unknown to the server, which reads the disk for it. Each one of this
+  // project is opened there now, so that what the user sees and what the server has are the same before and after.
+  settle: async (target) => {
+    await useSolution.getState().refreshDiskStates({ verifyContent: true });
+    const { solution } = useSolution.getState();
+    const project = tracker.binding(target.fileId)?.projectId;
+    const waiting = renameTabs().filter((tab) => !tab.readOnly && !onServer(tab.fileId, target.session)).map((tab) => tab.fileId);
+    if (solution && project && waiting.length > 0) {
+      const languages = languageTable();
+      const owners = await invoke<Attribution[]>("lsp_attribute", { paths: waiting, solution, languages });
+      for (const fileId of waiting.filter((_, at) => owners[at]?.projectId === project)) {
+        const reply = await invoke<AttachReply>("lsp_attach", { file: fileId, solution, languages, reason: "revalidate", builds: selectedBuildSlots() });
+        if (reply.kind !== "routed" || reply.session !== target.session || reply.viaSymlink) continue;
+        modelOfTab(fileId);
+        tracker.bind(fileId, bindingOf(reply));
+        await activateBound(fileId);
+      }
+    }
+    await Promise.all(renameTabs().map((tab) => tracker.flush(tab.fileId)));
+  },
+  onServer,
+  stamp: (fileId) => `${tracker.binding(fileId)?.session ?? 0}/${tracker.epoch(fileId)}/${modelFor(fileId)?.getVersionId() ?? 0}`,
+  ask: async (target, name) => {
+    let why = "The language server gave no answer. Nothing was changed.";
+    const tabs = useSolution.getState().tabs.filter(isFileTab).map((tab) => tab.fileId);
+    const plan = onServer(target.fileId, target.session) ? await providerRequests.request("rename", target.fileId,
+      { line: target.line, character: target.character, oldName: target.old, newName: name, tabs }, undefined, (reason) => { why = reason; }) : null;
+    if (!plan) throw new Error(why);
+    return plan as Omit<RenamePlan, "stamps">;
+  },
+  text: (fileId) => modelOfTab(fileId).getValue(),
+  textAt: (fileId, range) => modelOfTab(fileId).getValueInRange(toMonacoRange(range)),
+  edit: (fileId, edits) => {
+    const model = modelOfTab(fileId);
+    let back: RenamePlan["files"][number]["edits"] = [];
+    model.pushStackElement();
+    model.pushEditOperations(null, edits.map((edit) => ({ range: toMonacoRange(edit.range), text: edit.newText })), (inverse) => {
+      back = inverse.map(({ range, text }) => ({ newText: text ?? "", range: { start: toLspPosition(range.startLineNumber, range.startColumn), end: toLspPosition(range.endLineNumber, range.endColumn) } }));
+      return null;
+    });
+    model.pushStackElement();
+    return back;
+  },
+  undo: (fileId) => { void (modelOfTab(fileId) as unknown as { undo(): unknown }).undo(); },
+  publish: async () => {
+    const { publishLinkedWindow } = await import("../../store/linkedWindowsStore");
+    await publishLinkedWindow(useSolution.getState().solution, useSolution.getState().clnPath);
+  },
+  write: (ticket, revert) => invoke<void>("lsp_rename_write", { ticket, revert }),
+};
 
 // ---- Completion (F3: Craidd-owned acceptance, DA-15) ----
 
@@ -692,6 +803,9 @@ function onActive(): void {
   if (outcome === "activate" && binding && stale.has(binding.session)) revalidateActive();
 }
 
+const bindingOf = (reply: AttachRouted): Binding => ({ session: reply.session, uri: reply.uri, canonical: reply.canonical, languageId: reply.languageId,
+  projectId: reply.projectId, projectName: reply.projectName, syncKind: "incremental" });
+
 /** Revalidate, then route and get-or-start. A failed revalidation is silent: simply no launch. */
 async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<void> {
   const { activeFileId: fileId, solution } = useSolution.getState();
@@ -735,8 +849,7 @@ async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<
     publishProblems();
     for (const uri of diagnostics.uris(reply.session)) for (const route of ["push", "pull"] as const) setMarkers(reply.session, uri, route);
   }
-  const binding: Binding = { session: reply.session, uri: reply.uri, canonical: reply.canonical, languageId: reply.languageId,
-    projectId: reply.projectId, projectName: reply.projectName, syncKind: "incremental" };
+  const binding = bindingOf(reply);
   tracker.bind(fileId, binding);
   refreshDocInfo(fileId);
   moveProject(binding, reply.superseded ?? []);
@@ -799,6 +912,7 @@ function closeSolution(): void {
   stale.clear();
   tracker.forgetAll();
   useLsp.setState({ sessions: {}, docs: {}, problems: [], evictedFiles: 0, notRetained: 0 });
+  useRename.setState({ dialog: null, applied: null });
   void invoke("lsp_close_solution").catch(() => {});
 }
 

@@ -1,7 +1,7 @@
 import type { NegotiatedCaps } from "./protocol.ts";
 
 /** The provider kinds a session can serve (Stage 1c). */
-export type ProviderKind = "completion" | "completionResolve" | "hover" | "definition" | "references" | "documentSymbol" | "signatureHelp" | "codeAction";
+export type ProviderKind = "completion" | "completionResolve" | "hover" | "definition" | "references" | "documentSymbol" | "signatureHelp" | "codeAction" | "prepareRename" | "rename";
 
 /**
  * Whether a session may be asked for `kind`: the server negotiated it and document
@@ -13,6 +13,7 @@ export function providerAvailable(caps: NegotiatedCaps | null | undefined, kind:
   if (kind === "completion") return caps.completion !== null;
   if (kind === "completionResolve") return caps.completion?.resolve === true;
   if (kind === "signatureHelp") return (caps.signatureHelp ?? null) !== null;
+  if (kind === "prepareRename") return caps.rename === true;
   return caps[kind] === true;
 }
 

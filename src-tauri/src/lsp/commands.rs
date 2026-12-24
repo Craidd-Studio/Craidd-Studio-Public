@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::ipc::Channel;
-use tauri::{State, WebviewWindow};
+use tauri::{Manager, State, WebviewWindow};
 
 use crate::ownership::{DiskProbe, LanguageFiles};
 use crate::types::CraiddSolution;
@@ -127,12 +127,13 @@ pub(crate) struct LspManager {
     /// One file watcher per server root for the whole app; it feeds each window's own server.
     watch: super::watcher::WatchHub,
     javascript: Arc<TypeScriptAdapter>,
+    renames: Arc<super::rename::Renames>,
 }
 
 impl Default for LspManager {
     fn default() -> Self {
         Self { windows: Mutex::default(), channels: Arc::default(), rust: Arc::new(RustAdapter::new()), clangd: Arc::new(ClangdAdapter::new()),
-            typescript: Arc::new(TypeScriptAdapter::new("typescript")), javascript: Arc::new(TypeScriptAdapter::new("javascript")), watch: Default::default() }
+            typescript: Arc::new(TypeScriptAdapter::new("typescript")), javascript: Arc::new(TypeScriptAdapter::new("javascript")), watch: Default::default(), renames: Default::default() }
     }
 }
 
@@ -185,6 +186,7 @@ impl LspManager {
     /// Solution or window close: every session stops through the normal
     /// stop path, on background threads. Never waits for a server.
     pub(crate) fn close_window_solution(&self, label: &str) {
+        self.renames.forget(label);
         if let Some(window) = lock(&self.windows).remove(label) { window.registry.stop_all(); }
     }
 
@@ -225,6 +227,7 @@ pub(crate) fn lsp_enabled() -> bool { enabled() }
 #[tauri::command]
 pub(crate) fn lsp_subscribe(window: WebviewWindow, state: State<'_, LspManager>, channel: Channel<LspEvent>) {
     lock(&state.channels).insert(window.label().into(), channel);
+    state.renames.forget(window.label());
     if let Some(lsp) = lock(&state.windows).get(window.label()).cloned() {
         for tracked in lock(&lsp.sessions).values() { tracked.session.take_over(); tracked.session.reset_delivery(); }
     }
@@ -566,6 +569,78 @@ pub(crate) async fn lsp_code_action(window: WebviewWindow, state: State<'_, LspM
     run_provider(window, state, session, uri, ProviderKind::CodeAction, params).await
 }
 
+#[tauri::command]
+pub(crate) async fn lsp_prepare_rename(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, line: u32, character: u32)
+    -> Result<ProviderReply, String> {
+    run_provider(window, state, session, uri, ProviderKind::PrepareRename, at(line, character)).await
+}
+
+/// A rename asked for at a use of an import, asked again at the declaration,
+/// so it reaches the whole project. The first answer stands where the name is
+/// not the declared one, or renaming the declaration would not reach that use.
+pub(super) fn from_declaration(session: &Session, answer: Value, uri: &str, (line, character): (u32, u32), old: &str, new: &str) -> Value {
+    if !super::rename::only_aliases(&answer, old, new) { return answer; }
+    let mut here = at(line, character);
+    here["textDocument"] = json!({ "uri": uri });
+    let found = session.follow_up(ProviderKind::Definition, here).unwrap_or_default();
+    for place in found.as_array().into_iter().flatten() {
+        let mut there = json!({ "textDocument": { "uri": place["uri"] }, "position": place["range"]["start"] });
+        if session.follow_up(ProviderKind::PrepareRename, there.clone()).is_none_or(|v| v["placeholder"] != old) { continue; }
+        there["newName"] = json!(new);
+        if let Some(whole) = session.follow_up(ProviderKind::Rename, there).filter(|whole| super::rename::reaches(whole, uri, line, character)) { return whole; }
+    }
+    answer
+}
+
+/// Ask for a rename and check every file it would change. Writes nothing: the
+/// reply is what to show the user, and a ticket for `lsp_rename_write`.
+/// `tabs` are the files this window has open.
+#[tauri::command]
+pub(crate) async fn lsp_rename(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, line: u32, character: u32,
+    old_name: String, new_name: String, tabs: Vec<String>) -> Result<ProviderReply, String> {
+    let label = window.label().to_string();
+    let app = window.app_handle().clone();
+    let root = crate::open_solutions::root_of(&label).ok_or("No solution is open")?;
+    let server = state.session(&label, session)?;
+    let mut params = at(line, character);
+    params["newName"] = json!(new_name);
+    let (epoch, uri, answer) = match run_provider(window, state.clone(), session, uri, ProviderKind::Rename, params).await? {
+        ProviderReply::Result { epoch, uri, value } => (epoch, uri, value),
+        other => return Ok(other),
+    };
+    let refused = |message: String| Ok(ProviderReply::Error { code: 0, message });
+    let own = label.clone();
+    let asked = uri.clone();
+    let planned = tauri::async_runtime::spawn_blocking(move || -> Result<_, String> {
+        let answer = from_declaration(&server, answer, &asked, (line, character), &old_name, &new_name);
+        let (files, changes) = super::rename::plan(&answer, &old_name, &new_name, &root, &tabs)?;
+        let notes = super::rename::notes(&answer, &old_name, &new_name);
+        let paths: Vec<PathBuf> = files.iter().map(|f| PathBuf::from(&f.path)).collect();
+        match crate::commands::linked_windows::unsaved_elsewhere(&app, &own, &paths) { Some(why) => Err(why), None => Ok((files, changes, notes)) }
+    }).await.map_err(|e| e.to_string())?;
+    match planned {
+        Err(why) => refused(why),
+        Ok((files, changes, notes)) => {
+            let ticket = state.renames.planned(&label, changes);
+            Ok(ProviderReply::Result { epoch, uri, value: serde_json::to_value(super::rename::Plan { ticket, files, notes }).map_err(|e| e.to_string())? })
+        }
+    }
+}
+
+/// Write a plan's unopened files, or put an applied rename's back: all or none.
+#[tauri::command]
+pub(crate) async fn lsp_rename_write(window: WebviewWindow, state: State<'_, LspManager>, ticket: u64, revert: bool) -> Result<(), String> {
+    let label = window.label().to_string();
+    let root = crate::open_solutions::root_of(&label).ok_or("No solution is open")?;
+    let (renames, watch) = (state.renames.clone(), state.watch.clone());
+    let app = window.app_handle().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(why) = crate::commands::linked_windows::unsaved_elsewhere(&app, &label, &renames.paths(&label, ticket, revert)) { return Err(why); }
+        for path in renames.write(&label, ticket, revert, &root)? { watch.touched(&path); }
+        Ok(())
+    }).await.map_err(|e| e.to_string())?
+}
+
 /// `trigger_kind` is the LSP value (1 invoked, 2 trigger character, 3 re-trigger for an incomplete list).
 #[tauri::command]
 pub(crate) async fn lsp_completion(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, line: u32, character: u32,
@@ -773,14 +848,12 @@ pub(crate) fn lsp_close_solution(window: WebviewWindow, state: State<'_, LspMana
 /// call `lsp_close_solution`: stop its sessions through the normal stop path. The window's channel is kept, as a
 /// visible window stays subscribed. Never waits for a server.
 pub(crate) fn stop_window_sessions(app: &tauri::AppHandle, label: &str) {
-    use tauri::Manager;
     app.state::<LspManager>().close_window_solution(label);
 }
 
 /// Window close hook (native event loop), and any path that destroys a window without `CloseRequested`: never
 /// waits for a server.
 pub(crate) fn close_window(app: &tauri::AppHandle, label: &str) {
-    use tauri::Manager;
     let state = app.state::<LspManager>();
     state.close_window_solution(label);
     lock(&state.channels).remove(label);
@@ -879,7 +952,7 @@ mod tests {
         args.push(format!("--compile-commands-dir={database}"));
         super::super::adapter::ServerContext { implementation: super::super::adapter::ToolRef { path: program, version: "fake".into() }, args,
             root: std::env::temp_dir(), projects: vec![], init_options: json!({}), settings: None, env, lsp_language_id: "cpp", section: "clangd",
-            experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, quick_fixes: false, diagnostic_notes: vec![], watch: None }
+            experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None }
     }
 
     fn attach(window: &WindowLsp, project: &str, context: super::super::adapter::ServerContext) -> (u64, Vec<u64>) {

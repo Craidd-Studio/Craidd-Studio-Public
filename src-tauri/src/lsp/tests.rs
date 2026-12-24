@@ -22,7 +22,7 @@ fn spec(script: &str) -> LaunchSpec {
     let (program, args, env) = fake_server::command(script);
     LaunchSpec { program, args, env, cwd: std::env::temp_dir(), root_uri: "file:///ws".into(), workspace_name: "ws".into(),
         init_options: json!({"cargo": {"targetDir": true}}), configuration: json!({"rust-analyzer": {"cargo": {"targetDir": true}}}),
-        lazy_additional_edits: false, quick_fixes: false, experimental: json!({}), reload_method: Some("rust-analyzer/reloadWorkspace".into()) }
+        lazy_additional_edits: false, edits_code: false, experimental: json!({}), reload_method: Some("rust-analyzer/reloadWorkspace".into()) }
 }
 
 fn start(script: &str) -> Session { Session::start(spec(script), limits(), 1) }
@@ -151,7 +151,7 @@ fn stage_4_rust_analyzer_and_clangd_settings_replies_are_unchanged() {
     let context = |section: &'static str, init_options: Value| ServerContext {
         implementation: ToolRef { path: "/s".into(), version: "1".into() }, args: vec![], root: "/ws".into(), projects: vec![], init_options,
         settings: None, env: vec![], lsp_language_id: "x", section, experimental: Value::Null, reload_method: None, manifests: None,
-        notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, quick_fixes: false, diagnostic_notes: vec![], watch: None };
+        notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None };
     assert_eq!(reply(context("rust-analyzer", super::rust_adapter::default_init_options()), "rust-analyzer+rust-analyzer.cargo+typescript+*"), RUST_REPLY);
     assert_eq!(reply(context("clangd", json!({})), "clangd+rust-analyzer+*"), r#"reply {"id":3001,"jsonrpc":"2.0","result":[{},null,{"clangd":{}}]}"#);
 }
@@ -308,7 +308,7 @@ fn every_terminal_cause_leaves_the_same_invariants() {
 fn context(script: &str, root: &str) -> ServerContext {
     let (program, args, env) = fake_server::command(script);
     ServerContext { implementation: ToolRef { path: program, version: "fake".into() }, args, root: root.into(),
-        projects: vec![], init_options: json!({}), settings: None, env, lsp_language_id: "rust", section: "rust-analyzer", experimental: json!({}), reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, quick_fixes: false, diagnostic_notes: vec![], watch: None }
+        projects: vec![], init_options: json!({}), settings: None, env, lsp_language_id: "rust", section: "rust-analyzer", experimental: json!({}), reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None }
 }
 
 #[test]
@@ -1314,7 +1314,7 @@ fn stage_2_a_server_with_no_reload_or_status_hook_never_receives_one() {
     let spec = context.own_launch_spec();
     assert_eq!(spec.configuration, json!({ "clangd": {} }), "its own workspace/configuration section");
     assert_eq!(spec.reload_method, None);
-    let caps = super::caps::client_capabilities(spec.lazy_additional_edits, spec.quick_fixes, &spec.experimental);
+    let caps = super::caps::client_capabilities(spec.lazy_additional_edits, spec.edits_code, &spec.experimental);
     assert!(caps.get("experimental").is_none(), "no serverStatus request is offered");
     let session = Session::start(spec, limits(), 1);
     assert!(session.wait_until(WAIT, |s| s.phase == Phase::Ready));
@@ -1471,6 +1471,21 @@ fn real_typescript_smoke() {
     let Outcome::Result(fixes) = request.wait(long) else { panic!("no fixes for {range}") };
     let fix = fixes.as_array().and_then(|f| f.iter().find(|f| f["title"] == "Implement interface 'Area'")).unwrap_or_else(|| panic!("{fixes}"));
     assert!(fix["edit"]["changes"][&fixable].as_array().is_some_and(|e| !e.is_empty()) && fix.get("command").is_none(), "{fix}");
+    // Rename reaches the unopened file; a built-in is refused with the reason.
+    let rename = |kind: ProviderKind, line: u32, character: u32| {
+        let (request, _) = session.begin_provider(kind, &uri, json!({ "position": { "line": line, "character": character }, "newName": "sum" })).unwrap();
+        request.wait(long)
+    };
+    assert!(matches!(rename(ProviderKind::PrepareRename, 1, 23), Outcome::Result(v) if v["placeholder"] == "add"));
+    let Outcome::Result(answer) = rename(ProviderKind::Rename, 1, 23) else { panic!("no rename") };
+    assert!(super::rename::only_aliases(&answer, "add", "sum"), "asked at a use, the server stops at the import: {answer}");
+    let answer = super::commands::from_declaration(&session, answer, &uri, (1, 23), "add", "sum");
+    let (files, changes) = super::rename::plan(&answer, "add", "sum", &dir, &[dir.join("src/main.ts").display().to_string()]).unwrap();
+    assert_eq!(files.iter().map(|f| (f.name.as_str(), f.count, f.tab.is_some())).collect::<Vec<_>>(), [("src/main.ts", 3, true), ("src/util.ts", 1, false)]);
+    assert!(String::from_utf8_lossy(&changes[0].to).starts_with("export function sum(a: number"));
+    session.change_document(&uri, session.document(&uri).unwrap().epoch, vec![json!({ "text": "const n = [1].map(String);\n" })]).unwrap();
+    assert!(matches!(rename(ProviderKind::PrepareRename, 0, 15), Outcome::Error { message, .. } if message.contains("standard TypeScript library")));
+    session.change_document(&uri, session.document(&uri).unwrap().epoch, vec![json!({ "text": main })]).unwrap();
     // Another program changes an unopened file; only the watcher can tell the server.
     let refreshes = session.status().refresh;
     std::fs::write(dir.join("src/util.ts"), "export function add(a: number, b: number): string { return String(a + b); }\n").unwrap();

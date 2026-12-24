@@ -65,8 +65,8 @@ pub(crate) struct ServerContext {
     /// still gain edits from a resolve, so Craidd applies it as one set.
     /// `None`: any item with `data` can.
     pub owned_accept_key: Option<&'static str>,
-    /// Offer this server's quick fixes.
-    pub quick_fixes: bool,
+    /// Offer this server's quick fixes and its rename.
+    pub edits_code: bool,
     /// Text added to this server's diagnostics, by code.
     pub diagnostic_notes: Vec<DiagnosticNote>,
     /// The files Craidd watches for a server that does not watch them itself.
@@ -202,7 +202,7 @@ impl ServerContext {
             init_options: self.init_options.clone(),
             // F3 (DA-15): Craidd owns completion acceptance, so lazy additionalTextEdits are declared and resolved by Craidd.
             lazy_additional_edits: true,
-            quick_fixes: self.quick_fixes,
+            edits_code: self.edits_code,
             experimental: self.experimental.clone(),
             reload_method: self.reload_method.map(String::from),
         }
@@ -216,7 +216,7 @@ mod tests {
 
     fn context(path: &str, version: &str, root: &str, options: Value) -> ServerContext {
         ServerContext { implementation: ToolRef { path: path.into(), version: version.into() }, args: vec![], root: root.into(),
-            projects: vec![], init_options: options, settings: None, env: vec![], lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, quick_fixes: false, diagnostic_notes: vec![], watch: None }
+            projects: vec![], init_options: options, settings: None, env: vec![], lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None }
     }
 
     #[test]

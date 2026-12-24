@@ -64,6 +64,8 @@ async function fresh() {
   const completionAccept = await load("../src/lib/lsp/completionAccept.ts", { "./completion.ts": completion });
   const codeActions = await load("../src/lib/lsp/codeActions.ts", { "./protocol.ts": protocol });
   const hover = await load("../src/lib/lsp/hover.ts", { "./protocol.ts": protocol });
+  const rename = await load("../src/lib/lsp/rename.ts", {});
+  const renameStore = await load("../src/store/renameStore.ts", { zustand: liveZustand });
   const languages = await load("../src/lib/languages.ts", {});
   const ownBuild = buildFor(instance);
   const signatureHelp = await load("../src/lib/lsp/signatureHelp.ts", {});
@@ -73,7 +75,7 @@ async function fresh() {
   const bridge = await load("../src/lib/lsp/bridge.ts", {
     "../../types/project": types, "@tauri-apps/api/core": core, "../../store/solutionStore": solution, "../../store/splitStore": split,
     "../../store/lspStore": store, "../languages": languages, "./documents": documents, "./diagnostics": diagnostics,
-    "./pulls": pulls, "./protocol": protocol, "./metrics": metrics, "./launch": launch, "./requests.ts": requests, "./providers.ts": providersMod, "./codeActions.ts": codeActions, "./hover.ts": hover, "./symbols.ts": symbols, "./navigation.ts": navigation, "./completion.ts": completion, "./completionAccept.ts": completionAccept,
+    "./pulls": pulls, "./protocol": protocol, "./metrics": metrics, "./launch": launch, "./requests.ts": requests, "./providers.ts": providersMod, "./codeActions.ts": codeActions, "./hover.ts": hover, "./rename.ts": rename, "../../store/renameStore": renameStore, "./symbols.ts": symbols, "./navigation.ts": navigation, "./completion.ts": completion, "./completionAccept.ts": completionAccept,
     "./signatureHelp.ts": signatureHelp, "./buildSlots.ts": buildSlots, "../../store/buildStore": ownBuild,
   });
   const boundary = await load("../src/components/layout/ChipBoundary.tsx", {});
@@ -273,10 +275,10 @@ test("closing the solution clears the ended sessions' Monaco markers on every mo
     getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" };
   const noop = () => ({ dispose() {} });
   const monaco = {
-    editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, registerCommand: noop,
+    editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, addEditorAction: noop, registerCommand: noop,
       setModelMarkers: (m, owner, markers) => set.push([owner, markers.length]) },
     languages: new Proxy({}, { get: () => noop }),
-    Uri: { parse: (text) => ({ toString: () => text }) },
+    Uri: { parse: (text) => ({ toString: () => text }) }, KeyCode: {},
   };
   env.bridge.attachMonaco(monaco);
   env.deliver({ session: 1, batch: { status: status("ready", 3), events: [], logs: [], droppedLogs: 0 } });
@@ -308,9 +310,9 @@ test("Save As: the old path's model loses the markers the store cleared, though 
   const models = new Map([[FILE, makeModel(FILE)], [COPY, makeModel(COPY)]]);
   const monaco = {
     editor: { getModels: () => [...models.values()], getModel: (uri) => models.get(uri.toString()) ?? null, onDidCreateModel: noop,
-      registerEditorOpener: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([m.path, owner, markers.length]) },
+      registerEditorOpener: noop, addEditorAction: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([m.path, owner, markers.length]) },
     languages: new Proxy({}, { get: () => noop }),
-    Uri: { parse: (text) => ({ toString: () => text }) },
+    Uri: { parse: (text) => ({ toString: () => text }) }, KeyCode: {},
   };
   env.bridge.attachMonaco(monaco);
   env.deliver({ session: 1, batch: { status: status("ready", 3), events: [], logs: [], droppedLogs: 0 } });
@@ -342,9 +344,9 @@ test("close then reopen: a closed tab's model follows the store, and the reopene
     getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" };
   const monaco = {
     editor: { getModels: () => [model], getModel: (uri) => uri.toString() === FILE ? model : null, onDidCreateModel: noop,
-      registerEditorOpener: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([owner, markers.length]) },
+      registerEditorOpener: noop, addEditorAction: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([owner, markers.length]) },
     languages: new Proxy({}, { get: () => noop }),
-    Uri: { parse: (text) => ({ toString: () => text }) },
+    Uri: { parse: (text) => ({ toString: () => text }) }, KeyCode: {},
   };
   env.bridge.attachMonaco(monaco);
   env.deliver({ session: 1, batch: { status: status("ready", 3), events: [], logs: [], droppedLogs: 0 } });
@@ -407,10 +409,10 @@ test("a provisional session's markers carry a provisional source; severity stays
   const model = { uri: { toString: () => FILE }, isDisposed: () => false, onDidChangeContent: noop, onWillDispose: noop,
     getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" };
   env.bridge.attachMonaco({
-    editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, registerCommand: noop,
+    editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, addEditorAction: noop, registerCommand: noop,
       setModelMarkers: (m, owner, list) => markers.push(...list) },
     languages: new Proxy({}, { get: () => noop }),
-    Uri: { parse: (text) => ({ toString: () => text }) },
+    Uri: { parse: (text) => ({ toString: () => text }) }, KeyCode: {},
   });
   const error = { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 9 } }, severity: 1, message: "'shared.h' file not found", source: "clang" };
   env.deliver({ session: 1, batch: { status: null, events: [{ kind: "diagnostics", uri: `file://${FILE}`, version: 1, diagnostics: [error] }], logs: [], droppedLogs: 0 } });

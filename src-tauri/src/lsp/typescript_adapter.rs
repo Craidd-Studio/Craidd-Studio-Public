@@ -228,7 +228,7 @@ impl LanguageAdapter for TypeScriptAdapter {
             provisional: not_installed(&project.folder, solution),
             // Every completion item carries `data`; only these can still gain edits.
             owned_accept_key: Some("autoImport"),
-            quick_fixes: true,
+            edits_code: true,
             diagnostic_notes,
             watch: Some(WATCH),
         })

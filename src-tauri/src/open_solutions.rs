@@ -31,6 +31,9 @@ pub(crate) fn register(label: &str, root: Option<&Path>) {
 
 pub(crate) fn closed(label: &str) { open().remove(label); }
 
+/// The solution folder this window has open.
+pub(crate) fn root_of(label: &str) -> Option<PathBuf> { open().get(label).and_then(|w| w.noted.clone().or_else(|| w.registered.clone())) }
+
 pub(crate) fn roots() -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = open().values().flat_map(|w| [&w.registered, &w.noted]).flatten().cloned().collect();
     roots.sort();

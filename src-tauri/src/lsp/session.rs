@@ -88,7 +88,7 @@ pub(crate) struct LaunchSpec {
     pub configuration: Value,
     pub lazy_additional_edits: bool,
     /// Whether this server's quick fixes are offered.
-    pub quick_fixes: bool,
+    pub edits_code: bool,
     /// Client `experimental` capabilities, declared by the adapter.
     pub experimental: Value,
     /// The adapter's workspace-reload request, if its server has one.
@@ -388,7 +388,7 @@ impl Session {
             "clientInfo": { "name": "Craidd Studio", "version": env!("CARGO_PKG_VERSION") },
             "rootUri": spec.root_uri,
             "workspaceFolders": folders,
-            "capabilities": caps::client_capabilities(spec.lazy_additional_edits, spec.quick_fixes, &spec.experimental),
+            "capabilities": caps::client_capabilities(spec.lazy_additional_edits, spec.edits_code, &spec.experimental),
             "initializationOptions": spec.init_options,
             "trace": "off",
         });
@@ -407,7 +407,8 @@ impl Session {
             Ok(Outcome::Result(result)) => match caps::validate(&result) {
                 Err(reason) => { self.terminate(Phase::Failed, &format!("invalid initialize result: {reason}")); }
                 Ok(mut negotiated) => {
-                    negotiated.code_action &= spec.quick_fixes;
+                    negotiated.code_action &= spec.edits_code;
+                    negotiated.rename &= spec.edits_code;
                     if self.notify_in("initialized", json!({}), &[Phase::Initializing]).is_err() {
                         if lock(&self.0.status).phase == Phase::Initializing {
                             self.terminate(Phase::Failed, "could not send initialized");
@@ -878,6 +879,17 @@ impl Session {
         })?;
         lock(&self.0.providers).insert(key, request.id);
         Ok((request, epoch))
+    }
+
+    /// One more question on behalf of a provider request, about a file that need not be open. No answer is `None`.
+    pub(crate) fn follow_up(&self, kind: ProviderKind, params: Value) -> Option<Value> {
+        let request = self.begin_request(kind.method(), params).ok()?;
+        let id = request.id;
+        match request.wait(kind.timeout()) {
+            Outcome::Result(value) => Some(value),
+            Outcome::NoResult => { self.cancel(id); None }
+            _ => None,
+        }
     }
 
     /// Remember the files a reply pointed at (canonicalised), so an unowned one can be read once and only once the server named it.

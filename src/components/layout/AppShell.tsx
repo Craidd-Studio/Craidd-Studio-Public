@@ -16,6 +16,7 @@ import AncestorSolutionDialog from "../dialogs/AncestorSolutionDialog";
 import PreferencesDialog from "../preferences/PreferencesDialog";
 import DeletedFileDialog from "../dialogs/DeletedFileDialog";
 import SaveConflictDialog from "../dialogs/SaveConflictDialog";
+import RenameSymbol from "../dialogs/RenameSymbol";
 import CriticalWorkspaceBanner from "./CriticalWorkspaceBanner";
 import EnvironmentNotice from "./EnvironmentNotice";
 import NewProjectDialog from "../dialogs/NewProjectDialog";
@@ -342,6 +343,7 @@ export default function AppShell({ startProjectDialog = false, onCloseStartProje
       <AncestorSolutionDialog />
       <SaveSessionDialog />
       <SessionNotice />
+      <RenameSymbol />
       {prefsOpen && <PreferencesDialog initialArea={prefsArea} initialLanguage={prefsLanguage} onClose={() => setPrefsOpen(false)} />}
       {pendingSave?.kind === "deleted" && (
         <DeletedFileDialog
