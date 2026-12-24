@@ -14,6 +14,12 @@ export async function showView(app, label) {
   await app.wd.click(await app.wd.find(`//nav[@aria-label="Metric analysis views"]//button[normalize-space()=${JSON.stringify(label)}]`));
 }
 
+/** Each file of an import keeps its own view. The list scrolls inside a short pane, so bring the file into view first. */
+export async function selectFile(app, name) {
+  await app.wd.execute('[...document.querySelectorAll(".analysis-source")].find(b=>b.querySelector("strong")?.textContent.trim()===arguments[0]).scrollIntoView({block:"center"})', [name]);
+  await app.wd.click(await app.wd.find(`//button[contains(@class,"analysis-source")][strong[normalize-space()=${JSON.stringify(name)}]]`));
+}
+
 /** Paths are shown under the empty view, and under File details once a source is open. */
 export async function openPaths(app) {
   const visible = 'return !!document.querySelector(".metric-paths")';

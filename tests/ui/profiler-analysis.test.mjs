@@ -8,12 +8,11 @@ import {join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {launch,openSolution,ROOT,APP,processIdentity,switchToLabel} from './lib/harness.mjs';
 import {showProfiler} from './lib/profiler.mjs';
-import {sourceId,openPaths,showView,applyInterpretation} from './lib/metrics.mjs';
+import {sourceId,openPaths,showView,selectFile,applyInterpretation} from './lib/metrics.mjs';
 const enabled=process.env.CRAIDD_TEST_PROFILER_ANALYSIS==='1';
 async function button(app,label){await app.wd.execute('const b=[...document.querySelectorAll("button")].find(b=>b.textContent.trim()===arguments[0]);if(!b)throw Error("Button absent: "+arguments[0]);b.scrollIntoView({block:"nearest"});',[label]);await app.wd.click(await app.wd.find(`//button[normalize-space()=${JSON.stringify(label)}]`));}
 async function value(app,label,text){await app.wd.execute('const el=document.querySelector(`[aria-label="${arguments[0]}"]`),p=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,"value").set.call(el,String(arguments[1]));el.dispatchEvent(new Event("input",{bubbles:true}));',[label,text]);}
 async function choose(app,label,text){await app.wd.execute('const el=document.querySelector(`[aria-label="${arguments[0]}"]`);el.value=String(arguments[1]);el.dispatchEvent(new Event("change",{bubbles:true}));',[label,text]);}
-async function file(app,name){await app.wd.execute('[...document.querySelectorAll(".analysis-source")].find(b=>b.querySelector("strong")?.textContent.trim()===arguments[0]).scrollIntoView({block:"center"})',[name]);await app.wd.click(await app.wd.find(`//button[contains(@class,'analysis-source')][strong[normalize-space()=${JSON.stringify(name)}]]`));}
 async function condition(app,name,script){return app.waitFor(name,async()=>({done:await app.wd.execute(script)}),90000);}
 
 test('Profiler chart-first metrics and real timed perf controls',{skip:!enabled,timeout:240000},async t=>{
@@ -31,10 +30,10 @@ test('Profiler chart-first metrics and real timed perf controls',{skip:!enabled,
  assert.deepEqual((await action({op:'status'})).tables[0].columns.map(c=>c.unit),['s','ms','ms','ms','ms','us','kb_s']);
  await app.screenshot('01-metric-chart');
  await showView(app,'Columns…');await button(app,'Stage join rule');await applyInterpretation(app);await app.waitFor('join applied',async()=>({done:(await action({op:'status'})).joins.length===1}));
- await file(app,'run-sections.csv');await showView(app,'Columns…');await condition(app,'companion selected','return !!document.querySelector("[aria-label=\\\"Unit recv\\\"]")');
+ await selectFile(app,'run-sections.csv');await showView(app,'Columns…');await condition(app,'companion selected','return !!document.querySelector("[aria-label=\\\"Unit recv\\\"]")');
  await value(app,'Metric bulk unit','ms');await choose(app,'Metric bulk meaning','window statistic');await button(app,'Apply bulk interpretation');
  await app.waitFor('bulk saved',async()=>({done:(await action({op:'status'})).tables[1].columns[1].unit==='ms'}));
- await file(app,'run.csv');await showView(app,'Largest values');await choose(app,'Metric series',3);await button(app,'Find worst windows / largest values');
+ await selectFile(app,'run.csv');await showView(app,'Largest values');await choose(app,'Metric series',3);await button(app,'Find worst windows / largest values');
  await condition(app,'ranked elapsed value','return document.querySelector("[aria-label=\\\"Worst metric windows\\\"] tbody tr")?.innerText.includes("2.25")');
  await button(app,'Row 3');await condition(app,'joined inspection','return document.querySelector("[aria-label=\\\"Inspected metric row\\\"]")?.innerText.includes("run-sections.csv · joined")');
  const inspected=await app.wd.execute('return document.querySelector("[aria-label=\\\"Inspected metric row\\\"]").innerText');assert.ok(inspected.includes('60'));await app.screenshot('02-ranked-joined-row');
