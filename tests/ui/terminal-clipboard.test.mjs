@@ -116,11 +116,13 @@ test("middle click pastes the PRIMARY selection", { timeout: 90000, skip }, asyn
   await wait(/one-2[\s\S]*two-4/);
 
   // A program that tracks the mouse receives the click instead of a paste.
+  // Bash by name: /bin/sh is dash on Debian, Ubuntu and Mint, and its read has no -s or -d.
+  // Mode 1006, as Vim asks for: the release ends in "m". got-6 is never part of the typed line.
   await select({ primary: "#PRIM2" });
-  await w.keys(..."printf '\\033[?1000h'; read -rsn6 _; printf '\\033[?1000l'; echo tracked", "\uE007");
+  await w.keys(..."printf '\\033[?1000;1006h'; bash -c 'read -rsd m _'; printf '\\033[?1000;1006l'; echo got-$((3+3))", "\uE007");
   await settle();
   await middleClick();
-  await wait(/tracked\s*\n/);
+  await wait(/got-6/);
   await settle();
   assert.doesNotMatch(await screen(), /PRIM2/);
   await select({ primary: null });

@@ -30,8 +30,6 @@
     "test:metrics": "cargo test --offline --manifest-path workspaces/profiling-metrics/Cargo.toml",
     "test:ui:metrics": "CRAIDD_TEST_METRICS=1 node --test tests/ui/metric-import.test.mjs",
     "test:ui:metric-ux": "CRAIDD_TEST_METRICS=1 node --test tests/ui/metric-ux.test.mjs",
-    "test:ui:build": "tauri build --debug --no-bundle",
-    "test:ui": "node --test --test-concurrency=1 tests/ui/*.test.mjs",
     "test:ui:profiling": "CRAIDD_TEST_UNITY=1 node --test --test-concurrency=1 tests/ui/profiler-icons.test.mjs tests/ui/unity-profiling.test.mjs tests/ui/unity-scopes.test.mjs tests/ui/unity-recovery.test.mjs tests/ui/unity-overlay.test.mjs tests/ui/unity-review-regressions.test.mjs",
     "test:ui:profiling:long": "CRAIDD_TEST_LONG=1 npm run test:ui:profiling",
     "test:profiler-workspace": "node tests/profilerWorkspace.test.mjs",
@@ -39,6 +37,7 @@
     "test:ui:metric-release": "CRAIDD_TEST_METRIC_RELEASE=1 node --test --test-concurrency=1 tests/ui/metric-release-acceptance.test.mjs",
     "test:ui:metric-editor": "CRAIDD_TEST_METRIC_EDITOR=1 node --test tests/ui/metric-editor-quality.test.mjs",
     "test:ui:perf-leaf": "CRAIDD_TEST_PERF_LEAF=1 node --test tests/ui/perf-leaf-coverage.test.mjs",
+    "test:ui:side-view": "CRAIDD_TEST_SIDE_VIEW=1 node --test --test-concurrency=1 tests/ui/lsp-side-view.test.mjs",
     "test:ui:perf-symbols": "CRAIDD_TEST_PERF_SYMBOLS=1 node --test tests/ui/perf-symbol-locations.test.mjs",
     "test:project-wizard": "node tests/projectWizard.test.mjs",
     "test:ui:project-wizard": "CRAIDD_TEST_PROJECT_WIZARD=1 node --test tests/ui/project-wizard-steps.test.mjs"

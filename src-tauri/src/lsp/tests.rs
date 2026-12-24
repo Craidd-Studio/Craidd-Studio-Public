@@ -487,6 +487,9 @@ fn a_forced_writer_overflow_desyncs_then_resyncs_to_the_model_text_exactly_once(
     let mut model = String::new();
     let mut epoch = open.epoch;
     let mut desynced = false;
+    // Read before anything can be refused: on a busy machine the queue can overflow because our own writer thread is
+    // late, not because the pipe is full. It then drains at once, and a count read later already includes the signal.
+    let room = session.status().writer_room;
     for n in 0..400 {
         let piece = format!("{n:04}{}\n", "x".repeat(4096));
         let at = model.lines().count();
@@ -503,7 +506,6 @@ fn a_forced_writer_overflow_desyncs_then_resyncs_to_the_model_text_exactly_once(
     assert!(matches!(flagged.sync, super::documents::DocState::Desynced { changed: true, .. }));
     assert!(session.begin_pull(DOC, None).is_err(), "requests on a desynced document fail fast");
     assert!(session.wait_until(WAIT, |s| s.unresponsive), "the bound reports Unresponsive while the server is not reading");
-    let room = session.status().writer_room;
     assert!(session.wait_until(WAIT, |s| s.writer_room > room), "the drain is signalled as an event");
     let synced = session.resync_document(DOC, &model).unwrap();
     assert_eq!(synced.sync, super::documents::DocState::Synced);

@@ -36,7 +36,8 @@ const solution = url(`import {create} from ${JSON.stringify(zustand)};
 export const useSolution=create(()=>({solution:{name:'fx'},clnPath:'/lab/fx/fx.cln',rootPath:'/lab/fx',
   tabs:[{kind:"file",id:${JSON.stringify(FILE)},fileId:${JSON.stringify(FILE)},name:'main.rs',language:'rust',content:'fn main() {}',originalContent:'fn main() {}'}],
   activeFileId:${JSON.stringify(FILE)}}));`);
-const split = url(`import {create} from ${JSON.stringify(zustand)}; export const useSplit=create(()=>({sideFileId:null}));`);
+// One per bridge instance, as for the build store below: each instance subscribes to it.
+const splitFor = (n) => url(`// instance ${n}\nimport {create} from ${JSON.stringify(zustand)}; export const useSplit=create(()=>({sideFileId:null}));`);
 // Server rendering reads a store's initial-state snapshot; this `create` makes it the live state.
 const liveZustand = url(`import {createStore} from ${JSON.stringify(import.meta.resolve("zustand/vanilla"))};
 import {useStore} from ${JSON.stringify(zustand)};
@@ -67,7 +68,7 @@ async function fresh() {
   const rename = await load("../src/lib/lsp/rename.ts", {});
   const renameStore = await load("../src/store/renameStore.ts", { zustand: liveZustand });
   const languages = await load("../src/lib/languages.ts", {});
-  const ownBuild = buildFor(instance);
+  const ownBuild = buildFor(instance), split = splitFor(instance);
   const signatureHelp = await load("../src/lib/lsp/signatureHelp.ts", {});
   const buildSlots = await load("../src/lib/lsp/buildSlots.ts", {});
   const store = await load("../src/store/lspStore.ts", { zustand: liveZustand });
@@ -84,7 +85,7 @@ async function fresh() {
     "../../store/solutionStore": solution, "../../store/preferencesStore": prefs, "../../store/buildStore": ownBuild,
     "../../store/lspStore": store, "../../lib/lsp/bridge": bridge, "./ChipBoundary": boundary,
   });
-  return { bridge: await import(bridge), lsp: await import(store), StatusBar: (await import(statusBar)).default, build: await import(ownBuild) };
+  return { bridge: await import(bridge), lsp: await import(store), StatusBar: (await import(statusBar)).default, build: await import(ownBuild), split: await import(split) };
 }
 
 const status = (phase, revision) => ({ generation: 1, phase, terminalReason: null, caps: null, resync: [], refresh: 0, writerRoom: 0,
@@ -520,17 +521,15 @@ test("Monaco speaks for a document only when it has no server and none is on its
   const { lsp } = await fresh();
   const phase = (p) => ({ enabled: true, decided: true, docs: { f: { kind: "bound", session: 1, alias: null, state: "open" } }, sessions: { 1: { status: { phase: p } } } });
   const doc = (kind) => ({ ...phase("ready"), docs: kind ? { f: { kind, reason: "" } } : {} });
-  const active = { fileId: "f", besideOnly: false }, beside = { fileId: "f", besideOnly: true };
-  const says = (state, tab = active, solution = true) => lsp.monacoAnswers(state, tab, solution);
+  const says = (state, file = "f", solution = true) => lsp.monacoAnswers(state, file, solution);
   for (const p of ["spawning", "initializing", "ready", "shuttingDown"]) assert.equal(says(phase(p)), false, p);
   for (const p of ["exited", "crashed", "failed"]) assert.equal(says(phase(p)), true, p);
   for (const kind of ["unavailable", "notRouted", "none", "symlinked", "ended"]) assert.equal(says(doc(kind)), true, kind);
   assert.equal(says(doc("waiting")), false);
   assert.equal(says(doc(null)), false, "about to attach, or left before it did");
-  assert.equal(says(doc(null), beside), true, "open only in the side editor: it never attaches");
   assert.equal(says({ ...doc(null), decided: false }), false, "startup has not settled it yet");
   assert.equal(says({ ...doc(null), enabled: false }), true, "CRAIDD_LSP=0");
-  assert.equal(says(doc(null), active, false), true, "no solution, no servers");
+  assert.equal(says(doc(null), "f", false), true, "no solution, no servers");
   assert.equal(says(doc("waiting"), null), true, "a diff belongs to no tab");
 });
 
@@ -540,4 +539,55 @@ test("without its server a TypeScript document says it is limited to open files;
   for (const file of ["/a.rs", "/a.json", "/ts", "/a.css"]) assert.equal(lsp.hasMonacoFallback(file), false, file);
   const source = await readFile(new URL("../src/components/layout/StatusBar.tsx", import.meta.url), "utf8");
   assert.match(source, /language server unavailable\{limited\}/);
+});
+
+test("a file only in the side view attaches too, and leaves its server when the side view closes", async () => {
+  const env = await started();
+  env.release(reply(status("ready", 1)));
+  await settle();
+  const { useSolution } = await import(solution);
+  const { useSplit } = env.split;
+  const docs = () => env.lsp.useLsp.getState().docs;
+  const side = "/lab/fx/src/side.rs";
+  const original = useSolution.getState().tabs;
+  const show = (extra) => useSolution.setState({ tabs: [...original, { kind: "file", id: side, fileId: side, name: "side.rs", language: "rust", content: "", originalContent: "", ...extra }] });
+  const wait = async () => { for (let i = 0; i < 10; i += 1) await settle(); };
+  const attached = [];
+  g.invoke = async (command, args) => { if (command !== "lsp_attach") return null; attached.push(args.file); return { ...reply(status("ready", 1)), uri: `file://${args.file}`, canonical: args.file }; };
+  try {
+    show();
+    useSplit.setState({ sideFileId: side });
+    await wait();
+    assert.deepEqual(attached, [side], "the main view's file is not attached again");
+    assert.equal(docs()[side].kind, "bound");
+    useSplit.setState({ sideFileId: null });
+    assert.equal(side in docs(), false, "released with the side view");
+    assert.equal(docs()[FILE].kind, "bound", "the main view's file stays");
+
+    useSplit.setState({ sideFileId: side });
+    await wait();
+    show({ dirty: true });
+    useSplit.setState({ sideFileId: null });
+    assert.equal(docs()[side].kind, "bound", "unsaved work stays with its server");
+
+    show();
+    useSolution.setState({ activeFileId: side });
+    useSplit.setState({ sideFileId: side });
+    useSolution.setState({ activeFileId: FILE });
+    useSplit.setState({ sideFileId: null });
+    assert.equal(docs()[side].kind, "bound", "a tab the main view has shown stays, like any other tab");
+
+    // Closed while its attach is still on the way: the late reply binds nothing.
+    useSolution.setState({ tabs: original });
+    show();
+    let answer;
+    g.invoke = (command, args) => command === "lsp_attach" ? new Promise((resolve) => { answer = () => resolve({ ...reply(status("ready", 1)), uri: `file://${args.file}`, canonical: args.file }); }) : Promise.resolve(null);
+    useSplit.setState({ sideFileId: side });
+    await wait();
+    assert.equal(docs()[side].kind, "waiting");
+    useSplit.setState({ sideFileId: null });
+    answer();
+    await wait();
+    assert.equal(side in docs(), false);
+  } finally { useSolution.setState({ tabs: original, activeFileId: FILE }); }
 });
