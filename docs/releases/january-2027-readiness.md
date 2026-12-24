@@ -163,8 +163,14 @@ Merged into local `master` on 24 December 2026, each after lead review:
 (`69dbdee`). It passed lead review. It waits for the Tauri window part and an
 independent test (`ed57b715`).
 
-**Known security gap, being fixed:** opening a Rust file can run a `cargo` or
-`rustc` that sits inside the open solution (`07a149b3`).
+**Security, fixed after `7d2ef41`:** opening a Rust file no longer runs a `cargo`
+or `rustc` that sits inside an open solution (`07a149b3`). The five new desktop
+tests fail on the old app and pass on the new one.
+
+**Security, for the operator to decide:** opening a Rust file still runs the
+project's own build scripts, because `rust-analyzer` checks code with
+`cargo check`. The [user guide](../wiki/Language-Intelligence.md) now says so.
+Whether Craidd should ask first is open (`e3b32cd0`).
 
 ## Release gates
 
@@ -225,7 +231,7 @@ Updated 24 December. Blockers are the four in the [verdict](#verdict).
 | `9569c896` | Blocker | Install, upgrade, downgrade and uninstall tests |
 | `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
 | `9f917374` | High | Retest in the VMs what the host could not settle |
-| `07a149b3` | High | Opening a Rust file must not run tools from inside the solution (in progress) |
+| `e3b32cd0` | High, decision | Whether to ask before a project's own build scripts run on opening |
 | `8a634b6d`, `ed57b715` | High | Node and Tauri window debugging (in progress), then its independent test |
 | `124c4c36`, `697ce4d7` | High | Release assets and checksums; pinned tools and a clean build machine. The version tool (`5f78f234`) is done |
 | `14ddabbd` | High | Choose and probe the C# language server |

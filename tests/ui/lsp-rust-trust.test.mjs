@@ -15,7 +15,9 @@ const installed = (name) => process.env.PATH.split(":").map((dir) => join(dir, n
 /** A solution with its own cargo and rustc. They work, and note every run. */
 async function begin(t, name, environment) {
   const base = await mkdtemp(join(tmpdir(), "cui-trust-"));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  let app;
+  // In this order: a build may still be writing here until the app is closed.
+  t.after(async () => { await app?.close(); await rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
   const root = join(base, "lab"), outside = join(base, "outside"), log = join(base, "ran");
   const files = { "Cargo.toml": `[package]\nname = "lab"\nversion = "0.1.0"\nedition = "2021"\n[[bin]]\nname = "lab"\npath = "main.rs"\n`,
     "main.rs": "fn main() {\n    let _text: String = 1;\n}\n",
@@ -24,8 +26,7 @@ async function begin(t, name, environment) {
   for (const [path, text] of Object.entries(files)) { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), text); }
   await mkdir(outside);
   for (const tool of ["cargo", "rustc"]) await chmod(join(root, "tools/bin", tool), 0o755);
-  const app = await launch(name, { environment: await environment({ root, outside }) });
-  t.after(() => app.close());
+  app = await launch(name, { environment: await environment({ root, outside }) });
   await openSolution(app, join(root, "lab.cln"), "lab");
   const ed = editorOf(app);
   await ed.open("main.rs");
