@@ -32,6 +32,8 @@ let rustStop = null;
 let rustStopped = () => {};
 let untilRustStops = new Promise((resolve) => { rustStopped = resolve; });
 let ending = false;
+let rustThreads = [];
+let reminder;
 const asked = new Map(); // Requests on their way through lldb-dap whose answer matters here.
 
 onMessages(process.stdin, (text) => {
@@ -58,9 +60,12 @@ onMessages(lldb.stdout, (text) => {
   if (type === "response") {
     const command = asked.get(message.request_seq);
     asked.delete(message.request_seq);
-    if (command === "threads" && message.success && windows.size) {
-      body.threads = [...(body.threads ?? []), ...[...windows.values()].map(({ id, name }) => ({ id, name }))];
-      return sendText(process.stdout, JSON.stringify(message));
+    if (command === "threads" && message.success) rustThreads = body.threads ?? [];
+    // lldb-dap won't list threads while Rust runs, and a window can pause then: use the last list.
+    if (command === "threads" && windows.size && (message.success || message.message === "notStopped")) {
+      const threads = [...rustThreads, ...[...windows.values()].map(({ id, name }) => ({ id, name }))];
+      const { message: _refusal, ...rest } = message;
+      return sendText(process.stdout, JSON.stringify({ ...rest, success: true, body: { threads } }));
     }
     sendText(process.stdout, text);
     if (command && command !== "threads" && message.success) rustRuns();
@@ -68,6 +73,10 @@ onMessages(lldb.stdout, (text) => {
   }
   if (type === "event" && message.event === "process" && app) void findWindows();
   if (type === "event" && message.event === "stopped") { rustStop = message; rustStopped(); }
+  if (type === "event" && message.event === "thread") {
+    rustThreads = rustThreads.filter(({ id }) => id !== body.threadId);
+    if (body.reason === "started") rustThreads.push({ id: body.threadId, name: `Thread ${body.threadId}` });
+  }
   if (type === "event" && ["exited", "terminated"].includes(message.event)) ending = true;
   sendText(process.stdout, text);
   if (type === "event" && message.event === "continued") rustRuns();
@@ -79,7 +88,8 @@ function rustRuns() {
   rustStop = null;
   untilRustStops = new Promise((resolve) => { rustStopped = resolve; });
   // A Rust step is over in a moment, and its own stop is then the one to show.
-  setTimeout(() => {
+  clearTimeout(reminder);
+  reminder = setTimeout(() => {
     const paused = [...windows.values()].find((window) => window.frames.length);
     if (paused && !rustStop) stoppedAt(paused);
   }, 150);
@@ -138,8 +148,14 @@ async function openWindow(address, atStart) {
   await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = () => reject(new Error("its debugger refused the connection")); });
   windows.set(address, window);
   socket.onclose = () => void closed(address, window);
-  await attached;
-  await enable(window);
+  let waited = 0;
+  let patience;
+  const silent = new Promise((_, reject) => {
+    patience = setInterval(() => { if (!rustStop && ++waited === 15) reject(new Error("its debugger did not answer. This WebKitGTK may not fit Craidd's debugger. Rust debugging continues.")); }, 1000);
+  });
+  try { await Promise.race([attached.then(() => enable(window)), silent]); }
+  catch (error) { socket.onclose = null; socket.close(); throw error; }
+  finally { clearInterval(patience); }
   event("thread", { reason: "started", threadId: window.id });
   const points = [...wanted.values()].flatMap((file) => file.points).length;
   if (!atStart) return;

@@ -2482,6 +2482,21 @@ pub async fn debug_select_thread(window: WebviewWindow, app: AppHandle, thread_i
         .await.map_err(|error| error.to_string())?
 }
 
+/// Pause goes to the side that stopped last, so a window that has not stopped yet needs its own.
+#[tauri::command]
+pub async fn debug_pause_window(window: WebviewWindow, app: AppHandle, thread_id: i64) -> Result<(), String> {
+    if thread_id <= WINDOW_THREADS { return Err("Only a window of the app can be paused by itself".into()); }
+    let label = window.label().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let session = app.state::<DebugManager>().0.lock().map_err(|error| error.to_string())?
+            .get(&label).cloned().ok_or("No debug session is active")?;
+        if !session.alive.load(Ordering::Acquire) || session.stopping.load(Ordering::Acquire) {
+            return Err("Debugger session is ending".to_string());
+        }
+        request(&session, "pause", json!({"threadId":thread_id})).map(|_| ())
+    }).await.map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 pub async fn debug_step_native_thread_only(
     window: WebviewWindow, app: AppHandle, session_key: String, thread_id: i64, incarnation: u64,

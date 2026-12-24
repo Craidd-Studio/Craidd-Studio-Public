@@ -223,6 +223,19 @@ test("the debug configuration comes from package.json, and closing the window en
   await ide.app.waitFor("program gone", async () => { const value = await ide.programs(); return { done: value.length === 0, value }; }, 10_000, 50);
 });
 
+test("a command that names one particular Node is debugged with that one", options, async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "cui-named-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  await writeFile(join(folder, "node"), `#!/bin/sh\nNAMED_NODE=yes exec "${process.execPath}" "$@"\n`);
+  await chmod(join(folder, "node"), 0o755);
+  const lab = await project(t, `${folder}/node named.mjs`, { "named.mjs": `console.log("named:", process.env.NAMED_NODE);\n` });
+  const ide = await start(t, "named-node");
+  await openSolution(ide.app, lab.cln, "lab");
+  await ide.ed.open("named.mjs");
+  await ide.key(F5);
+  await ide.said(/named: yes/);
+});
+
 test("no Node, and a Node that is too old, are explained", options, async (t) => {
   const folder = await mkdtemp(join(tmpdir(), "cui-bin-"));
   t.after(() => rm(folder, { recursive: true, force: true }));

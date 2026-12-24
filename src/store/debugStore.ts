@@ -77,6 +77,8 @@ interface DebugState {
   exclusiveStepOutcome: string | null;
   start: (method: "cargo" | "dotnet" | "cmake" | "node", cwd: string, profile: string, commandArgs?: string[], env?: Record<string, string>, order?: OrderRequest, program?: string) => Promise<void>;
   control: (action: "continue" | "pause" | "stepOver" | "stepInto" | "stepOut" | "stop") => Promise<void>;
+  /** Pause one window of a Tauri app, leaving Rust running. */
+  pauseWindow: (threadId: number) => Promise<void>;
   selectThread: (threadId: number) => Promise<void>;
   refreshThreads: () => Promise<void>;
   stepNativeThreadOnly: () => Promise<void>;
@@ -136,6 +138,10 @@ export const useDebug = create<DebugState>((set, get) => ({
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("debug_control", { action });
     } catch (error) { set({ output: get().output + `Debug ${action} failed: ${String(error)}\n` }); }
+  },
+  pauseWindow: async (threadId) => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("debug_pause_window", { threadId });
   },
   selectThread: async (threadId) => {
     const { invoke } = await import("@tauri-apps/api/core");

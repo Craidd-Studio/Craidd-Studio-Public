@@ -5,8 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
-import { networkInterfaces } from "node:os";
+import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { openSolution, switchToLabel } from "./lib/harness.mjs";
 import { sleep } from "./lib/editor.mjs";
@@ -91,11 +91,19 @@ test("Rust and the window in one session: breakpoints, values, steps, an edit, a
   await gone(ide);
   for (const address of ports) assert.equal(await connects("127.0.0.1", portOf(address)), false, "closed with the session");
 
-  // And again, stopped while it runs.
+  // And again: the window paused by itself, then stopped while everything runs.
   await ide.ed.goTo("13"); await ide.app.wd.keys(F9);
   await ide.ed.open("src", "main.tsx");
   await ide.key(F5);
   await ide.app.waitFor("running again", async () => { const [program] = await ide.programs(); return { done: (await ide.session()).status === "running" && program?.ports.length === 2, value: program }; }, 60_000, 100);
+  await ide.app.wd.click(await ide.app.wd.find("//button[@aria-haspopup='dialog' and contains(@aria-label,'hreads')]"));
+  await ide.app.wd.click(await ide.app.wd.find("//button[contains(@aria-label,'pause this window')]"));
+  await ide.app.waitFor("the window pauses", async () => { const value = await ide.session(); return { done: value.status === "paused" && /^main\.tsx:/.test(value.where) && value.reason === "pause", value }; }, 10_000, 50);
+  await ide.app.screenshot("window-paused-by-hand");
+  await ide.app.wd.keys(WebDriver.KEYS.ESCAPE);
+  await ide.app.wd.execute("document.querySelector('.fixed.inset-0.z-40')?.click();");
+  await ide.key(F5);
+  await ide.app.waitFor("running", async () => { const value = await ide.session(); return { done: value.status === "running", value }; }, 10_000, 50);
   await ide.key([SHIFT, F5]);
   await gone(ide);
 });
@@ -122,8 +130,39 @@ test("two Craidd windows debug the app at once; Stop in one leaves the other ste
   await ide.key(F10);
   await ide.at("main.tsx:10");
   await ide.app.screenshot("two-windows");
-  await ide.app.invoke("close_linked_window", { targetLabel: labels[1] });
   await switchToLabel(ide.app, labels[0]);
+  await ide.app.invoke("close_linked_window", { targetLabel: labels[1] });
+  await gone(ide);
+});
+
+test("the app ending on its own ends the session and closes the port", options, async (t) => {
+  const { cln } = await lab(t);
+  const ide = await start(t, "ends");
+  await openSolution(ide.app, cln, "lab");
+  await ide.ed.open("src", "main.tsx");
+  await ide.key(F5);
+  await ide.said(/only this computer can reach/, 90_000);
+  const [{ pid, ports }] = await ide.programs();
+  process.kill(pid, "SIGKILL"); // Started by this test.
+  await ide.ended();
+  await gone(ide);
+  for (const address of ports) assert.equal(await connects("127.0.0.1", portOf(address)), false);
+});
+
+test("without a usable Node, Rust is still debugged and the reason is shown", options, async (t) => {
+  const { cln } = await lab(t);
+  const folder = await mkdtemp(join(tmpdir(), "old-node-"));
+  await writeFile(join(folder, "node"), "#!/bin/sh\necho v20.19.1\n");
+  await chmod(join(folder, "node"), 0o755);
+  const ide = await start(t, "old-node");
+  await openSolution(ide.app, cln, "lab");
+  await ide.app.invoke("set_tool_default", { language: "typescript", role: "runtime", path: join(folder, "node") });
+  await ide.ed.open("src-tauri", "src", "lib.rs");
+  await ide.ed.goTo("2"); await ide.app.wd.keys(F9);
+  await ide.key(F5);
+  await ide.at("lib.rs:2", 90_000);
+  assert.match(await ide.output(), /Debugging Rust only, not the window's TypeScript: .*20\.19/);
+  await ide.key([SHIFT, F5]);
   await gone(ide);
 });
 

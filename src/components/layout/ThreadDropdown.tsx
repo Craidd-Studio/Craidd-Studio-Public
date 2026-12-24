@@ -25,6 +25,9 @@ function lacksDescriptiveName(thread: DebugThread): boolean {
 
 /** The thread choice belongs to the execution controls; stacks and locals
  * remain in the Debug panel after a thread is selected. */
+/** The Tauri adapter numbers an app's windows from here, above every operating-system thread. */
+const isWindow = (thread: DebugThread) => thread.id > 2 ** 50;
+
 export default function ThreadDropdown() {
   const threads = useDebug((state) => state.threads);
   const completed = useDebug((state) => state.completedThreads);
@@ -44,6 +47,7 @@ export default function ThreadDropdown() {
   const exclusiveStepTarget = useDebug((state) => state.exclusiveStepTarget);
   const exclusiveStepOutcome = useDebug((state) => state.exclusiveStepOutcome);
   const selectThread = useDebug((state) => state.selectThread);
+  const pauseWindow = useDebug((state) => state.pauseWindow);
   const refreshThreads = useDebug((state) => state.refreshThreads);
   const ldi = useLdi((state) => state.session);
   const ownLabel = useLinkedWindows((state) => state.ownWindowLabel);
@@ -152,13 +156,14 @@ export default function ThreadDropdown() {
     const duration = thread.runObserved ? `ran for ${ranFor}`
       : paused ? "running time unavailable" : `observed for ${observedFor}`;
     const heldOrigin = Boolean(ldi?.held && ldi.originLabel === ownLabel && thread.id === ldi.originThreadId);
-    return <button key={thread.id} type="button" disabled={!paused || Boolean(nativeStepTarget || exclusiveStepTarget) || nativeReleaseFailed}
-      onClick={() => void selectThread(thread.id).catch((error) => alert(`Could not inspect thread: ${String(error)}`))}
-      className={`block w-full text-left rounded px-1.5 py-1 ${paused ? "hover:bg-zinc-800" : "cursor-default opacity-75"} ${selectedId === thread.id ? "bg-zinc-800" : ""}`}
-      aria-label={`${thread.name}, ID ${thread.id}, ${exception ? "exception, paused" : thread.state} ${duration}${paused ? ", inspect" : ", pause to inspect"}`}>
+    const pausable = !paused && isWindow(thread);
+    return <button key={thread.id} type="button" disabled={(!paused && !pausable) || Boolean(nativeStepTarget || exclusiveStepTarget) || nativeReleaseFailed}
+      onClick={() => void (pausable ? pauseWindow : selectThread)(thread.id).catch((error) => alert(`Could not ${pausable ? "pause" : "inspect"} thread: ${String(error)}`))}
+      className={`block w-full text-left rounded px-1.5 py-1 ${paused || pausable ? "hover:bg-zinc-800" : "cursor-default opacity-75"} ${selectedId === thread.id ? "bg-zinc-800" : ""}`}
+      aria-label={`${thread.name}, ID ${thread.id}, ${exception ? "exception, paused" : thread.state} ${duration}${paused ? ", inspect" : pausable ? ", pause this window" : ", pause to inspect"}`}>
       <span className="block truncate text-zinc-200">{thread.name} <span className="text-zinc-500">#{thread.id}</span></span>
       {heldOrigin && <span className="text-blue-300">LDI origin · held call</span>}
-      <span className={color}>{exception ? "● exception · paused" : paused ? "● paused" : thread.state}</span>
+      <span className={color}>{exception ? "● exception · paused" : paused ? "● paused" : pausable ? `${thread.state} · click to pause` : thread.state}</span>
       <span className="ml-2 text-zinc-500" title={thread.runObserved
         ? `Cumulative debugger-observed running time, excluding pauses; not CPU time. Total observed for ${observedFor}.`
         : `The debugger has not established a running interval for this thread. Total observed for ${observedFor}.`}>· {duration}</span>

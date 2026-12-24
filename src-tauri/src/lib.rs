@@ -41,7 +41,7 @@ use commands::linked_windows::{LinkedWindowRegistry, update_linked_window, set_l
 use commands::breakpoints::{load_breakpoints, save_breakpoints};
 use commands::linked_windows::restart_linked_sessions;
 use commands::debug::{DebugBuildManager, DebugManager, start_debug, debug_control, debug_inspect,
-    debug_step_native_thread_only, debug_release_native_holds, debug_step_thread_only, debug_release_thread_holds, debug_select_thread,
+    debug_step_native_thread_only, debug_release_native_holds, debug_step_thread_only, debug_release_thread_holds, debug_select_thread, debug_pause_window,
     debug_refresh_threads, debug_ldi_partner_threads, debug_select_ldi_partner_thread};
 
 #[tauri::command]
@@ -228,6 +228,7 @@ pub fn run() {
             debug_step_thread_only,
             debug_release_thread_holds,
             debug_select_thread,
+            debug_pause_window,
             debug_refresh_threads,
             debug_ldi_partner_threads,
             debug_select_ldi_partner_thread,

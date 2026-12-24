@@ -26,15 +26,20 @@ export async function start(t, name, program, environment = {}) {
     session: () => app.wd.execute(SESSION),
     section: (title) => app.wd.execute(SECTION, [title]),
     output: () => app.wd.execute(OUTPUT),
+    /** A program with a window of its own takes the keyboard when it opens; a user would click back here. */
+    front: async () => app.invoke("focus_linked_window", { targetLabel: await app.wd.execute("return window.__TAURI_INTERNALS__.metadata.currentWindow.label;") }),
     async breakpoint(file, line) {
+      await ide.front();
       await ed.open(...file.split("/"));
       await ed.goTo(line);
       await app.wd.keys(WebDriver.KEYS.F9);
       await app.waitFor(`${file}:${line} listed`, async () => ({ done: (await app.wd.execute("return document.body.innerText;")).includes(`${file.split("/").at(-1)}:${line}`) }), 10_000, 50);
     },
-    async key(...keys) { await ed.focus(); await app.wd.keys(...keys); },
+    async key(...keys) { await ide.front(); await ed.focus(); await app.wd.keys(...keys); },
     async at(where, ms = 20_000) {
-      return app.waitFor(`paused at ${where}`, async () => { const value = await ide.session(); return { done: value.status === "paused" && value.where === where, value: { ...value, output: value.status === "paused" ? "" : (await ide.output()).slice(-600) } }; }, ms, 50);
+      const stop = await app.waitFor(`paused at ${where}`, async () => { const value = await ide.session(); return { done: value.status === "paused" && value.where === where, value: { ...value, output: value.status === "paused" ? "" : (await ide.output()).slice(-600) } }; }, ms, 50);
+      await ide.front();
+      return stop;
     },
     async ended(ms = 15_000) {
       return app.waitFor("session over", async () => { const value = await ide.session(); return { done: !["paused", "running", "starting", "building"].includes(value.status), value }; }, ms, 50);
