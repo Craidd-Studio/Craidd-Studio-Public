@@ -307,6 +307,13 @@ const onDisk = async (lab, files = RENAMED) => Object.fromEntries(await Promise.
 const originals = Object.fromEntries(Object.keys(RENAMED).map((f) => [f, RENAME_FILES[f]]));
 const typeCheck = (root) => { try { return execFileSync(join(TS7, "tsc"), ["-p", root, "--noEmit"], { encoding: "utf8" }); } catch (error) { return error.stdout; } };
 const save = (app) => app.wd.keys([WebDriver.KEYS.CONTROL, "s"]);
+/** Show a file and save it: the key counts only once its tab is the one in front. */
+const saveFile = async (app, ed, root, segments, wanted) => {
+  await ed.open(...segments);
+  await app.waitFor(`${segments.at(-1)} in front`, async () => { const value = await ed.uri(); return { done: Boolean(value?.endsWith(segments.join("/"))), value }; }, 5_000);
+  await ed.focus(); await sleep(300); await save(app);
+  await app.waitFor(`${segments.at(-1)} saved`, async () => ({ done: wanted.test(await readFile(join(root, ...segments), "utf8")) }), 5_000);
+};
 
 test("rename: checked name, list first, open files in the editor and the rest on disk, Undo and Revert (S4-7c)", options, async (t) => {
   const lab = await project(t, RENAME_FILES, TS_PROJECT);
@@ -368,9 +375,8 @@ test("rename: checked name, list first, open files in the editor and the rest on
   await ed.press("Rename");
   await ed.waitRename(/Renamed area to zone/);
   await ed.press("Dismiss");
-  await save(app); await sleep(500);
-  await ed.open("src", "use.ts"); await save(app);
-  await app.waitFor("both saved", async () => ({ done: /four = zone/.test(await readFile(join(lab.root, "src/use.ts"), "utf8")) }), 5_000);
+  await saveFile(app, ed, lab.root, ["src", "area.ts"], /zone/);
+  await saveFile(app, ed, lab.root, ["src", "use.ts"], /four = zone/);
   assert.deepEqual(await onDisk(lab), { ...RENAMED, "src/use.ts": `${RENAMED["src/use.ts"]}export const four = zone(4);` });
   assert.equal(typeCheck(lab.root), "");
   await ed.waitProblems((text) => /No problems/.test(text), "no errors once saved");
@@ -393,7 +399,8 @@ test("rename: a write that fails puts everything back, and a change behind the l
   // The file changes at the last moment, after the second look: only the write itself can notice.
   const now = await onDisk(lab);
   await app.wd.execute(`const real = window.fetch; window.fetch = async (url, init) => {
-    if (String(url).includes("lsp_rename_write")) { window.__atWrite = document.querySelector(".monaco-editor .view-lines").innerText;
+    if (String(url).includes("lsp_rename_write")) { for (let n = 0; n < 40 && !/zone/.test(document.querySelector(".monaco-editor .view-lines").innerText); n += 1) await new Promise((r) => setTimeout(r, 50)); // until painted
+      window.__atWrite = document.querySelector(".monaco-editor .view-lines").innerText;
       await window.__TAURI_INTERNALS__.invoke("overwrite_file", { path: ${JSON.stringify(join(lab.root, "src/view.tsx"))}, content: "// theirs\\n" }); }
     return real(url, init); };`);
   await ed.press("Rename");
@@ -409,7 +416,9 @@ test("rename: refused by name when a file is read-only, unsaved in another windo
   const outside = await mkdtemp(join(tmpdir(), "cui-shared-"));
   t.after(() => rm(outside, { recursive: true, force: true }));
   await writeFile(join(outside, "far.ts"), `export function far() { return 1; }\n`);
-  const lab = await project(t, { ...RENAME_FILES, "src/far.ts": `import { far } from "${join(outside, "far")}";\nexport const x = far();\n` }, TS_PROJECT);
+  const lab = await project(t, { ...RENAME_FILES, "src/far.ts": `import { far } from "${join(outside, "far")}";\nexport const x = far();\n`,
+    "src/lib.ts": `import { dep, pub } from "dep";\nexport const y = dep();\nexport const z = pub();\n`,
+    "node_modules/dep/index.d.ts": `export declare function dep(): number;\ndeclare function inner(): number;\nexport { inner as pub };\n` }, TS_PROJECT);
   const { app, ed } = await start(t, "ts-rename-refused");
   const labels = [];
   /** Keys reach only the window in front. */
@@ -435,13 +444,23 @@ test("rename: refused by name when a file is read-only, unsaved in another windo
   assert.deepEqual(await onDisk(lab), originals);
   await front(labels[0]); await save(app); await sleep(1000);
 
-  // The declaration is outside: it is refused, or only this file's import changes. The file outside never does.
+  // A name declared outside, or in an installed package, is refused.
   await front(labels[1]);
   await ed.open("src", "far.ts");
   await ed.waitChip(/^typescript$/);
   await sleep(1000);
-  const list = await ed.rename("2:18", "near", /Nothing has been changed yet|outside the solution/);
-  if (/Nothing has/.test(list)) assert.match(list, /1 file\b[\s\S]*Only this file's import changes/);
+  await ed.rename("2:18", "near", /far\.ts is outside the solution/);
+  await ed.press("Cancel");
+  await ed.open("src", "lib.ts");
+  await ed.waitChip(/^typescript$/);
+  await sleep(1000);
+  await ed.rename("2:18", "near", /index\.d\.ts is in node_modules, which holds installed/);
+  await ed.press("Cancel");
+  await ed.rename("3:18", "near", /"pub" is not declared in the solution's own code: .*is in node_modules, which holds installed/);
+  await ed.press("Cancel");
+  await ed.open("src", "use.ts");
+  await sleep(1000);
+  await ed.rename("2:20", "zone");
   // Hidden with its list on screen, and shown: a new page, where the old list and its ticket are gone.
   await switchToLabel(app, labels[0]);
   await app.invoke("set_linked_window_visible", { targetLabel: labels[1], visible: false });
@@ -518,9 +537,8 @@ test("rename across a real project, with a type check before and after", { ...op
   const said = await ed.waitRename(/Renamed useSolution/, 60_000);
   const applyMs = Date.now() - began;
   await app.screenshot("done");
-  await save(app);
-  await ed.open("src", "App.tsx"); await save(app);
-  await sleep(1500);
+  await saveFile(app, ed, dirname(cln), ["src", "store", "solutionStore.ts"], /const useOpenSolution/);
+  await saveFile(app, ed, dirname(cln), ["src", "App.tsx"], /useOpenSolution/);
   const changed = git("diff", "--numstat").trim().split("\n");
   const after = typeCheck(dirname(cln));
   console.log(`# ${JSON.stringify({ list: /\d+ edits in \d+ files/.exec(list)[0], said: said.split("\n").slice(0, 3), previewMs, applyMs, filesChanged: changed.length, errorsBefore: before.split("\n").length - 1, errorsAfter: after.split("\n").length - 1 })}`);
@@ -531,7 +549,8 @@ test("rename across a real project, with a type check before and after", { ...op
     git("diff").split("\n").filter((l) => /^-(?!--)/.test(l)).map((l) => l.slice(1)).join("\n"), "only the name changed");
   await ed.press("Revert rename");
   await app.waitFor("reverted", async () => ({ done: (await ed.renaming()) === "", value: await ed.renaming() }), 30_000);
-  await save(app); await ed.open("src", "store", "solutionStore.ts"); await save(app); await sleep(1000);
+  await saveFile(app, ed, dirname(cln), ["src", "App.tsx"], /useSolution/);
+  await saveFile(app, ed, dirname(cln), ["src", "store", "solutionStore.ts"], /const useSolution/);
   assert.equal(git("status", "--porcelain"), "", "and Revert puts every file back");
 });
 
