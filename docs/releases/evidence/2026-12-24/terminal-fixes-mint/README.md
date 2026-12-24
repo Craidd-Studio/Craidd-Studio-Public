@@ -65,9 +65,12 @@ The project's own rename test ("checked name, list first") also passes.
 
 | Finding | Why | On the Arch host? |
 | --- | --- | --- |
-| Test fault: `terminal-clipboard.test.mjs`, "middle click", fails at line 125 | It runs `read -rsn6` in `/bin/sh`. Mint's is dash, which has no `-s`, so mouse tracking ends before the click and pasting is then right. With that `read` run by bash, the test passes | No, `sh` is bash there. Expect it on Debian and Ubuntu |
+| Test fault: `terminal-clipboard.test.mjs`, "middle click", fails at line 125 | It runs `read -rsn6` in `/bin/sh`. Mint's is dash, which has no `-s`, so mouse tracking ends before the click and pasting is then right. Corrected in `9912884` (branch `fix/clipboard-test-dash`), see below | No, `sh` is bash there. Expect it on Debian and Ubuntu |
 | The same test needs Mutter for its mouse | `selections.py` calls GNOME's remote desktop service. A copy using `xdotool` was used here | No |
 | F2 about 1 second after first opening a file says the language server "is still starting", while the status bar shows it ready | Craidd has no session bound to that file yet. It worked on the next try, about 2.2 seconds after opening, in 6 of 6 first openings | Not measured |
+
+**The corrected clipboard test.** Running only the `read` in bash made the old test pass, but that did not prove the click: the test could match `echo tracked` in the command as typed. The proof for A2 is the Vim check.
+The corrected `terminal-clipboard.test.mjs` from `9912884` passes on Mint, 2 of 2, with the same debug app and the `xdotool` helper.
 
 **Observations for `9f917374`.** M5: the title bar is light while Craidd is dark. M7: a first Rust debug start worked, running after 3 seconds, and the program ended normally.
 
@@ -76,6 +79,7 @@ The project's own rename test ("checked name, list first") also passes.
 - The first hands-on run looked for marker files in the wrong folder, because of a quoting mistake in the script.
 - Some C, D and B runs overlapped earlier ones that had timed out. Each was repeated alone.
 - Two rename runs stopped at their time limit at the rename step. They had only a 4-second wait after opening the file and another test window was still open. The cause was not proved. Two later runs on a clean desktop passed.
+- The first run of the corrected clipboard test timed out before Craidd had loaded, soon after a cold start on a busy host. No clipboard step ran. The repeat passed, though its first test took 45 seconds, against 5 seconds earlier.
 - One `inline-styles` run on the package ended with "tauri-driver did not start". The repeat passed.
 
 ## State of the VM
