@@ -501,7 +501,8 @@ fn debug_frame_has_source(frame: &Value) -> bool {
         && matches!(source.extension().and_then(|extension| extension.to_str()),
             Some("rs" | "c" | "C" | "h" | "H" | "hh" | "cc" | "cpp" | "cxx" | "c++"
                 | "hpp" | "hxx" | "h++" | "inl" | "ipp" | "tpp" | "cs" | "S" | "s"
-                | "asm" | "m" | "mm"))
+                | "asm" | "m" | "mm"
+                | "ts" | "mts" | "cts" | "tsx" | "js" | "mjs" | "cjs" | "jsx"))
 }
 
 fn annotate_debug_frames(mut frames: Value) -> Value {
@@ -3129,6 +3130,18 @@ mod tests {
         assert!(usable_node("v22.1.9").is_err());
         for other in ["Python 3.14.0", "", "v", "22.18.0"] { assert!(usable_node(other).unwrap_err().contains("does not look like Node"), "{other}"); }
         assert!(MISSING_NODE.contains("Node 22.2 or later") && MISSING_NODE.contains("Preferences → Toolchain"));
+    }
+
+    #[test]
+    fn typescript_and_javascript_frames_have_source() {
+        let dir = std::env::temp_dir().join(format!("craidd-frames-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["a.ts", "a.mts", "a.tsx", "a.js", "a.cjs"] {
+            std::fs::write(dir.join(name), "").unwrap();
+            assert!(debug_frame_has_source(&json!({"line":1,"source":{"path":dir.join(name)}})), "{name}");
+        }
+        assert!(!debug_frame_has_source(&json!({"line":1,"source":{"name":"node:internal/timers"}})));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
