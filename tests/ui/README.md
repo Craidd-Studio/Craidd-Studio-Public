@@ -116,3 +116,6 @@ arrive, so run `Xwayland` inside it. Parallel runs need a display each.
 
 `npm run test:ui:side-view` checks that errors of a file only in the side view are
 counted. It needs rust-analyzer and clangd, and `CRAIDD_TEST_TS7` for TypeScript.
+
+`npm run test:ui:rust-trust` puts a cargo and rustc inside the solution and checks that
+opening a Rust file runs neither. It needs cargo, rustc and rust-analyzer outside it.
