@@ -58,7 +58,22 @@ and could then run code in the debugged program.
 
 ## Rust, C/C++ and C#
 
-@@REG@@
+The changes to the shared debugger are additions for Node, plus tests of "is this
+C#?" that became "is this LLDB?" and give the same answer for the old languages.
+
+| Check | Base `016b7d9` | This branch |
+| --- | --- | --- |
+| Rust test suite, 6 runs each, alternating | 413 pass, 1 fails | 418 pass, the same 1 fails |
+| Real `lldb-dap` tests for Rust and C++, including two sessions at once | Not run | 9 of 9 pass |
+| JavaScript tests outside the IDE | Not run | All pass |
+
+- **The one failure** needs `netcoredbg`, which this machine does not have. For
+  the same reason C# debugging was not run here. No C# code changed.
+- **Two language-server tests** sometimes fail on timing. One did so on the base
+  commit as well. The other,
+  `a_forced_writer_overflow_desyncs_then_resyncs_to_the_model_text_exactly_once`,
+  failed twice on this branch under load and in none of the 12 runs above. No
+  language-server code changed.
 
 ## What differs from the prototype
 
