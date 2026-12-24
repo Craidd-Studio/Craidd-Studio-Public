@@ -36,9 +36,9 @@ debugged with that one. Otherwise Craidd uses the Node chosen in Preferences.
 
 Debug on a Tauri project covers its Rust and its window in one session. Set
 breakpoints in the `.ts` and `.tsx` files as well. The window appears in the
-Threads list by its name, such as "Tauri window: main". Click it there while it runs to pause it. Stop
-ends both. It needs Node 22.2 or later; without it, only Rust is debugged and the
-output says why.
+Threads list by its name, such as "Tauri window: main". Click it there while it
+runs to pause it. Stop ends both. It needs Node 22.2 or later; without it, only
+Rust is debugged and the output says why.
 
 If there are breakpoints in the window's files when you start, Craidd reloads the
 window once, so that code which runs as the page loads can stop. While Rust is

@@ -110,13 +110,14 @@ missing values. That has to be tried on each distribution.
 A Rust program that is not a Tauri app, and every C++ and C# program, starts its
 debugger exactly as before. One thing changed for all Rust and C++: if `lldb-dap`
 dies, Craidd now ends the program it was debugging. Before, the program was left
-running by itself. A process that Craidd attached to is still never ended.
+running by itself. A process that Craidd attached to is still never ended. This
+was tried in the IDE with Rust and with a C++ program built by CMake.
 
 | Check | Result |
 | --- | --- |
-| Rust test suite | 419 pass and 1 fails, as on `master` 9912884 with step 1. The failure needs `netcoredbg`, which this machine does not have |
+| Rust test suite | 423 pass and 1 fails. The failure needs `netcoredbg`, which this machine does not have |
 | Real `lldb-dap` tests for Rust and C++ | 9 of 9 pass |
-| JavaScript tests outside the IDE | 378 of 378 pass |
+| JavaScript tests outside the IDE | 385 of 385 pass |
 | Step 1's Node tests in the IDE | 9 of 9 pass, including a new one for a command that names a Node |
 
 C# debugging was not run here, for the same missing `netcoredbg`. No C# code changed.
@@ -141,8 +142,8 @@ language-server code changed.
 | --- | --- |
 | `lldb-dap` dies and the app keeps running with its port open | Craidd ends the app, which it knows by process number and start time, before it shows the session as over. This also holds if Craidd's adapter dies at the same moment |
 | `cargo build --release` in the command opens the port | Craidd goes by what Cargo reports about the program it built, not by the toolbar or the command's text |
-| The old stop stayed on screen when the app reloaded a paused window | The window is shown as running |
-| Variables disappeared without a reason while Rust was paused | It gives the reason |
+| The old stop stayed on screen when the app reloaded a paused window | The window is shown as running, and breakpoints work in the reloaded page. Tried directly with the real app, reloaded by its Rust code |
+| Variables disappeared without a reason while Rust was paused | It [gives the reason](evidence/2026-12-24-typescript-tauri/window-while-rust-paused.png) |
 | Thread names did not say which window they are | They carry the window's Tauri label. A page that has none, such as another site, stays "Tauri window" with a number |
 
 The tests for the first two failed on the code before the fix (`a890564`) and pass after it.
