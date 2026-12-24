@@ -36,7 +36,7 @@ function inspect(port) {
         const code = held[0] & 15; held = held.subarray(at + 4 + size);
         if (code !== 1 || socket !== client) continue;
         const { id, method, params } = JSON.parse(JSON.parse(body).params.message); seen.push({ method, params });
-        const result = method === "Debugger.evaluateOnCallFrame" ? { result: { type: "number", value: 42, description: "42" }, wasThrown: false } : method === "Debugger.setBreakpointByUrl" ? { breakpointId: "b" + seen.length } : {};
+        const result = method === "Debugger.evaluateOnCallFrame" ? { result: { type: "number", value: 42, description: "42" }, wasThrown: false } : method === "Runtime.evaluate" ? { result: { type: "string", value: "settings" }, wasThrown: false } : method === "Debugger.setBreakpointByUrl" ? { breakpointId: "b" + seen.length } : {};
         text({ method: "Target.dispatchMessageFromTarget", params: { targetId: "page-1", message: JSON.stringify({ id, result }) } });
       }
     });
@@ -143,7 +143,7 @@ test("Rust and the window stop in turn, and each stop comes back while the other
   await d.pauseWindow();
   const { threadId, allThreadsStopped } = await d.next("stopped");
   assert.equal(allThreadsStopped, false);
-  assert.deepEqual((await d.ask("threads")).threads, [{ id: threadId, name: "Tauri window" }], "named though Rust runs");
+  assert.deepEqual((await d.ask("threads")).threads.map(({ id }) => id), [threadId], "listed though Rust runs");
   const { stackFrames: [frame] } = await d.ask("stackTrace", { threadId });
   assert.equal(frame.source.path, d.file);
   assert.equal(frame.line, 1);
@@ -160,6 +160,24 @@ test("Rust and the window stop in turn, and each stop comes back while the other
   await d.next("stopped");
   await d.ask("continue", { threadId });
   assert.equal((await d.next("stopped")).threadId, 7, "Rust is still paused");
+});
+
+test("a paused window that reloads is reported as running", options, async (t) => {
+  const d = await session(t);
+  await d.pauseWindow();
+  const { threadId } = await d.next("stopped");
+  await d.ask("x-tell", { method: "Debugger.globalObjectCleared", params: {} });
+  assert.deepEqual(await d.next("continued"), { threadId, allThreadsContinued: false });
+  await assert.rejects(d.ask("stackTrace", { threadId }), /running/);
+});
+
+test("a window is named after itself", options, async (t) => {
+  const d = await session(t);
+  await d.pauseWindow();
+  await d.next("stopped");
+  let names = [];
+  for (let tries = 0; tries < 50 && !names.includes("Tauri window: settings"); tries += 1) { await new Promise((resolve) => setTimeout(resolve, 20)); names = (await d.ask("threads")).threads.map(({ name }) => name); }
+  assert.deepEqual(names, ["Tauri window: settings"]);
 });
 
 test("a breakpoint covers every version of the file Vite may serve", options, async (t) => {

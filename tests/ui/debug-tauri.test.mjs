@@ -5,11 +5,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { openSolution, switchToLabel } from "./lib/harness.mjs";
-import { sleep } from "./lib/editor.mjs";
+import { ownProcesses, sleep } from "./lib/editor.mjs";
 import { connects, start as startIde } from "./lib/debugger.mjs";
 import { WebDriver } from "./lib/webdriver.mjs";
 
@@ -29,7 +30,7 @@ async function lab(t, command = "cargo build", kind = "debug", method = "cargo")
   await writeFile(cln, `[solution]\nname = "lab"\nversion = "1.0"\nprojects = ["src-tauri/src-tauri.craidd"]\n\n[[config]]\nname = "App"\nkind = "${kind}"\ntarget = "src-tauri/src-tauri.craidd"\nmethod = "${method}"\ncommand = "${command}"\n`);
   return { cln, original };
 }
-const start = (t, name, environment) => startIde(t, `debug-tauri-${name}`, APP, environment);
+const start = (t, name, environment, program = APP) => startIde(t, `debug-tauri-${name}`, program, environment);
 const gone = (ide) => ide.app.waitFor("the app has ended", async () => { const value = await ide.programs(); return { done: value.length === 0, value }; }, 10_000, 50);
 
 test("Rust and the window in one session: breakpoints, values, steps, an edit, and Stop ends both", options, async (t) => {
@@ -147,6 +148,70 @@ test("the app ending on its own ends the session and closes the port", options, 
   await ide.ended();
   await gone(ide);
   for (const address of ports) assert.equal(await connects("127.0.0.1", portOf(address)), false);
+});
+
+for (const [what, environment, adapter] of [["the app runs", {}], ["the window is paused", {}], ["Craidd's adapter dies with it", {}, true],
+  ["only Rust is debugged", { CRAIDD_DEBUG_WINDOW: "0" }]]) {
+  test(`lldb-dap dying ends the app and closes its ports: ${what}`, options, async (t) => {
+    const { cln } = await lab(t);
+    const ide = await start(t, "lldb-dies", environment);
+    await openSolution(ide.app, cln, "lab");
+    if (what === "the window is paused") await ide.breakpoint("src/main.tsx", 11);
+    else await ide.ed.open("src", "main.tsx");
+    await ide.key(F5);
+    if (what === "the window is paused") await ide.at("main.tsx:11", 90_000);
+    const expected = environment.CRAIDD_DEBUG_WINDOW ? 0 : 2;
+    const [{ ports }] = await ide.app.waitFor("the app runs", async () => { const value = await ide.programs(); return { done: value[0]?.ports.length === expected && /paused|running/.test((await ide.session()).status), value }; }, 90_000, 100);
+    await sleep(1000);
+    const victims = [...await ownProcesses(ide.app, /^\S*lldb-dap( |$)/), ...adapter ? await ownProcesses(ide.app, /CRAIDD_NODE_DEBUG_ADAPTER/) : []];
+    assert.equal(victims.length, adapter ? 2 : 1);
+    // Listed first: once orphaned, the app is no longer under this IDE.
+    const app = await ide.programs();
+    assert.equal(app.length, 1);
+    t.after(() => { for (const { pid } of app) try { process.kill(pid, "SIGKILL"); } catch { /* It has ended, as it should. */ } });
+    for (const pid of victims) process.kill(pid, "SIGKILL"); // Only processes under this test's own IDE.
+    await ide.app.waitFor("the app has ended", async () => ({ done: app.every(({ pid }) => !existsSync(`/proc/${pid}`)) }), 8_000, 50);
+    await ide.ended();
+    for (const address of ports) assert.equal(await connects("127.0.0.1", portOf(address)), false);
+  });
+}
+
+test("a release build made by the command opens nothing, and still debugs Rust", { ...options, timeout: 400_000 }, async (t) => {
+  for (const command of ["cargo build --release", "cargo build -r", "cargo build --profile release"]) {
+    await t.test(command, { timeout: 200_000 }, async (t) => {
+      const { cln } = await lab(t, command);
+      const ide = await start(t, "release-command", {}, /\/release\/app( |$)/);
+      await openSolution(ide.app, cln, "lab");
+      await ide.ed.open("src", "main.tsx");
+      await ide.key(F5);
+      await ide.app.waitFor("the app runs", async () => { const value = await ide.programs(); return { done: value.length === 1 && (await ide.session()).status === "running", value }; }, 180_000, 100);
+      await sleep(4000);
+      assert.deepEqual((await ide.programs()).flatMap(({ ports }) => ports), []);
+      assert.match(await ide.output(), /Debugging Rust only, not the window's TypeScript: .*release build/);
+      await ide.key([SHIFT, F5]);
+      await gone(ide);
+    });
+  }
+});
+
+test("while Rust is paused, a paused window says why it has no values, and is named after itself", options, async (t) => {
+  const { cln } = await lab(t);
+  const ide = await start(t, "names");
+  await openSolution(ide.app, cln, "lab");
+  await ide.breakpoint("src/main.tsx", 23);
+  await ide.key(F5);
+  await ide.at("main.tsx:23", 90_000);
+  await ide.ed.open("src-tauri", "src", "lib.rs");
+  await ide.ed.goTo("2"); await ide.app.wd.keys(F9);
+  await sleep(1500); // LLDB sets a breakpoint in a running program in its own time.
+  await ide.key(F10); // Steps over the call to Rust, which stops there.
+  await ide.at("lib.rs:2");
+  await ide.app.wd.click(await ide.app.wd.find("//button[@aria-haspopup='dialog' and contains(@aria-label,'hreads')]"));
+  await ide.app.waitFor("the window by name", async () => { const value = await ide.app.wd.execute(`const b = [...document.querySelectorAll("button[aria-label*=', ID ']")].map((b) => b.getAttribute("aria-label")).filter((x) => /^Tauri/.test(x)); return b;`); return { done: value.some((label) => label.startsWith("Tauri window: main,")), value }; }, 5_000, 100);
+  await ide.app.wd.click(await ide.app.wd.find("//button[starts-with(@aria-label,'Tauri window')]"));
+  await ide.app.wd.execute("document.querySelector('.fixed.inset-0.z-40')?.click();");
+  await ide.app.waitFor("the reason", async () => { const value = await ide.section("Variables"); return { done: /Rust is paused, and the window can only answer while Rust runs/.test(value), value }; }, 5_000, 50);
+  await ide.app.screenshot("window-while-rust-paused");
 });
 
 test("without a usable Node, Rust is still debugged and the reason is shown", options, async (t) => {

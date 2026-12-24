@@ -144,6 +144,10 @@ export default function DebugSidebar() {
           item={{ ...variable, variablesReference: paused ? variable.variablesReference ?? 0 : 0 }}
           targetLabel={inspectTarget} stopKey={stopKey} />)}
       </section>}
+      {paused && !native && !remote && variables.length === 0 && debug.inspectionError && <section className="p-3 border-b border-zinc-800">
+        <div className="text-zinc-500 uppercase text-[10px] tracking-wider mb-2">Variables</div>
+        <div className="text-zinc-400 break-words">{debug.inspectionError}</div>
+      </section>}
 
       <section className="p-3">
         <div className="text-zinc-500 uppercase text-[10px] tracking-wider mb-2">Breakpoints · {listedPoints.length}</div>

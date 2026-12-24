@@ -36,7 +36,7 @@ debugged with that one. Otherwise Craidd uses the Node chosen in Preferences.
 
 Debug on a Tauri project covers its Rust and its window in one session. Set
 breakpoints in the `.ts` and `.tsx` files as well. The window appears in the
-Threads list as "Tauri window". Click it there while it runs to pause it. Stop
+Threads list by its name, such as "Tauri window: main". Click it there while it runs to pause it. Stop
 ends both. It needs Node 22.2 or later; without it, only Rust is debugged and the
 output says why.
 
@@ -49,8 +49,10 @@ While the app is being debugged, WebKitGTK opens a port that only this computer
 can reach, at a random number. It has no password: any program on this computer,
 including one run by another user, could connect to it and control the app's
 window. Web pages can't. Don't debug on a computer you share with people or
-software you do not trust. The port closes when the session ends, and a normal
-Run or a release build opens none. To debug Rust alone and open no port, set
+software you do not trust. The port closes when the session ends, however it
+ends, because the app ends with it. A normal Run opens none. Neither does
+debugging a program that Cargo built without debug assertions, as `--release`
+does: then only Rust is debugged. To debug Rust alone and open no port, set
 `CRAIDD_DEBUG_WINDOW=0` in the build profile's environment.
 
 ## Threads

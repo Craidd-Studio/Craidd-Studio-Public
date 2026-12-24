@@ -741,7 +741,20 @@ pub(crate) fn run_build_with_cancel(
     Ok(lines)
 }
 
-fn executable_from_cargo(app: &AppHandle, label: &str, cwd: &Path, release: bool, cargo_args: &[String]) -> Result<PathBuf, String> {
+struct CargoExecutable {
+    path: PathBuf,
+    /// Built with debug assertions, by Cargo's own account: options, custom profiles and
+    /// Cargo's configuration all have their say in that, so the command's text can't tell.
+    for_debugging: bool,
+}
+
+fn cargo_executable(message: &Value) -> Option<CargoExecutable> {
+    let is_bin = message["target"]["kind"].as_array().is_some_and(|kinds| kinds.iter().any(|kind| kind == "bin"));
+    if message["reason"] != "compiler-artifact" || !is_bin { return None; }
+    Some(CargoExecutable { path: message["executable"].as_str()?.into(), for_debugging: message["profile"]["debug_assertions"] == true })
+}
+
+fn executable_from_cargo(app: &AppHandle, label: &str, cwd: &Path, release: bool, cargo_args: &[String]) -> Result<CargoExecutable, String> {
     let cargo = resolve_known_program("cargo")?.unwrap_or_else(|| PathBuf::from("cargo"));
     let mut command = Command::new(cargo);
     command.current_dir(cwd).args(["build", "--message-format=json"]).args(cargo_args)
@@ -772,10 +785,7 @@ fn executable_from_cargo(app: &AppHandle, label: &str, cwd: &Path, release: bool
                 emit(app, label, json!({"status":"output", "text":last_error}));
             }
         }
-        if value["reason"] != "compiler-artifact" { continue; }
-        let is_bin = value["target"]["kind"].as_array().is_some_and(|kinds| kinds.iter().any(|kind| kind == "bin"));
-        if !is_bin { continue; }
-        if let Some(path) = value["executable"].as_str() { executables.push(PathBuf::from(path)); }
+        executables.extend(cargo_executable(&value));
     }
     let status = child.wait().map_err(|e| e.to_string())?;
     let _ = stderr_thread.join();
@@ -978,6 +988,9 @@ const TAURI_ADAPTER: &str = include_str!("tauri_debug_adapter.mjs");
 const SHARED_ADAPTER: &str = include_str!("debug_adapter_shared.mjs");
 /// Set to 0 in Craidd's or the build profile's environment to debug Rust alone, with no inspector port.
 const WINDOW_SWITCH: &str = "CRAIDD_DEBUG_WINDOW";
+fn window_switched_off(env: &BTreeMap<String, String>) -> bool {
+    env.get(WINDOW_SWITCH).cloned().or_else(|| std::env::var(WINDOW_SWITCH).ok()).is_some_and(|value| value == "0")
+}
 /// The Tauri adapter numbers windows from here, above every Linux thread.
 const WINDOW_THREADS: i64 = 1 << 50;
 
@@ -1315,15 +1328,16 @@ pub async fn start_debug_for_label(app: AppHandle, label: String, request_spec: 
         let method = method.clone();
         let profile = profile.clone();
         move || match method.as_str() {
-            "cargo" => executable_from_cargo(&app, &label, &cwd, profile.eq_ignore_ascii_case("release"), &build_args),
+            "cargo" => return executable_from_cargo(&app, &label, &cwd, profile.eq_ignore_ascii_case("release"), &build_args)
+                .map(|built| (built.path, built.for_debugging)),
             "dotnet" => prepared.map(Ok).unwrap_or_else(|| executable_from_dotnet(&app, &label, &cwd, &profile, &build_args)),
             "cmake" => executable_from_cmake(&app, &label, &cwd, &profile, &build_args),
             "node" => named_node.map_or_else(|| adapter_path("typescript"), Ok).and_then(|node| { usable_node(&super::toolchain::version_line(&node)?)?; Ok(node) }),
             _ => unreachable!(),
-        }
+        }.map(|path| (path, true))
     }).await.map_err(|e| e.to_string())?;
-    let executable = match executable {
-        Ok(path) => path,
+    let (executable, for_debugging) = match executable {
+        Ok(built) => built,
         Err(error) => {
             let status = if error == "Debug build cancelled" { "terminated" } else { "error" };
             emit(&app, &label, json!({"status":status, "text":error}));
@@ -1345,7 +1359,11 @@ pub async fn start_debug_for_label(app: AppHandle, label: String, request_spec: 
         match frontend {
             Ok(mut lease) => {
                 // The inspector's port is for debug builds only.
-                if let Some(lease) = lease.as_mut().filter(|_| profile.eq_ignore_ascii_case("release")) { lease.window = None; }
+                if let Some(lease) = lease.as_mut().filter(|_| !for_debugging) {
+                    if lease.window.take().is_some() && !window_switched_off(&env) {
+                        emit(&app, &label, json!({"status":"output", "text":"Debugging Rust only, not the window's TypeScript: Cargo built this without debug assertions, like a release build, and the window's port is for debug builds only."}));
+                    }
+                }
                 lease
             }
             Err(error) => {
@@ -1409,7 +1427,7 @@ fn start_prepared(
     let live_native = !native_bindings.is_empty();
     let window = match dev_lease.as_ref().and_then(|lease| lease.window.clone()).filter(|_| language == "rust") {
         None => None,
-        Some(_) if env.get(WINDOW_SWITCH).cloned().or_else(|| std::env::var(WINDOW_SWITCH).ok()).is_some_and(|value| value == "0") => None,
+        Some(_) if window_switched_off(&env) => None,
         Some(source) => {
             let node = if live_native { Err("a linked Native window is using this session".into()) }
                 else { adapter_path("typescript").and_then(|node| { usable_node(&super::toolchain::version_line(&node)?)?; Ok(node) }) };
@@ -1573,6 +1591,8 @@ fn start_prepared(
         // user source. Defer B's pause until its frame is verified.
         let mut pending_native_stop: Option<(u64, Value)> = None;
         let mut hidden_driver_frames: Option<Value> = None;
+        // What LLDB started for this session. LLDB ends it on Stop, but not when LLDB itself dies.
+        let mut program: Option<super::processes::ProcessIdentity> = None;
         let mut auto_resume_after_control = false;
         // Any `threads` reply triggers this check, because a running program
         // and one held in symbol lookup give the same reply. Only the process
@@ -1615,6 +1635,7 @@ fn start_prepared(
                         if let Some(pid) = message["body"]["systemProcessId"].as_i64() {
                             process_id_reader.store(pid, Ordering::Release);
                             if let Ok(target)=super::processes::info(pid as i32) {
+                                if uses_lldb(language) && session.attached.is_none() { program = Some(target.identity.clone()); }
                                 if session.attached.as_ref().is_some_and(|expected|expected!=&target.identity){emit(&app_reader,&label_reader,json!({"status":"error","text":"Attached target identity differs from the selected process; detaching without target signals"}));let _=request_session_stop(&session);continue;}
                                 match super::profiling::start(&app_reader,&label_reader,target.identity.clone()){Ok(id)=>{if let Ok(mut slot)=session.profile_id.lock(){*slot=Some(id);}},Err(error)=>emit(&app_reader,&label_reader,json!({"status":"output","text":format!("Profiler: {error}")}))}
                                 emit_current_session(&app_reader,&label_reader,&session,json!({"status":"target",
@@ -2277,8 +2298,8 @@ fn start_prepared(
         session.alive.store(false, Ordering::Release);
         if let Ok(id)=session.profile_id.lock(){if let Some(id)=id.as_ref(){super::profiling::stop_session(&app_reader,&label_reader,id,"Debug session ended");}}
         super::ldi::on_adapter_end(&app_reader, &label_reader, pgid);
-        // LLDB and netcoredbg take the program down with them. What runs under Craidd's own
-        // adapter is a process of its own, whose debug port must not outlive an adapter that failed.
+        // What runs under Craidd's own adapter is a process of its own, whose debug port must
+        // not outlive an adapter that failed.
         if language == "typescript" || window_source.is_some() {
             if let Some(cancel) = crate::process_supervisor::capture_cancel_tree(pgid, birth) { thread::spawn(cancel); }
         }
@@ -2287,6 +2308,10 @@ fn start_prepared(
         } else {
             emit(&app_reader,&label_reader,json!({"status":"error","text":format!("Adapter transport ended without confirmed Detach. No target signal was sent. Target PID {}; adapter PID {pgid}. Check target state before reconnecting.",session.attached.as_ref().unwrap().pid)}));
             terminated_emitted=true;
+        }
+        if program.is_some_and(|program| crate::process_supervisor::end_program(program.pid, program.birth))
+            && !session.stopping.load(Ordering::Acquire) {
+            emit(&app_reader, &label_reader, json!({"status":"output", "text":"The debugger ended unexpectedly, so Craidd ended the program it was debugging."}));
         }
         let _ = child.wait();
         super::native_debug::ended(&app_reader, &label_reader, pgid);
@@ -3211,6 +3236,21 @@ mod tests {
         }
         assert!(!debug_frame_has_source(&json!({"line":1,"source":{"name":"node:internal/timers"}})));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn cargo_says_whether_it_built_for_debugging() {
+        let line = |kind: &str, executable: Value, profile: Value| json!({"reason":"compiler-artifact",
+            "target":{"kind":[kind]}, "executable":executable, "profile":profile});
+        let built = |profile: Value| cargo_executable(&line("bin", json!("/t/x/app"), profile)).unwrap().for_debugging;
+        // dev, release (however it was asked for), and custom profiles that go either way.
+        assert!(built(json!({"opt_level":"0", "debug_assertions":true})));
+        assert!(!built(json!({"opt_level":"3", "debug_assertions":false})));
+        assert!(built(json!({"opt_level":"3", "debug_assertions":true})));
+        assert!(!built(json!({"opt_level":"0", "debug_assertions":false})));
+        assert!(!built(Value::Null), "unknown opens nothing");
+        assert!(cargo_executable(&line("lib", Value::Null, json!({}))).is_none());
+        assert!(cargo_executable(&json!({"reason":"build-finished", "success":true})).is_none());
     }
 
     #[test]

@@ -160,6 +160,14 @@ pub(crate) fn capture_cancel_tree(pid: i32, birth: u64) -> Option<impl FnOnce() 
     Some(move || tree.cancel())
 }
 
+/// End one program and its descendants, though it need not lead a process group.
+/// False if this very process has already ended; its PID may be another's by now.
+pub(crate) fn end_program(pid: i32, birth: u64) -> bool {
+    if pid <= 1 || !process(pid).is_some_and(|item| item.birth == birth && !item.zombie) { return false; }
+    Tree { roots: HashMap::new(), known: HashMap::from([(pid, birth)]) }.cleanup();
+    true
+}
+
 /// A long-lived owner of one identity-checked tree. Refreshing it while the
 /// root is alive keeps descendants known after the root exits and they are
 /// reparented (a server that exits on stdin EOF, or crashes).
@@ -272,6 +280,24 @@ fn supervise() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_is_ended_with_its_children_only_if_it_is_the_same_one() {
+        use std::io::{BufRead, BufReader};
+        // It shares this test's process group, ignores TERM, and has a child.
+        let mut child = Command::new("sh").args(["-c", "trap '' TERM; sleep 60 & echo $!; wait; sleep 60"])
+            .stdin(Stdio::null()).stdout(Stdio::piped()).spawn().unwrap();
+        let mut line = String::new();
+        BufReader::new(child.stdout.take().unwrap()).read_line(&mut line).unwrap();
+        let (pid, grandchild) = (child.id() as i32, line.trim().parse::<i32>().unwrap());
+        let birth = process_birth(pid).unwrap();
+        assert!(!end_program(pid, birth + 1), "a reused PID is not the program");
+        assert!(process(grandchild).is_some_and(|item| !item.zombie));
+        assert!(end_program(pid, birth));
+        assert!(!child.wait().unwrap().success());
+        assert!(process(grandchild).is_none_or(|item| item.zombie));
+        assert!(!end_program(pid, birth), "already over");
+    }
 
     #[test]
     fn late_ack_cannot_release_a_different_launch() {

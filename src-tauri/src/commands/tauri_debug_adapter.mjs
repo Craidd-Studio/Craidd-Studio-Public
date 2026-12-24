@@ -162,6 +162,7 @@ async function openWindow(address, atStart) {
   catch (error) { socket.onclose = null; socket.close(); throw error; }
   finally { clearInterval(patience); }
   event("thread", { reason: "started", threadId: window.id });
+  void name(window);
   const points = [...wanted.values()].flatMap((file) => file.points).length;
   if (!atStart) return;
   say(`Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:${port}).`);
@@ -169,6 +170,17 @@ async function openWindow(address, atStart) {
   // The page began to load before the debugger could reach it, so code that runs once has already run.
   say("Reloading the window once, so breakpoints in code that runs as it loads can stop.");
   await rpc(window, "Page.reload");
+}
+
+/** Tauri tells each page which window it is in, once the page has begun to load. */
+async function name(window) {
+  if (window.named) return;
+  const { result, wasThrown } = await rpc(window, "Runtime.evaluate", { expression: "window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label",
+    returnByValue: true, doNotPauseOnExceptionsAndMuteConsole: true }).catch(() => ({ wasThrown: true }));
+  if (wasThrown || typeof result.value !== "string" || !result.value || window.named) return;
+  window.named = true;
+  window.name = `Tauri window: ${firstLine(result.value)}`;
+  event("thread", { reason: "started", threadId: window.id }); // Craidd asks for the names again.
 }
 
 async function enable(window) {
@@ -247,6 +259,7 @@ function addScript(window, { scriptId, url = "", sourceMapURL }) {
   const file = url && fileOf(url);
   const script = { id: scriptId, url, file, map: null, ready: null };
   window.scripts.set(scriptId, script);
+  if (file) void name(window);
   script.ready = !file || isLibrary(file) ? Promise.resolve() : loadMap(script, sourceMapURL).then(async () => {
     const files = [...new Set([file, ...(script.map?.sources.keys() ?? [])])].filter((item) => wanted.has(item));
     for (const item of files) await bindScript(window, script, item, wanted.get(item).points);
@@ -332,10 +345,16 @@ let nextId = WINDOW_IDS;
 const frameIds = new Map();
 const references = new Map();
 
+/** The page runs again: Craidd asked for it, or it was reloaded or closed under a stop. */
 function resumed(window) {
+  const wasPaused = window.frames.length > 0;
   window.frames = [];
   if (shown === window) shown = null;
   for (const table of [frameIds, references]) for (const [id, item] of table) if (item.window === window) table.delete(id);
+  if (!wasPaused || ending) return;
+  event("continued", { threadId: window.id, allThreadsContinued: false });
+  if (rustStop) sendText(process.stdout, JSON.stringify(rustStop));
+  else remind();
 }
 
 function where(window, { scriptId, lineNumber, columnNumber = 0 }) {
@@ -391,9 +410,6 @@ async function run({ threadId }, method, stepping) {
   window.step = stepping ? { ...where(window, window.frames[0].location), depth: window.frames.length, method, left: MAX_SAME_LINE_STEPS } : null;
   resumed(window);
   void rpc(window, method).catch(() => {});
-  event("continued", { threadId, allThreadsContinued: false });
-  if (rustStop) sendText(process.stdout, JSON.stringify(rustStop));
-  else remind();
   return { allThreadsContinued: false };
 }
 

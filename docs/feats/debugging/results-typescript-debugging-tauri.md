@@ -1,6 +1,8 @@
 # TypeScript debugging, step 2: the Tauri window
 
 **Status:** Built and tested on the Arch host on 24 December 2026. Awaiting lead review.
+An [independent check](verification-typescript-debugging.md) found two cases where the
+port stayed or came open. Both are fixed: see [what it changed](#after-the-independent-check).
 
 CJB job `8a634b6d-1c32-49c3-95ce-1f1f76d04a43`. Design:
 [TypeScript debugging](design-typescript-debugging.md), option B. Step 1:
@@ -10,7 +12,7 @@ CJB job `8a634b6d-1c32-49c3-95ce-1f1f76d04a43`. Design:
 
 Debug on a Tauri project now covers both halves of the app in one session. Rust
 is debugged as before. Each window of the app appears as one more thread, named
-"Tauri window", with breakpoints and stepping in its `.ts` and `.tsx` files.
+after itself ("Tauri window: main"), with breakpoints and stepping in its `.ts` and `.tsx` files.
 There is nothing to configure.
 
 Craidd's adapter stands between Craidd and `lldb-dap` for this kind of run only.
@@ -35,7 +37,7 @@ pretend `lldb-dap` and a pretend inspector (`tests/tauriDebugAdapter.test.mjs`).
 | Code that runs once as the page loads | IDE | Pass: the window is reloaded once at the start, and the output says so |
 | Condition; a condition that is not valid | Direct | Pass: the second is explained in the output |
 | Step over `await` | Direct | Pass |
-| File edited while the app runs: breakpoints follow Vite's update | IDE, direct | Pass |
+| File edited while the app runs: the program and its breakpoints follow Vite's update | IDE, direct | Pass. If another program made the edit, the open editor keeps the old text, so the highlighted line can look wrong |
 | Pause the window by itself, from the Threads list | IDE | Pass |
 | Uncaught error in the window | Direct | Pass: stops on the line |
 | Stop ends the app, while paused and while running | IDE | Pass |
@@ -54,7 +56,7 @@ Screenshots: [window paused](evidence/2026-12-24-typescript-tauri/window-paused.
 | Situation | What happens |
 | --- | --- |
 | The window is paused | Rust keeps running and can stop at its own breakpoints |
-| Rust is paused | The window stands still too, because WebKit's inspector lives in the Rust process. Its last call stack can be read. Its values can't, and Craidd says why |
+| Rust is paused | The window stands still too, because WebKit's inspector lives in the Rust process. Its last call stack can be read. Its values can't, and Variables and Watch say why |
 | Both are paused, and Rust continues | Craidd shows the window's stop again |
 | Both are paused, and the window continues | Rust stays paused and is shown. The window goes on when Rust does |
 | A step in the window calls Rust, which stops | Continue Rust, and the window's step finishes |
@@ -70,10 +72,11 @@ operator accepted this as D-6 in the design.
 | --- | --- |
 | Addresses | `127.0.0.1` only. This machine's network address refuses the connection |
 | The second port seen in the prototype | WebKit's own link between the app and its web process. It is opened with the first, on `127.0.0.1`, and closes with it |
-| After Stop while paused, Stop while running, the app being killed, or the adapter being killed | Both closed |
+| After Stop while paused, Stop while running, or the app, Craidd's adapter, `lldb-dap`, or both of those together being killed | Both closed |
 | A web page in a browser on this machine | Refused. WebKit answers 403 to a foreign origin or host name, for the page list and the debugger alike. The same request without them was accepted |
 | A normal Run (`npm run tauri dev`) | Opens nothing |
-| A release build | Opens nothing |
+| A release build started by itself | Opens nothing |
+| Debug of a build without debug assertions: the release profile, or `--release`, `-r` or `--profile release` in the command | Opens nothing. Rust is debugged and the output says why the window isn't |
 | Debug with `CRAIDD_DEBUG_WINDOW=0` | Opens nothing |
 
 **Remaining risk, larger than Node's.** WebKit's port has no password. While you
@@ -83,8 +86,9 @@ the Rust commands that the window may call. WebKit serves one debugger at a
 time, so such a program disconnects Craidd, which reports it in the output. A
 program that got in first and was then replaced by Craidd would not be reported.
 
-**Release builds and the variable.** Craidd never sets
-`WEBKIT_INSPECTOR_HTTP_SERVER` for a Run or a release profile. If someone sets
+**Release builds and the variable.** Craidd sets `WEBKIT_INSPECTOR_HTTP_SERVER`
+only for a Debug of a program that Cargo reports it built with debug assertions,
+never for a Run. If someone sets
 it by hand, a release build opens the port as well. That is WebKit's behaviour,
 with or without Craidd.
 
@@ -104,7 +108,9 @@ missing values. That has to be tried on each distribution.
 ## Rust, C/C++ and C#
 
 A Rust program that is not a Tauri app, and every C++ and C# program, starts its
-debugger exactly as before.
+debugger exactly as before. One thing changed for all Rust and C++: if `lldb-dap`
+dies, Craidd now ends the program it was debugging. Before, the program was left
+running by itself. A process that Craidd attached to is still never ended.
 
 | Check | Result |
 | --- | --- |
@@ -129,6 +135,18 @@ language-server code changed.
 - **A condition or Watch over about 60,000 characters** is refused with a message
   that says it is too long.
 
+## After the independent check
+
+| Finding | Now |
+| --- | --- |
+| `lldb-dap` dies and the app keeps running with its port open | Craidd ends the app, which it knows by process number and start time, before it shows the session as over. This also holds if Craidd's adapter dies at the same moment |
+| `cargo build --release` in the command opens the port | Craidd goes by what Cargo reports about the program it built, not by the toolbar or the command's text |
+| The old stop stayed on screen when the app reloaded a paused window | The window is shown as running |
+| Variables disappeared without a reason while Rust was paused | It gives the reason |
+| Thread names did not say which window they are | They carry the window's Tauri label. A page that has none, such as another site, stays "Tauri window" with a number |
+
+The tests for the first two failed on the code before the fix (`a890564`) and pass after it.
+
 ## Limits
 
 - The Pause button pauses the side that stopped last, and Rust at first. To pause
@@ -137,8 +155,8 @@ language-server code changed.
   promise that a longer expression changes nothing. Watch accepts any expression.
 - Pause takes effect when the window's own code next runs.
 - A breakpoint shows as set at once, even on a line with no code.
-- The window is debugged when its files come from Vite. With the release profile
-  only Rust is debugged, so that a release build never opens the port.
+- The window is debugged when its files come from Vite. In a build
+  without debug assertions only Rust is debugged, so that it never opens the port.
 - Web workers, frames from other sites, and `.vue` or `.svelte` files are not covered.
 - With a linked Native window (Live Driver Injection), only Rust is debugged.
 - Browsers remain deferred.
