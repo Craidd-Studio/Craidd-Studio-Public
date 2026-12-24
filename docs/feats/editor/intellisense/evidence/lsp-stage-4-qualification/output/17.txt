@@ -1,0 +1,4 @@
+local variable from an object -> "function f(o: { zz: number }) { const { zz } = o; return zz; }"
+local used as shorthand -> "function f() { const zz = 1; return { zz }; }"
+exported function, importer not open -> "export function zz() {}\nzz();"
+imported name -> "import { zz } from './b';\nzz();"

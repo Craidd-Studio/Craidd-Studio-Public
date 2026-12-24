@@ -87,6 +87,8 @@ pub(crate) struct LaunchSpec {
     /// Answers `workspace/configuration`, by dotted section.
     pub configuration: Value,
     pub lazy_additional_edits: bool,
+    /// Whether this server's quick fixes are offered.
+    pub edits_code: bool,
     /// Client `experimental` capabilities, declared by the adapter.
     pub experimental: Value,
     /// The adapter's workspace-reload request, if its server has one.
@@ -329,6 +331,7 @@ impl Session {
         while !self.wait_until(TREE_REFRESH, |status| status.phase.is_terminal()) {
             self.refresh_tree();
             self.check_resync_bound();
+            self.with_documents(|docs, sink| docs.close_former(sink));
             self.check_ready_fallback();
         }
     }
@@ -385,7 +388,7 @@ impl Session {
             "clientInfo": { "name": "Craidd Studio", "version": env!("CARGO_PKG_VERSION") },
             "rootUri": spec.root_uri,
             "workspaceFolders": folders,
-            "capabilities": caps::client_capabilities(spec.lazy_additional_edits, &spec.experimental),
+            "capabilities": caps::client_capabilities(spec.lazy_additional_edits, spec.edits_code, &spec.experimental),
             "initializationOptions": spec.init_options,
             "trace": "off",
         });
@@ -403,7 +406,9 @@ impl Session {
         match outcome {
             Ok(Outcome::Result(result)) => match caps::validate(&result) {
                 Err(reason) => { self.terminate(Phase::Failed, &format!("invalid initialize result: {reason}")); }
-                Ok(negotiated) => {
+                Ok(mut negotiated) => {
+                    negotiated.code_action &= spec.edits_code;
+                    negotiated.rename &= spec.edits_code;
                     if self.notify_in("initialized", json!({}), &[Phase::Initializing]).is_err() {
                         if lock(&self.0.status).phase == Phase::Initializing {
                             self.terminate(Phase::Failed, "could not send initialized");
@@ -557,6 +562,8 @@ impl Session {
                 if pulled { lock(&self.0.counters).refreshes += 1; self.0.changed.notify_all(); }
                 Ok(Value::Null)
             }
+            // Nothing to do later: Craidd's settings for a server never change while it runs.
+            "client/registerCapability" | "client/unregisterCapability" if protocol::only_settings_registration(params) => Ok(Value::Null),
             "client/registerCapability" | "client/unregisterCapability" => {
                 lock(&self.0.counters).capability_gaps += 1;
                 lock(&self.0.logs).push(LogLine { source: LogSource::Log, severity: 2,
@@ -777,6 +784,16 @@ impl Session {
         self.with_documents(|docs, sink| docs.open(sink, uri, language_id, text))
     }
 
+    /// A new page of the same window starts afresh: nothing of the previous
+    /// page's documents or requests is used again.
+    pub(crate) fn take_over(&self) {
+        let requests: Vec<i64> = lock(&self.0.pulls).drain().map(|(_, id)| id)
+            .chain(lock(&self.0.providers).drain().map(|(_, id)| id)).collect();
+        for id in requests { self.cancel(id); }
+        self.with_documents(|docs, sink| docs.take_over(sink));
+        self.publish_resync();
+    }
+
     pub(crate) fn change_document(&self, uri: &str, epoch: u64, changes: Vec<Value>) -> Result<DocView, DocError> {
         self.documents_ready()?;
         let view = self.with_documents(|docs, sink| docs.change(sink, uri, epoch, changes, Instant::now()));
@@ -862,6 +879,17 @@ impl Session {
         })?;
         lock(&self.0.providers).insert(key, request.id);
         Ok((request, epoch))
+    }
+
+    /// One more question on behalf of a provider request, about a file that need not be open. No answer is `None`.
+    pub(crate) fn follow_up(&self, kind: ProviderKind, params: Value) -> Option<Value> {
+        let request = self.begin_request(kind.method(), params).ok()?;
+        let id = request.id;
+        match request.wait(kind.timeout()) {
+            Outcome::Result(value) => Some(value),
+            Outcome::NoResult => { self.cancel(id); None }
+            _ => None,
+        }
     }
 
     /// Remember the files a reply pointed at (canonicalised), so an unowned one can be read once and only once the server named it.
@@ -959,7 +987,7 @@ impl Session {
         {
             let documents = lock(&self.0.documents);
             events.retain(|event| match event {
-                Delivered::Diagnostics { uri, version: Some(version), .. } => documents.version(uri).map_or(true, |current| *version >= current),
+                Delivered::Diagnostics { uri, version: Some(version), .. } => !documents.is_stale(uri, *version),
                 _ => true,
             });
         }
@@ -991,6 +1019,12 @@ impl Session {
     /// A client-side line in this session's log (shown in Output).
     pub(crate) fn note(&self, text: &str) {
         lock(&self.0.logs).push(LogLine { source: LogSource::Log, severity: 4, text: text.into() });
+        self.0.changed.notify_all();
+    }
+
+    /// A status field owned by the file watcher.
+    pub(crate) fn touch_status(&self, change: impl FnOnce(&mut StatusRecord)) {
+        lock(&self.0.status).touch(change);
         self.0.changed.notify_all();
     }
 

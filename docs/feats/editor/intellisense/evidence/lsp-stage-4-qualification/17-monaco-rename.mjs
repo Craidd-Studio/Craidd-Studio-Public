@@ -1,0 +1,7 @@
+// Is Monaco's rename safe when the name is local to one file? Same worker calls as Monaco's RenameAdapter.
+import path from "node:path"; import { pathToFileURL } from "node:url"; globalThis.self = globalThis; const { TypeScriptWorker } = await import(pathToFileURL(path.join(process.argv[2], "tsWorker.js")));
+const run = async (name, text, needle, others = []) => { const files = [["/p/a.ts", text], ...others]; const w = new TypeScriptWorker({ getMirrorModels: () => files.map(([f, t]) => ({ uri: { path: f, toString: () => "file://" + f }, version: 1, getValue: () => t })) }, { compilerOptions: { allowNonTsExtensions: true, target: 99 }, extraLibs: {}, inlayHintsOptions: {} }); const l = await w.findRenameLocations("file:///p/a.ts", text.indexOf(needle), false, false, false); let out = text; for (const x of l.filter((x) => x.fileName.endsWith("a.ts")).sort((a, b) => b.textSpan.start - a.textSpan.start)) out = out.slice(0, x.textSpan.start) + "zz" + out.slice(x.textSpan.start + x.textSpan.length); console.log(name, "->", JSON.stringify(out)); };
+await run("local variable from an object", "function f(o: { size: number }) { const { size } = o; return size; }", "size } = o");
+await run("local used as shorthand", "function f() { const size = 1; return { size }; }", "size = 1");
+await run("exported function, importer not open", "export function area() {}\narea();", "area");
+await run("imported name", "import { area } from './b';\narea();", "area();");

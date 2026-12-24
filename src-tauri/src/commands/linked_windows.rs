@@ -730,6 +730,7 @@ pub fn update_linked_window(
     let path = update.solution_path.as_deref().and_then(|path| fs::canonicalize(path).ok())
         .filter(|path| path.is_file())
         .map(|path| path.to_string_lossy().into_owned());
+    crate::open_solutions::register(window.label(), path.as_deref().and_then(|cln| std::path::Path::new(cln).parent()));
     if previous_selection.as_ref().is_some_and(|old| Some(&old.0) != path.as_ref()) {
         app.state::<crate::terminal::Terminals>().close(window.label(), None);
     }
@@ -777,7 +778,8 @@ pub fn update_linked_window(
                 }
                 file
             }),
-            tabs: update.tabs.into_iter().take(100).collect(),
+            // Every unsaved file is kept: a rename in another window must not write over it.
+            tabs: update.tabs.into_iter().enumerate().filter(|(at, tab)| *at < 100 || tab.dirty).map(|(_, tab)| tab).collect(),
             output: update.output.chars().rev().take(16_000).collect::<String>().chars().rev().collect(),
             dirty_count: update.dirty_count,
             debug_frames: update.debug_frames.into_iter().take(32).collect(),
@@ -814,6 +816,16 @@ pub fn update_linked_window(
     drop(registry);
     if selection_changed { super::native_debug::window_closed(&app, window.label()); }
     Ok(result)
+}
+
+/// The first of `paths` that another window, shown or hidden, has unsaved.
+pub(crate) fn unsaved_elsewhere(app: &AppHandle, label: &str, paths: &[std::path::PathBuf]) -> Option<String> {
+    let registry = app.state::<LinkedWindowRegistry>();
+    let registry = registry.0.lock().unwrap_or_else(|p| p.into_inner());
+    registry.windows.iter().filter(|(other, item)| other.as_str() != label && item.dirty_count > 0).find_map(|(_, item)| {
+        item.tabs.iter().filter(|tab| tab.dirty).find(|tab| fs::canonicalize(&tab.path).is_ok_and(|p| paths.contains(&p)))
+            .map(|tab| format!("{} has unsaved changes in window CS{}. Save or discard them there first.", tab.path, item.window_id))
+    })
 }
 
 pub fn note_debug_state(app: &AppHandle, label: &str, status: &str, file: Option<&str>, line: Option<u32>, reason: Option<&str>) {

@@ -30,7 +30,7 @@ export type SettleOutcome = "applied" | "stale" | "busy" | "empty" | "cancelled"
 
 export const COMMANDS: Record<ProviderKind, string> = {
   hover: "lsp_hover", definition: "lsp_definition", references: "lsp_references", documentSymbol: "lsp_document_symbol", completion: "lsp_completion", completionResolve: "lsp_completion_resolve",
-  signatureHelp: "lsp_signature_help",
+  signatureHelp: "lsp_signature_help", codeAction: "lsp_code_action", prepareRename: "lsp_prepare_rename", rename: "lsp_rename",
 };
 
 export class ProviderRequests {
@@ -48,9 +48,11 @@ export class ProviderRequests {
 
   /**
    * Resolves to the server's value, or `null` for anything that should show nothing: no binding,
-   * busy, not synced, no result, a stale or superseded or cancelled reply. Never throws.
+   * busy, not synced, no result, a stale or superseded or cancelled reply. Never throws. `explain` hears the
+   * server's own refusal, where the user asked for something and must be told why not.
    */
-  async request(kind: ProviderKind, fileId: string, args: Record<string, unknown>, token?: RequestToken): Promise<unknown | null> {
+  async request(kind: ProviderKind, fileId: string, args: Record<string, unknown>, token?: RequestToken,
+    explain?: (why: string) => void): Promise<unknown | null> {
     const began = Date.now();
     const settle = (outcome: SettleOutcome, value: unknown | null = null) => { this.onSettle(kind, outcome, Date.now() - began); return value; };
     const binding = this.host.binding(fileId);
@@ -67,6 +69,7 @@ export class ProviderRequests {
     try {
       const reply = await this.host.call(COMMANDS[kind], { session: binding.session, uri: binding.uri, ...args });
       if (reply.kind === "busy") { this.stats.busy++; return settle("busy"); }
+      if (reply.kind === "error") explain?.(reply.message);
       if (reply.kind !== "result") { this.stats.empty++; return settle("empty"); }
       const now = this.host.stamp(fileId);
       const stale = !now || now.epoch !== sent.epoch || now.versionId !== sent.versionId || reply.epoch !== sent.epoch

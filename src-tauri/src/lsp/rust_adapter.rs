@@ -180,12 +180,12 @@ impl LanguageAdapter for RustAdapter {
             Err(error) => (project.folder.clone(), None, vec![format!("Cargo workspace discovery failed; using the project folder ({error})")]),
         };
         Ok(ServerContext { implementation, args: vec![], root, projects: vec![project.clone()],
-            init_options: default_init_options(), env: vec![], lsp_language_id: "rust", section: "rust-analyzer",
+            init_options: default_init_options(), settings: None, env: vec![], lsp_language_id: "rust", section: "rust-analyzer",
             // Decision 17: silent workspace-load and proc-macro failures are reported this way.
             experimental: serde_json::json!({ "serverStatusNotification": true }),
             // V27: health stays `error` after a fixed manifest until the workspace reloads.
             reload_method: Some("rust-analyzer/reloadWorkspace"),
-            manifests, notes, launch_lines: vec![], provisional: None })
+            manifests, notes, launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None })
     }
 }
 
@@ -213,7 +213,7 @@ mod tests {
         RustAdapter::with(|| Ok(ToolRef { path: "/usr/bin/rust-analyzer".into(), version: "test".into() }), cargo, METADATA_TIMEOUT)
     }
     fn project(folder: &Path) -> ProjectRef {
-        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "rust".into(), folder: folder.into(), build_dir: None, build_root: None, build_refused: None }
+        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "rust".into(), folder: folder.into(), solution_root: folder.into(), build_dir: None, build_root: None, build_refused: None }
     }
 
     #[test]
@@ -259,6 +259,7 @@ mod tests {
         let adapter = adapter();
         let first = adapter.resolve(&project(&broken.0)).unwrap();
         assert_eq!(first.root, broken.0, "falls back to the project folder");
+        assert!(super::super::caps::client_capabilities(true, first.own_launch_spec().edits_code, &json!({}))["textDocument"].get("rename").is_none(), "rust-analyzer is never told of rename");
         assert!(first.notes[0].starts_with("Cargo workspace discovery failed"));
         adapter.resolve(&project(&broken.0)).unwrap();
         assert_eq!(adapter.metadata_runs(), 1, "a broken manifest is not re-run on every open");

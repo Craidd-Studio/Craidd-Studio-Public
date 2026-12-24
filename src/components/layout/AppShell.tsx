@@ -16,6 +16,7 @@ import AncestorSolutionDialog from "../dialogs/AncestorSolutionDialog";
 import PreferencesDialog from "../preferences/PreferencesDialog";
 import DeletedFileDialog from "../dialogs/DeletedFileDialog";
 import SaveConflictDialog from "../dialogs/SaveConflictDialog";
+import RenameSymbol from "../dialogs/RenameSymbol";
 import CriticalWorkspaceBanner from "./CriticalWorkspaceBanner";
 import EnvironmentNotice from "./EnvironmentNotice";
 import NewProjectDialog from "../dialogs/NewProjectDialog";
@@ -214,7 +215,7 @@ export default function AppShell({ startProjectDialog = false, onCloseStartProje
     const api = import("@tauri-apps/api/core");
     for (const language of languages) {
       void api.then(({ invoke }) =>
-        invoke<ProjectToolchainCheck>("ensure_project_toolchain", { language })
+        invoke<ProjectToolchainCheck>("ensure_project_toolchain", { language, root: rootPath })
       ).then((check) => {
         if (cancelled) return;
         setToolchainChecks((previous) => [...previous.filter((item) => item.language !== language), check]);
@@ -342,6 +343,7 @@ export default function AppShell({ startProjectDialog = false, onCloseStartProje
       <AncestorSolutionDialog />
       <SaveSessionDialog />
       <SessionNotice />
+      <RenameSymbol />
       {prefsOpen && <PreferencesDialog initialArea={prefsArea} initialLanguage={prefsLanguage} onClose={() => setPrefsOpen(false)} />}
       {pendingSave?.kind === "deleted" && (
         <DeletedFileDialog

@@ -1,0 +1,19 @@
+ 16:54:20 up 1 day, 15:44,  1 user,  load average: 6.30, 3.15, 1.64
+first hover 634 ms true (method) DocumentTracker.bind(fileId: string, binding: Binding): void
+diagnostics 719 ms 0
+definition 1 ms documents.ts
+completion 11 ms 22
+project <scratch>/self/tsconfig.json 351 files
+VmRSS 396 MB, VmHWM 396 MB
+first hover 638 ms true (method) DocumentTracker.bind(fileId: string, binding: Binding): void
+diagnostics 726 ms 0
+definition 1 ms documents.ts
+completion 11 ms 22
+project <scratch>/self/tsconfig.json 351 files
+VmRSS 415 MB, VmHWM 415 MB
+first hover 616 ms true (method) DocumentTracker.bind(fileId: string, binding: Binding): void
+diagnostics 713 ms 0
+definition 1 ms documents.ts
+completion 11 ms 22
+project <scratch>/self/tsconfig.json 351 files
+VmRSS 411 MB, VmHWM 411 MB

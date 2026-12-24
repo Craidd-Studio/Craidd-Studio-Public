@@ -445,7 +445,7 @@ pub fn stat_files(paths: Vec<String>) -> Vec<FileStat> {
 /// The new text is already in place, so a folder that cannot be opened for
 /// reading or synced (VirtualBox shares answer EINVAL) is not a failed save.
 /// Real faults, such as an I/O error, are still reported.
-fn sync_directory(directory: &Path) -> io::Result<()> {
+pub(crate) fn sync_directory(directory: &Path) -> io::Result<()> {
     let handle = match fs::File::open(directory) {
         Err(error) if error.kind() == io::ErrorKind::PermissionDenied => return Ok(()),
         opened => opened?,
@@ -470,7 +470,17 @@ fn atomic_overwrite(path: &Path, content: &[u8]) -> io::Result<()> {
     };
     let parent = target.parent().ok_or_else(|| io::Error::other("File has no parent directory"))?;
     fs::create_dir_all(parent)?;
-    let existing = fs::metadata(&target).ok();
+    let temporary = stage_overwrite(&target, content)?;
+    let result = fs::rename(&temporary, &target).and_then(|()| sync_directory(parent));
+    if result.is_err() { let _ = fs::remove_file(&temporary); }
+    result
+}
+
+/// The new content in a finished file beside `target`, with its permissions,
+/// ready to be renamed over it. Nothing is left behind on failure.
+pub(crate) fn stage_overwrite(target: &Path, content: &[u8]) -> io::Result<std::path::PathBuf> {
+    let parent = target.parent().ok_or_else(|| io::Error::other("File has no parent directory"))?;
+    let existing = fs::metadata(target).ok();
     let (temporary, mut file) = loop {
         let nonce = SAVE_NONCE.fetch_add(1, Ordering::Relaxed);
         let temporary = parent.join(format!(".craidd-save-{}-{nonce}", std::process::id()));
@@ -483,13 +493,10 @@ fn atomic_overwrite(path: &Path, content: &[u8]) -> io::Result<()> {
     let result = (|| {
         if let Some(metadata) = existing { file.set_permissions(metadata.permissions())?; }
         file.write_all(content)?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(&temporary, &target)?;
-        sync_directory(parent)
+        file.sync_all()
     })();
     if result.is_err() { let _ = fs::remove_file(&temporary); }
-    result
+    result.map(|()| temporary)
 }
 
 #[tauri::command(async)]

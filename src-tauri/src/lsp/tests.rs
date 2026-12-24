@@ -22,7 +22,7 @@ fn spec(script: &str) -> LaunchSpec {
     let (program, args, env) = fake_server::command(script);
     LaunchSpec { program, args, env, cwd: std::env::temp_dir(), root_uri: "file:///ws".into(), workspace_name: "ws".into(),
         init_options: json!({"cargo": {"targetDir": true}}), configuration: json!({"rust-analyzer": {"cargo": {"targetDir": true}}}),
-        lazy_additional_edits: false, experimental: json!({}), reload_method: Some("rust-analyzer/reloadWorkspace".into()) }
+        lazy_additional_edits: false, edits_code: false, experimental: json!({}), reload_method: Some("rust-analyzer/reloadWorkspace".into()) }
 }
 
 fn start(script: &str) -> Session { Session::start(spec(script), limits(), 1) }
@@ -105,6 +105,55 @@ fn server_requests_are_answered_by_the_backend_alone() {
     assert!(session.logs().0.iter().any(|l| l.source == LogSource::Show && l.text == "pick one"));
     session.stop();
     assert_clean_end(&session, Phase::Exited, "stopped");
+}
+
+#[test]
+fn a_server_that_refuses_null_params_still_stops_gracefully() {
+    // Long waits: a refused `shutdown` or `exit` would use one up and be plain to see.
+    let waits = Limits { shutdown_wait: Duration::from_secs(6), exit_wait: Duration::from_secs(6), ..limits() };
+    let session = Session::start(spec("strict_params"), waits, 1);
+    assert!(session.wait_until(WAIT, |s| s.phase == Phase::Ready));
+    let started = Instant::now();
+    session.stop();
+    assert_clean_end(&session, Phase::Exited, "stopped");
+    assert!(started.elapsed() < Duration::from_secs(5), "took {:?}", started.elapsed());
+}
+
+#[test]
+fn the_settings_registration_is_accepted_and_any_other_refused() {
+    let session = ready("registers");
+    let replied = |id: &str| session.logs().0.into_iter().find(|l| l.text.starts_with("reply ") && l.text.contains(id)).map(|l| l.text);
+    assert!(eventually(|| replied("2001").is_some() && replied("2002").is_some()));
+    assert_eq!(replied("2001").unwrap(), r#"reply {"id":2001,"jsonrpc":"2.0","result":null}"#);
+    assert!(replied("2002").unwrap().contains("error"));
+    assert_eq!(session.counters().capability_gaps, 1);
+    session.stop();
+    assert_clean_end(&session, Phase::Exited, "stopped");
+}
+
+const RUST_REPLY: &str = r#"reply {"id":3001,"jsonrpc":"2.0","result":[{"cargo":{"targetDir":true},"files":{"watcher":"server"}},{"targetDir":true},null,{"rust-analyzer":{"cargo":{"targetDir":true},"files":{"watcher":"server"}}}]}"#;
+
+/// The bytes each server receives for its settings, frozen from the code before Stage 4 split settings from init
+/// options. A change here is a change to what rust-analyzer or clangd is told.
+#[test]
+fn stage_4_rust_analyzer_and_clangd_settings_replies_are_unchanged() {
+    let reply = |context: ServerContext, sections: &str| {
+        let own = context.own_launch_spec();
+        let mut spec = spec(&format!("configuration={sections}"));
+        (spec.configuration, spec.root_uri, spec.init_options) = (own.configuration, own.root_uri, own.init_options);
+        let session = Session::start(spec, limits(), 1);
+        assert!(eventually(|| log_text(&session, "reply ").is_some()));
+        let text = log_text(&session, "reply ").unwrap();
+        session.stop();
+        assert_clean_end(&session, Phase::Exited, "stopped");
+        text
+    };
+    let context = |section: &'static str, init_options: Value| ServerContext {
+        implementation: ToolRef { path: "/s".into(), version: "1".into() }, args: vec![], root: "/ws".into(), projects: vec![], init_options,
+        settings: None, env: vec![], lsp_language_id: "x", section, experimental: Value::Null, reload_method: None, manifests: None,
+        notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None };
+    assert_eq!(reply(context("rust-analyzer", super::rust_adapter::default_init_options()), "rust-analyzer+rust-analyzer.cargo+typescript+*"), RUST_REPLY);
+    assert_eq!(reply(context("clangd", json!({})), "clangd+rust-analyzer+*"), r#"reply {"id":3001,"jsonrpc":"2.0","result":[{},null,{"clangd":{}}]}"#);
 }
 
 #[test]
@@ -259,7 +308,7 @@ fn every_terminal_cause_leaves_the_same_invariants() {
 fn context(script: &str, root: &str) -> ServerContext {
     let (program, args, env) = fake_server::command(script);
     ServerContext { implementation: ToolRef { path: program, version: "fake".into() }, args, root: root.into(),
-        projects: vec![], init_options: json!({}), env, lsp_language_id: "rust", section: "rust-analyzer", experimental: json!({}), reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
+        projects: vec![], init_options: json!({}), settings: None, env, lsp_language_id: "rust", section: "rust-analyzer", experimental: json!({}), reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None }
 }
 
 #[test]
@@ -482,6 +531,25 @@ fn delivery_batches_are_acknowledged_and_carry_status_logs_and_fresh_pushes() {
 }
 
 #[test]
+fn a_shown_windows_new_page_replaces_the_text_of_its_kept_server() {
+    let session = ready("pull");
+    session.open_document(DOC, "rust", "one bad\n").unwrap();
+    session.open_document("file:///ws/src/util.rs", "rust", "old").unwrap();
+    let old_reply = session.begin_request("test/never", json!({})).unwrap();
+    session.take_over();
+    assert_eq!(server_text(&session, "file:///ws/src/util.rs")["text"], Value::Null, "not opened by the new page: the disk is read");
+    assert!(matches!(session.begin_pull(DOC, None), Err(super::session::PullError::NotSynced)), "no request before the new text");
+    let view = session.open_document(DOC, "rust", "// added\none bad\ntwo bad\n").unwrap();
+    assert_eq!((view.version, view.epoch), (2, 2));
+    assert_eq!(server_text(&session, DOC)["text"], "// added\none bad\ntwo bad\n");
+    let Outcome::Result(report) = pull(&session, None) else { panic!() };
+    assert_eq!(report["items"].as_array().unwrap().len(), 2);
+    session.cancel(old_reply.id);
+    session.stop();
+    assert_clean_end(&session, Phase::Exited, "stopped");
+}
+
+#[test]
 fn a_push_older_than_the_documents_version_is_dropped() {
     let session = ready("push_stale");
     session.open_document(DOC, "rust", "a").unwrap();
@@ -578,7 +646,7 @@ fn real_rust_analyzer_smoke() {
     std::fs::write(dir.join("src/util.rs"), "pub fn ok() {}\n").unwrap();
     let tool = (server.clone(), version.clone());
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: tool.0.clone(), version: tool.1.clone() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
+    let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "rust".into(), folder: dir.clone(), solution_root: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     let started = Instant::now();
     let session = Session::start(context.launch_spec(adapter.configuration_section()), Limits::default(), 1);
@@ -660,7 +728,7 @@ fn real_rust_analyzer_broken_at_start_recovers_through_reload() {
     std::fs::write(dir.join("Cargo.toml"), "[package\nname = \"smoke\"\n").unwrap();
     std::fs::write(dir.join("src/main.rs"), "fn main() {}\n").unwrap();
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: server.clone(), version: "installed".into() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "b".into(), name: "b".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
+    let project = ProjectRef { id: "b".into(), name: "b".into(), language: "rust".into(), folder: dir.clone(), solution_root: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let session = Session::start(adapter.resolve(&project).unwrap().launch_spec("rust-analyzer"), Limits::default(), 1);
     assert!(session.wait_until(Duration::from_secs(60), |s| s.phase == Phase::Ready));
     let broke = session.wait_until(Duration::from_secs(60), |s| s.health.as_ref().is_some_and(|h| h.health == "error") || s.ready_fallback);
@@ -773,7 +841,7 @@ fn real_rust_analyzer_v2_watch_limit_warns() {
     eprintln!("[v2] {holding}");
     let started = Instant::now();
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: server.clone(), version: "installed".into() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "v2".into(), name: "v2".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
+    let project = ProjectRef { id: "v2".into(), name: "v2".into(), language: "rust".into(), folder: dir.clone(), solution_root: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let mut spec = adapter.resolve(&project).unwrap().launch_spec("rust-analyzer");
     spec.env.retain(|(k, _)| k != "RA_LOG");
     let session = Session::start(spec, Limits::default(), 1);
@@ -846,7 +914,7 @@ fn real_rust_analyzer_decision_33_broken_root_ignores_a_nested_non_member() {
     std::fs::write(dir.join("Cargo.toml"), "[package\nname = \"d33\"\n").unwrap();
     std::fs::write(dir.join("src/main.rs"), "fn main() {}\n").unwrap();
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: server.clone(), version: "installed".into() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "d33".into(), name: "d33".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
+    let project = ProjectRef { id: "d33".into(), name: "d33".into(), language: "rust".into(), folder: dir.clone(), solution_root: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     assert!(context.manifests.is_none(), "membership was never resolved");
     let (root, members) = (context.root.clone(), context.manifests.clone());
@@ -1130,7 +1198,7 @@ fn real_rust_analyzer_hashmap_completion_end_to_end() {
     let uri = super::adapter::file_uri(&dir.join("src/main.rs"));
     let tool = (server.clone(), version.clone());
     let adapter = RustAdapter::with(move || Ok(ToolRef { path: tool.0.clone(), version: tool.1.clone() }), move || Ok(cargo.clone()), Duration::from_secs(10));
-    let project = ProjectRef { id: "e2e".into(), name: "e2e".into(), language: "rust".into(), folder: dir.clone(), build_dir: None, build_root: None, build_refused: None };
+    let project = ProjectRef { id: "e2e".into(), name: "e2e".into(), language: "rust".into(), folder: dir.clone(), solution_root: dir.clone(), build_dir: None, build_root: None, build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     let spec = context.launch_spec(adapter.configuration_section());
     assert!(spec.lazy_additional_edits, "the adapter declares lazy additionalTextEdits (F3)");
@@ -1246,7 +1314,7 @@ fn stage_2_a_server_with_no_reload_or_status_hook_never_receives_one() {
     let spec = context.own_launch_spec();
     assert_eq!(spec.configuration, json!({ "clangd": {} }), "its own workspace/configuration section");
     assert_eq!(spec.reload_method, None);
-    let caps = super::caps::client_capabilities(spec.lazy_additional_edits, &spec.experimental);
+    let caps = super::caps::client_capabilities(spec.lazy_additional_edits, spec.edits_code, &spec.experimental);
     assert!(caps.get("experimental").is_none(), "no serverStatus request is offered");
     let session = Session::start(spec, limits(), 1);
     assert!(session.wait_until(WAIT, |s| s.phase == Phase::Ready));
@@ -1285,7 +1353,7 @@ fn real_clangd_smoke() {
     let tool = (server.clone(), version.clone());
     let adapter = ClangdAdapter::with(move || Ok(ToolRef { path: tool.0.clone(), version: tool.1.clone() }),
         || None, crate::commands::toolchain::find_executable);
-    let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "cpp".into(), folder: dir.clone(), build_dir: Some(build.clone()), build_root: Some(dir.clone()), build_refused: None };
+    let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "cpp".into(), folder: dir.clone(), solution_root: dir.clone(), build_dir: Some(build.clone()), build_root: Some(dir.clone()), build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     assert_eq!(context.root, dir, "root from CMAKE_HOME_DIRECTORY");
     let started = Instant::now();
@@ -1341,5 +1409,97 @@ fn real_clangd_smoke() {
     assert_clean_end(&session, Phase::Exited, "stopped");
     // Craidd wrote nothing beside the fixture: no compile_flags.txt, no .clangd, no database in the source tree.
     for absent in ["compile_flags.txt", ".clangd", "compile_commands.json", "src/compile_commands.json"] { assert!(!dir.join(absent).exists(), "{absent}"); }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Opt-in, against a real TypeScript 7 (`CRAIDD_TS7` names its `tsc`; skipped when unset):
+/// `CRAIDD_TS7=… cargo test --lib real_typescript -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn real_typescript_smoke() {
+    use super::adapter::{LanguageAdapter, ProjectRef};
+    use super::providers::ProviderKind;
+    use super::typescript_adapter::TypeScriptAdapter;
+    use super::watcher::WatchHub;
+    let Some(tsc) = std::env::var_os("CRAIDD_TS7").map(PathBuf::from) else { eprintln!("CRAIDD_TS7 unset: skipped"); return; };
+    let dir = std::env::temp_dir().join(format!("craidd-ts-smoke-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    let dir = dir.canonicalize().unwrap();
+    std::fs::write(dir.join("tsconfig.json"), r#"{"compilerOptions":{"strict":true,"noEmit":true,"module":"esnext","moduleResolution":"bundler"},"include":["src"]}"#).unwrap();
+    std::fs::write(dir.join("src/util.ts"), "export function add(a: number, b: number): number { return a + b; }\n").unwrap();
+    let main = "import { add } from './util';\nconst total: string = add(1, 2);\nadd(\ntotal.\n";
+    std::fs::write(dir.join("src/main.ts"), main).unwrap();
+    let adapter = TypeScriptAdapter::with("typescript", move |_| Ok(tsc.clone()), crate::commands::toolchain::version_line);
+    let project = ProjectRef { id: "ts".into(), name: "ts".into(), language: "typescript".into(), folder: dir.clone(), solution_root: dir.clone(),
+        build_dir: None, build_root: None, build_refused: None };
+    let context = adapter.resolve(&project).unwrap();
+    let started = Instant::now();
+    let session = Session::start(context.own_launch_spec(), Limits::default(), 1);
+    let long = Duration::from_secs(20);
+    assert!(session.wait_until(long, |s| s.phase == Phase::Ready || s.phase.is_terminal()));
+    assert_eq!(session.status().phase, Phase::Ready, "{:?}", session.status().terminal_reason);
+    let ready_ms = started.elapsed().as_millis();
+    let hub = WatchHub::default();
+    hub.subscribe(&dir, context.watch.unwrap(), Box::new(session.clone()));
+    assert!(session.wait_until(long, |s| s.file_watching.is_some()));
+    let uri = super::adapter::file_uri(&dir.join("src/main.ts"));
+    session.open_document(&uri, "typescript", main).unwrap();
+    let ask = |kind: ProviderKind, line: u32, character: u32| {
+        let (request, _) = session.begin_provider(kind, &uri, json!({ "position": { "line": line, "character": character }, "context": { "triggerKind": 1, "isRetrigger": false } })).unwrap();
+        match request.wait(long) { Outcome::Result(value) => value.to_string(), other => panic!("{kind:?}: {other:?}") }
+    };
+    assert!(ask(ProviderKind::Hover, 1, 23).contains("function add"));
+    assert!(ask(ProviderKind::Definition, 1, 23).contains("util.ts"));
+    assert!(ask(ProviderKind::SignatureHelp, 2, 4).contains("a: number"));
+    assert!(ask(ProviderKind::Completion, 3, 6).contains("toUpperCase"));
+    let codes = || {
+        let request = session.begin_pull(&uri, None).unwrap();
+        let id = request.id;
+        let outcome = request.wait(long);
+        session.finish_pull(&uri, id);
+        match outcome { Outcome::Result(report) => report["items"].as_array().unwrap().iter().map(|d| d["code"].to_string()).collect::<Vec<_>>(), other => panic!("{other:?}") }
+    };
+    assert!(codes().contains(&"2322".to_string()), "{:?}", codes());
+    // Quick fixes come with their edits, all in this file, and no command to run.
+    let range = json!({ "start": { "line": 0, "character": 6 }, "end": { "line": 0, "character": 11 } });
+    let missing = "class Shape implements Area {}\ninterface Area { size: number }\nexport {};\n";
+    let fixable = super::adapter::file_uri(&dir.join("src/fix.ts"));
+    session.open_document(&fixable, "typescript", missing).unwrap();
+    let (request, _) = session.begin_provider(ProviderKind::CodeAction, &fixable, json!({ "range": range,
+        "context": { "diagnostics": [{ "range": range, "code": 2420, "message": "" }], "only": ["quickfix"], "triggerKind": 1 } })).unwrap();
+    let Outcome::Result(fixes) = request.wait(long) else { panic!("no fixes for {range}") };
+    let fix = fixes.as_array().and_then(|f| f.iter().find(|f| f["title"] == "Implement interface 'Area'")).unwrap_or_else(|| panic!("{fixes}"));
+    assert!(fix["edit"]["changes"][&fixable].as_array().is_some_and(|e| !e.is_empty()) && fix.get("command").is_none(), "{fix}");
+    // Rename reaches the unopened file; a built-in is refused with the reason.
+    let rename = |kind: ProviderKind, line: u32, character: u32| {
+        let (request, _) = session.begin_provider(kind, &uri, json!({ "position": { "line": line, "character": character }, "newName": "sum" })).unwrap();
+        request.wait(long)
+    };
+    assert!(matches!(rename(ProviderKind::PrepareRename, 1, 23), Outcome::Result(v) if v["placeholder"] == "add"));
+    let Outcome::Result(answer) = rename(ProviderKind::Rename, 1, 23) else { panic!("no rename") };
+    assert!(super::rename::only_aliases(&answer, "add", "sum"), "asked at a use, the server stops at the import: {answer}");
+    let answer = super::commands::from_declaration(&session, answer, &uri, (1, 23), "add", "sum", &dir).unwrap();
+    let (files, changes) = super::rename::plan(&answer, "add", "sum", &dir, &[dir.join("src/main.ts").display().to_string()]).unwrap();
+    assert_eq!(files.iter().map(|f| (f.name.as_str(), f.count, f.tab.is_some())).collect::<Vec<_>>(), [("src/main.ts", 3, true), ("src/util.ts", 1, false)]);
+    assert!(String::from_utf8_lossy(&changes[0].to).starts_with("export function sum(a: number"));
+    session.change_document(&uri, session.document(&uri).unwrap().epoch, vec![json!({ "text": "const n = [1].map(String);\n" })]).unwrap();
+    assert!(matches!(rename(ProviderKind::PrepareRename, 0, 15), Outcome::Error { message, .. } if message.contains("standard TypeScript library")));
+    session.change_document(&uri, session.document(&uri).unwrap().epoch, vec![json!({ "text": main })]).unwrap();
+    // Another program changes an unopened file; only the watcher can tell the server.
+    let refreshes = session.status().refresh;
+    std::fs::write(dir.join("src/util.ts"), "export function add(a: number, b: number): string { return String(a + b); }\n").unwrap();
+    let changed = Instant::now();
+    assert!(session.wait_until(long, |s| s.refresh > refreshes), "the server never asked for new diagnostics");
+    assert!(!codes().contains(&"2322".to_string()), "still the old answer: {:?}", codes());
+    eprintln!("[typescript smoke] {} ready after {ready_ms} ms; outside change shown after {} ms", context.implementation.version, changed.elapsed().as_millis());
+    assert_eq!(session.counters().capability_gaps, 0, "the settings registration is accepted");
+    let stopping = Instant::now();
+    session.stop();
+    assert_clean_end(&session, Phase::Exited, "stopped");
+    assert!(stopping.elapsed() < Duration::from_millis(1900), "shutdown and exit were understood: {:?}", stopping.elapsed());
+    eprintln!("[typescript smoke] stopped in {} ms", stopping.elapsed().as_millis());
+    let names: std::collections::BTreeSet<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(names.into_iter().collect::<Vec<_>>(), ["src", "tsconfig.json"], "nothing was written beside the project");
     let _ = std::fs::remove_dir_all(&dir);
 }

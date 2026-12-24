@@ -1,0 +1,25 @@
+accept=false exit      shutdown {"code":-32602,"message":"InvalidParams: expected no params, got null"} -> {"code":1,"signal":null} 2 ms [
+  "error handling method 'initialized': failed to register configuration change watcher: request failed: [-32803]: Dynamic registration is not supported by this client",
+  'error handling notification: failed to register configuration change watcher: request failed: [-32803]: Dynamic registration is not supported by this client'
+]
+accept=false SIGTERM   shutdown - -> {"code":null,"signal":"SIGTERM"} 3 ms [
+  "error handling method 'initialized': failed to register configuration change watcher: request failed: [-32803]: Dynamic registration is not supported by this client",
+  'error handling notification: failed to register configuration change watcher: request failed: [-32803]: Dynamic registration is not supported by this client'
+]
+accept=true exit+eof  shutdown {"code":-32602,"message":"InvalidParams: expected no params, got null"} -> {"code":0,"signal":null} 1 ms [
+  "error handling method 'shutdown' (3): InvalidParams: expected no params, got null"
+]
+accept=true SIGTERM   shutdown - -> {"code":null,"signal":"SIGTERM"} 1 ms []
+accept=true eof       shutdown - -> {"code":0,"signal":null} 1 ms []
+accept=false eof       shutdown - -> {"code":0,"signal":null} 2 ms [
+  "error handling method 'initialized': failed to register configuration change watcher: request failed: [-32803]: Dynamic registration is not supported by this client",
+  'error handling notification: failed to register configuration change watcher: request failed: [-32803]: Dynamic registration is not supported by this client'
+]
+accept=true exit      shutdown {"code":-32602,"message":"InvalidParams: expected no params, got null"} -> {"code":1,"signal":null} 1 ms [
+  "error handling method 'shutdown' (3): InvalidParams: expected no params, got null",
+  "error handling method 'exit': EOF"
+]
+accept=false exit+eof  shutdown {"code":-32602,"message":"InvalidParams: expected no params, got null"} -> {"code":0,"signal":null} 1 ms [
+  "error handling method 'initialized': failed to register configuration change watcher: request failed: [-32803]: Dynamic registration is not supported by this client",
+  'error handling notification: failed to register configuration change watcher: request failed: [-32803]: Dynamic registration is not supported by this client'
+]

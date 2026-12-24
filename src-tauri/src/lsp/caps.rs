@@ -8,8 +8,9 @@ use serde_json::{json, Map, Value};
 /// Client capabilities for Stage 1 (design: "Client capabilities").
 /// `lazy_additional_edits` stays false until lazy resolution is verified
 /// safe (V10); eager mode (F2) is then the default. `experimental` is
-/// declared by the adapter, never by the core.
-pub(crate) fn client_capabilities(lazy_additional_edits: bool, experimental: &Value) -> Value {
+/// declared by the adapter, never by the core. `edits_code` likewise: a server
+/// that Craidd takes no fixes from is told what it always was.
+pub(crate) fn client_capabilities(lazy_additional_edits: bool, edits_code: bool, experimental: &Value) -> Value {
     let mut resolve = vec!["documentation", "detail"];
     if lazy_additional_edits { resolve.push("additionalTextEdits"); }
     let mut caps = json!({
@@ -44,6 +45,11 @@ pub(crate) fn client_capabilities(lazy_additional_edits: bool, experimental: &Va
         // Advertising refresh commits Craidd to answering it (class Q) and re-pulling.
         "workspace": { "workspaceFolders": true, "configuration": true, "diagnostics": { "refreshSupport": true } },
     });
+    if edits_code {
+        caps["textDocument"]["codeAction"] = json!({ "dynamicRegistration": false, "isPreferredSupport": true,
+            "codeActionLiteralSupport": { "codeActionKind": { "valueSet": ["quickfix"] } } });
+        caps["textDocument"]["rename"] = json!({ "dynamicRegistration": false, "prepareSupport": true });
+    }
     if experimental.as_object().is_some_and(|e| !e.is_empty()) { caps["experimental"] = experimental.clone(); }
     caps
 }
@@ -93,6 +99,10 @@ pub(crate) struct NegotiatedCaps {
     pub references: bool,
     pub document_symbol: bool,
     pub signature_help: Option<SignatureHelp>,
+    /// Offered by the server; the session turns it off unless its adapter wants fixes.
+    pub code_action: bool,
+    /// Likewise.
+    pub rename: bool,
     pub pull: Option<Pull>,
     pub server_name: Option<String>,
     pub server_version: Option<String>,
@@ -190,6 +200,8 @@ pub(crate) fn validate(result: &Value) -> Result<NegotiatedCaps, String> {
     let definition = provider(caps, "definitionProvider", &mut notes);
     let references = provider(caps, "referencesProvider", &mut notes);
     let document_symbol = provider(caps, "documentSymbolProvider", &mut notes);
+    let code_action = provider(caps, "codeActionProvider", &mut notes);
+    let rename = provider(caps, "renameProvider", &mut notes);
     let signature_help = match caps.get("signatureHelpProvider") {
         None => None,
         Some(Value::Object(options)) => {
@@ -237,6 +249,8 @@ pub(crate) fn validate(result: &Value) -> Result<NegotiatedCaps, String> {
         hover: hover && documents, definition: definition && documents,
         references: references && documents, document_symbol: document_symbol && documents,
         signature_help: signature_help.filter(|_| documents),
+        code_action: code_action && documents,
+        rename: rename && documents,
         pull: pull.filter(|_| documents),
         server_name, server_version, notes,
     })
@@ -315,7 +329,10 @@ mod tests {
         let bad = ok(json!({"textDocumentSync": 2, "signatureHelpProvider": true}));
         assert!(bad.signature_help.is_none() && bad.notes.iter().any(|n| n.contains("signatureHelpProvider has an invalid shape")));
         assert!(ok(json!({"signatureHelpProvider": {}})).signature_help.is_none(), "no document sync, no signature help");
-        let client = client_capabilities(true, &json!({}));
+        let client = client_capabilities(true, false, &json!({}));
+        assert!(client["textDocument"].get("rename").is_none() && client["textDocument"].get("codeAction").is_none(), "Rust and C++ servers are not asked to edit code");
+        assert_eq!(client_capabilities(true, true, &json!({}))["textDocument"]["rename"]["prepareSupport"], true);
+        assert!(ok(json!({"textDocumentSync": 2, "renameProvider": {"prepareProvider": true}})).rename && !ok(json!({"textDocumentSync": 2, "renameProvider": 3})).rename);
         assert_eq!(client["textDocument"]["signatureHelp"]["contextSupport"], true);
     }
 
@@ -327,7 +344,7 @@ mod tests {
         let value = serde_json::to_value(&caps).unwrap();
         let mut keys: Vec<&str> = value.as_object().unwrap().keys().map(String::as_str).collect();
         keys.sort();
-        assert_eq!(keys, ["completion", "definition", "documentSymbol", "hover", "notes", "pull", "references", "save", "serverName",
+        assert_eq!(keys, ["codeAction", "completion", "definition", "documentSymbol", "hover", "notes", "pull", "references", "rename", "save", "serverName",
             "serverVersion", "signatureHelp", "sync", "syncUnusable"]);
         assert_eq!(value["completion"], json!({"triggerCharacters": ["."], "resolve": true}));
         assert_eq!((value["hover"].clone(), value["references"].clone()), (json!(true), json!(false)));
@@ -388,15 +405,21 @@ mod tests {
 
     #[test]
     fn advertises_utf16_only_and_no_dynamic_registration_or_watchers() {
-        let caps = client_capabilities(false, &json!({}));
+        let fixes = client_capabilities(true, true, &json!({}));
+        assert_eq!(fixes["textDocument"]["codeAction"]["codeActionLiteralSupport"]["codeActionKind"]["valueSet"], json!(["quickfix"]));
+        assert_eq!(fixes["textDocument"]["rename"], json!({ "dynamicRegistration": false, "prepareSupport": true }));
+        let mut without = fixes.clone();
+        for key in ["codeAction", "rename"] { without["textDocument"].as_object_mut().unwrap().remove(key); }
+        assert_eq!(without, client_capabilities(true, false, &json!({})), "nothing else changes, so other servers are told what they always were");
+        let caps = client_capabilities(false, false, &json!({}));
         assert_eq!(caps["general"]["positionEncodings"], json!(["utf-16"]));
         assert!(caps.get("experimental").is_none(), "the core declares nothing experimental");
         assert_eq!(caps["workspace"]["diagnostics"]["refreshSupport"], true);
         assert_eq!(caps["textDocument"]["diagnostic"]["relatedDocumentSupport"], false);
-        assert_eq!(client_capabilities(false, &json!({"serverStatusNotification": true}))["experimental"]["serverStatusNotification"], true);
+        assert_eq!(client_capabilities(false, false, &json!({"serverStatusNotification": true}))["experimental"]["serverStatusNotification"], true);
         assert!(caps["workspace"].get("didChangeWatchedFiles").is_none());
         assert!(caps["workspace"].get("applyEdit").is_none());
         assert_eq!(caps["textDocument"]["completion"]["completionItem"]["resolveSupport"]["properties"], json!(["documentation", "detail"]));
-        assert_eq!(client_capabilities(true, &json!({}))["textDocument"]["completion"]["completionItem"]["resolveSupport"]["properties"][2], "additionalTextEdits");
+        assert_eq!(client_capabilities(true, false, &json!({}))["textDocument"]["completion"]["completionItem"]["resolveSupport"]["properties"][2], "additionalTextEdits");
     }
 }

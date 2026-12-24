@@ -37,10 +37,12 @@ export const labelText = (item: LspItem) => (typeof item.label === "string" ? it
 /**
  * Whether accepting this item can still gain edits from a resolve, decided from the server's own data:
  * the server offers resolve, the list item carries no additional edits yet, and it has opaque `data` to resolve with.
- * Those take the Craidd-owned (F3) path; everything else uses Monaco's plain path.
+ * Those take the Craidd-owned (F3) path; everything else uses Monaco's plain path. A server that puts `data` on every
+ * item names the key that marks the ones a resolve adds edits to (`ownedKey`); its others stay plain.
  */
-export function needsOwnedAccept(item: LspItem, resolveProvider: boolean): boolean {
-  return resolveProvider && item.additionalTextEdits === undefined && item.data !== undefined;
+export function needsOwnedAccept(item: LspItem, resolveProvider: boolean, ownedKey?: string | null): boolean {
+  if (!resolveProvider || item.additionalTextEdits !== undefined || item.data === undefined) return false;
+  return !ownedKey || (typeof item.data === "object" && item.data !== null && ownedKey in item.data);
 }
 
 /** The primary edit's server-side range for Monaco's insert or replace mode, and its text. */
@@ -95,6 +97,7 @@ export function listToMonaco(result: unknown, opts: {
   word: WordAt; resolveProvider: boolean; mode: "insert" | "replace"; ownedCommand: string; register(id: string, item: LspItem): string;
   /** False when several cursors are active: the no-op primary edit would also be applied at the other cursors, so owned items are not offered at all. */
   allowOwned?: boolean;
+  ownedKey?: string | null;
 }): { suggestions: MonacoItem[]; incomplete: boolean } {
   const list: LspItem[] = Array.isArray(result) ? result : Array.isArray((result as any)?.items) ? (result as any).items : [];
   const incomplete = Boolean(!Array.isArray(result) && (result as any)?.isIncomplete);
@@ -104,7 +107,7 @@ export function listToMonaco(result: unknown, opts: {
   for (const item of list) {
     const label = labelText(item);
     if (!label) continue;
-    const owned = needsOwnedAccept(item, opts.resolveProvider);
+    const owned = needsOwnedAccept(item, opts.resolveProvider, opts.ownedKey);
     if (owned && opts.allowOwned === false) continue;
     const out: MonacoItem = { label: item.label, kind: kindToMonaco(item.kind), insertText: label, range: prefixRange,
       sortText: item.sortText, filterText: item.filterText ?? label, detail: item.detail, documentation: item.documentation as any,

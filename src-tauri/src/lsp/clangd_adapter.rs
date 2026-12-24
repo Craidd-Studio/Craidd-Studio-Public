@@ -307,9 +307,10 @@ impl LanguageAdapter for ClangdAdapter {
 
         Ok(ServerContext {
             implementation, args, root, projects: vec![project.clone()],
-            init_options: json!({}), env: vec![], lsp_language_id: "cpp", section: "clangd",
+            init_options: json!({}), settings: None, env: vec![], lsp_language_id: "cpp", section: "clangd",
             // clangd has no serverStatus or reload extension (V-C6): the hooks stay off.
             experimental: Value::Null, reload_method: None, manifests: None, notes, launch_lines, provisional,
+            owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None,
         })
     }
 }
@@ -332,7 +333,7 @@ mod tests {
             || Some(PathBuf::from("/usr/bin/g++")), |name| Some(PathBuf::from(format!("/usr/bin/{name}"))))
     }
     fn project(folder: &Path, build: Option<&Path>) -> ProjectRef {
-        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "cpp".into(), folder: folder.into(), build_dir: build.map(Path::to_path_buf),
+        ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "cpp".into(), folder: folder.into(), solution_root: folder.into(), build_dir: build.map(Path::to_path_buf),
             // As the attach does: the slot's working directory is the project folder here.
             build_root: build.map(|_| folder.canonicalize().unwrap()), build_refused: None }
     }
@@ -383,6 +384,7 @@ mod tests {
         assert!(context.launch_lines.iter().any(|l| l.contains("/usr/bin/c++, /usr/bin/cc, /usr/bin/g++")), "named in Output: {:?}", context.launch_lines);
         assert_eq!(context.root, ws.0, "root from CMAKE_HOME_DIRECTORY");
         assert_eq!((context.section, context.lsp_language_id, context.reload_method, context.experimental.clone()), ("clangd", "cpp", None, Value::Null));
+        assert!(super::super::caps::client_capabilities(true, context.own_launch_spec().edits_code, &json!({}))["textDocument"].get("rename").is_none(), "clangd is never told of rename");
         assert_eq!(tree(&ws.0), before, "Craidd never writes into the tree");
     }
 

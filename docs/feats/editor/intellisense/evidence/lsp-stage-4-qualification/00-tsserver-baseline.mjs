@@ -1,0 +1,16 @@
+import { spawn } from "node:child_process"; import fs from "node:fs";
+const [, , server, root] = process.argv;
+const t0 = performance.now(); const p = spawn(process.execPath, [server, "--disableAutomaticTypingAcquisition", "--suppressDiagnosticEvents"], { cwd: root, stdio: ["pipe", "pipe", "ignore"] });
+let seq = 0, buf = Buffer.alloc(0); const wait = new Map();
+p.stdout.on("data", (d) => { buf = Buffer.concat([buf, d]); for (;;) { const h = buf.indexOf("\r\n\r\n"); if (h < 0) return; const n = +/Content-Length: (\d+)/.exec(buf.subarray(0, h).toString())[1]; if (buf.length < h + 4 + n) return; const m = JSON.parse(buf.subarray(h + 4, h + 4 + n)); buf = buf.subarray(h + 4 + n); if (m.type === "response") wait.get(m.request_seq)?.(m); } });
+const send = (command, args) => { const s = ++seq; p.stdin.write(JSON.stringify({ seq: s, type: "request", command, arguments: args }) + "\n"); return s; };
+const req = (c, a) => new Promise((r) => wait.set(send(c, a), r));
+const rss = () => { const s = fs.readFileSync(`/proc/${p.pid}/status`, "utf8"); return ["VmRSS", "VmHWM"].map((k) => k + " " + Math.round(+new RegExp(k + ":\\s+(\\d+)").exec(s)[1] / 1024) + " MB").join(", "); };
+const ms = () => Math.round(performance.now() - t0);
+const f = `${root}/src/lib/lsp/bridge.ts`; send("open", { file: f });
+const lines = fs.readFileSync(f, "utf8").split("\n"); const line = lines.findIndex((l) => l.includes("tracker.bind(fileId, binding)")) + 1; const offset = lines[line - 1].indexOf("bind(") + 1;
+let r = await req("quickinfo", { file: f, line, offset }); console.log("first hover", ms(), "ms", r.success, r.body?.displayString?.slice(0, 70)); 
+r = await req("semanticDiagnosticsSync", { file: f }); console.log("diagnostics", ms(), "ms", r.body?.length);
+let t = ms(); r = await req("definition", { file: f, line, offset }); console.log("definition", ms() - t, "ms", r.body?.[0]?.file?.split("/").pop());
+t = ms(); r = await req("completionInfo", { file: f, line, offset }); console.log("completion", ms() - t, "ms", r.body?.entries?.length);
+r = await req("projectInfo", { file: f, needFileNameList: true }); console.log("project", r.body?.configFileName, r.body?.fileNames?.length, "files"); console.log(rss()); send("exit"); setTimeout(() => p.kill(), 1000).unref();

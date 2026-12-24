@@ -3,6 +3,7 @@ mod commands;
 mod types;
 mod process_supervisor;
 mod lsp;
+mod open_solutions;
 mod ownership;
 #[cfg(test)]
 mod test_exec;
@@ -254,6 +255,10 @@ pub fn run() {
             lsp::commands::lsp_cancel_pull,
             lsp::commands::lsp_hover,
             lsp::commands::lsp_signature_help,
+            lsp::commands::lsp_code_action,
+            lsp::commands::lsp_prepare_rename,
+            lsp::commands::lsp_rename,
+            lsp::commands::lsp_rename_write,
             lsp::commands::lsp_definition,
             lsp::commands::lsp_references,
             lsp::commands::lsp_document_symbol,
@@ -262,6 +267,7 @@ pub fn run() {
             lsp::commands::lsp_completion,
             lsp::commands::lsp_completion_resolve,
             lsp::commands::lsp_manifest_changed,
+            lsp::commands::lsp_check_files,
             lsp::commands::lsp_ack,
             lsp::commands::lsp_status,
             lsp::commands::lsp_logs,

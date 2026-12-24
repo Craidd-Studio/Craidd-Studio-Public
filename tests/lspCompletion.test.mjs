@@ -29,6 +29,16 @@ test("the owned path is chosen from the server's data only: resolve offered, no 
   assert.equal(needsOwnedAccept({ label: "x" }, true), false, "no data to resolve with");
 });
 
+test("a server that puts data on every item names the key of those it adds edits to; the rest stay plain and keep several cursors", () => {
+  const plain = { label: "size", data: { fileName: "/p/a.ts" } }, imported = { label: "area", data: { fileName: "/p/a.ts", autoImport: {} } };
+  assert.equal(needsOwnedAccept(plain, true, "autoImport"), false);
+  assert.equal(needsOwnedAccept(imported, true, "autoImport"), true);
+  assert.equal(needsOwnedAccept({ label: "x", data: 7 }, true, "autoImport"), false, "data that is not an object has no key");
+  assert.equal(needsOwnedAccept(plain, true, null), true, "without a key, today's rule");
+  const several = map([plain, imported], { ownedKey: "autoImport", allowOwned: false });
+  assert.deepEqual(several.suggestions.map((s) => s.label), ["size"]);
+});
+
 test("InsertReplaceEdit follows Monaco's mode; a plain TextEdit ignores it", () => {
   const edit = { newText: "HashMap", insert: r(4, 8, 4, 13), replace: r(4, 8, 4, 18) };
   assert.deepEqual(primaryOf({ label: "x", textEdit: edit }, "insert").range, r(4, 8, 4, 13));

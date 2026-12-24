@@ -1,0 +1,18 @@
+ 16:54:23 up 1 day, 15:44,  1 user,  load average: 6.30, 3.15, 1.64
+diagnostics []
+member items 22
+global items 1181 incomplete false bytes 452506
+all 170 files open: 313 ms, 6 errors, 162 MB
+after 3 s idle 162 MB
+initialize                               median 3.4 (min 3.1, max 4.4) ms n=5
+first hover, from spawn                  median 34.6 (min 32.2, max 37.7) ms n=5
+first diagnostics, from spawn            median 46.6 (min 42.8, max 49.2) ms n=5
+memory after first results, MB           median 106.0 (min 100.0, max 108.0) ms n=5
+warm hover                               median 3.1 (min 0.3, max 5.1) ms n=100
+warm definition                          median 0.1 (min 0.1, max 2.5) ms n=100
+warm member completion                   median 0.3 (min 0.2, max 1.7) ms n=100
+warm global completion (with imports)    median 4.1 (min 3.5, max 13.9) ms n=100
+edit, then diagnostics                   median 12.3 (min 10.6, max 16.1) ms n=100
+memory after 100 requests, MB            median 159.0 (min 157.0, max 163.0) ms n=5
+start of @typescript/typescript-linux-x64/lib/tsc 1 ms
+start of .bin/tsc 16 ms

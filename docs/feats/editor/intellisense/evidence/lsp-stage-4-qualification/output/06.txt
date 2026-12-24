@@ -1,0 +1,22 @@
+ts hover while rust-analyzer loads 70 ms from spawn "```typescript\n(alias) function invoke<string>(cmd: string, args?: InvokeArgs, options?: InvokeOptions): Prom
+tsx diagnostics [
+  "TS2882 Cannot find module or type declarations for side-effect import of './style.css'."
+]
+rust-analyzer quiescent true 5 s, health ok 
+ts completion meanwhile: n=22 median 4.7 max 14.4 ms
+rust hover "\n```rust\napp_lib\n```\n\n```rust\nfn greet() -> String\n```\n\n---\n\n```rust\napp_lib\n```\n\n``
+rust definition [{"uri":"file://~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tauri-2.11.5/src/app.rs","range":{"start":{"line":1499,"c
+memory ts { mb: 81, names: [ 'tsc' ] } ra {
+  mb: 4452,
+  names: [
+    'rust-analyzer',   'rust-analyzer-p',
+    'rust-analyzer-p', 'cargo',
+    'rustc',           'rustc',
+    'rustc',           'rustc',
+    'rustc',           'rustc',
+    'rustc',           'rustc',
+    'rustc'
+  ]
+}
+ts hover after rust-analyzer killed true
+{ code: 1, signal: null }

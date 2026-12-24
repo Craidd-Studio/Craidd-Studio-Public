@@ -166,12 +166,29 @@ fn health(params: &Value) -> Result<Health, String> {
     Ok(Health { health: health.into(), quiescent, message })
 }
 
+/// JSON-RPC allows `params` to be an array or an object, or to be absent, but
+/// never null. TypeScript 7 refuses `"params": null`, so `Null` leaves it out.
+fn with_params(mut message: Value, params: Value) -> String {
+    if !params.is_null() { message["params"] = params; }
+    message.to_string()
+}
+
 pub(crate) fn request(id: i64, method: &str, params: Value) -> String {
-    serde_json::json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }).to_string()
+    with_params(serde_json::json!({ "jsonrpc": "2.0", "id": id, "method": method }), params)
 }
 
 pub(crate) fn notification_body(method: &str, params: Value) -> String {
-    serde_json::json!({ "jsonrpc": "2.0", "method": method, "params": params }).to_string()
+    with_params(serde_json::json!({ "jsonrpc": "2.0", "method": method }), params)
+}
+
+/// The one registration Craidd accepts: a server saying it wants to hear about
+/// settings changes. TypeScript 7 sends it without asking whether the client
+/// supports it. `key` is `registrations`, or `unregisterations` (the protocol's
+/// own spelling). A request that names anything else is refused whole.
+pub(crate) fn only_settings_registration(params: &Value) -> bool {
+    ["registrations", "unregisterations"].iter().find_map(|key| params.get(key)).and_then(Value::as_array)
+        .is_some_and(|items| !items.is_empty()
+            && items.iter().all(|item| item.get("method").and_then(Value::as_str) == Some("workspace/didChangeConfiguration")))
 }
 
 pub(crate) fn reply(id: &Value, result: Result<Value, (i64, String)>) -> String {
@@ -187,6 +204,28 @@ mod tests {
     use serde_json::json;
 
     fn of(value: Value) -> Result<Inbound, BadBody> { classify(value.to_string().as_bytes()) }
+
+    #[test]
+    fn absent_params_are_left_out_and_present_ones_are_unchanged() {
+        assert_eq!(request(7, "shutdown", Value::Null), r#"{"id":7,"jsonrpc":"2.0","method":"shutdown"}"#);
+        assert_eq!(notification_body("exit", Value::Null), r#"{"jsonrpc":"2.0","method":"exit"}"#);
+        // Everything that carries params is byte-identical to what was sent before.
+        for params in [json!({}), json!([]), json!({"a": null, "b": [1]})] {
+            assert_eq!(request(7, "m", params.clone()), json!({"jsonrpc": "2.0", "id": 7, "method": "m", "params": params}).to_string());
+            assert_eq!(notification_body("m", params.clone()), json!({"jsonrpc": "2.0", "method": "m", "params": params}).to_string());
+        }
+    }
+
+    #[test]
+    fn only_the_settings_registration_is_accepted() {
+        let of = |methods: &[&str]| json!({"registrations": methods.iter().map(|m| json!({"id": m, "method": m})).collect::<Vec<_>>()});
+        assert!(only_settings_registration(&of(&["workspace/didChangeConfiguration"])));
+        assert!(only_settings_registration(&json!({"unregisterations": [{"id": "a", "method": "workspace/didChangeConfiguration"}]})));
+        for refused in [of(&[]), of(&["workspace/didChangeWatchedFiles"]), of(&["workspace/didChangeConfiguration", "textDocument/hover"]),
+            json!({}), Value::Null, json!({"registrations": "x"}), json!({"registrations": [{}]})] {
+            assert!(!only_settings_registration(&refused), "{refused}");
+        }
+    }
 
     #[test]
     fn classifies_each_message_class() {

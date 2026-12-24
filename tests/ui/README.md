@@ -92,3 +92,13 @@ disturb the desktop you are using. `GDK_BACKEND=x11` runs the app under X11;
 the default is Wayland. It needs `mutter`, `dbus-run-session` and, for
 `terminal-clipboard.test.mjs`, Python with GTK 3. It is not a full desktop
 session: input methods, portals and settings daemons are missing.
+
+## Language servers
+
+`lsp-typescript.test.mjs` opens disposable projects in the real IDE and reads
+completion, hover, signature help, definitions, quick fixes and the status chip
+as a user sees them, for TypeScript, Rust and C++. It is opt-in: set
+`CRAIDD_TEST_TS7` to a folder holding a TypeScript 7 `tsc`. A folder named
+`node_modules/.bin` is ignored by Craidd on purpose, so use another. Keys need an
+X11 display: under a headless Wayland compositor, Enter and the arrow keys never
+arrive, so run `Xwayland` inside it. Parallel runs need a display each.

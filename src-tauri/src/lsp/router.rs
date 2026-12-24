@@ -55,6 +55,7 @@ pub(crate) fn project_ref(solution: &CraiddSolution, project: &CraiddProject) ->
         id: project.id.clone(), name: project.name.clone(),
         language: project.language.clone().unwrap_or_default(),
         folder: project_folder(&resolve_rel(Path::new("/"), &solution.root), project),
+        solution_root: resolve_rel(Path::new("/"), &solution.root),
         build_dir: None, build_root: None, build_refused: None,
     }
 }
@@ -201,5 +202,6 @@ mod tests {
         nested.root = "crate".into();
         let s = solution(vec![nested]);
         assert_eq!(project_ref(&s, &s.projects[0]).folder, Path::new("/ws/services/api/crate"));
+        assert_eq!(project_ref(&s, &s.projects[0]).solution_root, Path::new("/ws"));
     }
 }

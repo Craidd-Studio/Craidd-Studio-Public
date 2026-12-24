@@ -10,6 +10,9 @@ use super::session::LaunchSpec;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ProjectRef {
     pub id: String, pub name: String, pub language: String, pub folder: PathBuf,
+    /// The open solution's folder: no root is looked for above it, and no
+    /// server program inside it is run.
+    pub solution_root: PathBuf,
     /// The selected configuration's build directory, already contained within
     /// its slot (S2-12); `None` when the project has none. Adapters that do
     /// not use a build tree ignore it.
@@ -33,6 +36,10 @@ pub(crate) struct ServerContext {
     pub root: PathBuf,
     pub projects: Vec<ProjectRef>,
     pub init_options: Value,
+    /// Answers to `workspace/configuration` by section, for a server whose
+    /// settings are not its init options. `None` answers `section` with the
+    /// init options, as rust-analyzer and clangd need.
+    pub settings: Option<Value>,
     pub env: Vec<(String, String)>,
     /// The `didOpen` language id when the adapter has no per-file rule.
     pub lsp_language_id: &'static str,
@@ -54,6 +61,41 @@ pub(crate) struct ServerContext {
     /// so its diagnostics are guesses (clangd without a compilation
     /// database). Not part of the identity.
     pub provisional: Option<Provisional>,
+    /// The field of a completion item's `data` that says accepting it can
+    /// still gain edits from a resolve, so Craidd applies it as one set.
+    /// `None`: any item with `data` can.
+    pub owned_accept_key: Option<&'static str>,
+    /// Offer this server's quick fixes and its rename.
+    pub edits_code: bool,
+    /// Text added to this server's diagnostics, by code.
+    pub diagnostic_notes: Vec<DiagnosticNote>,
+    /// The files Craidd watches for a server that does not watch them itself.
+    pub watch: Option<WatchRules>,
+}
+
+/// Added to a diagnostic whose code is listed and whose message has `contains`.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DiagnosticNote {
+    pub codes: &'static [&'static str], pub contains: &'static str,
+    /// Appended to the message; may be empty.
+    pub append: String,
+    /// Shown on the chip while the session lasts.
+    pub chip: Option<String>,
+}
+
+/// What a server must hear about through `workspace/didChangeWatchedFiles`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct WatchRules {
+    pub extensions: &'static [&'static str],
+    /// Folder names never entered.
+    pub skip: &'static [&'static str],
+    /// The installed-packages folder: never entered, and reported as created
+    /// when one of its markers changes (an install finished).
+    pub packages: &'static str,
+    pub package_markers: &'static [&'static str],
+    /// Files whose change can alter the project's server or its notes.
+    pub project_file: fn(&Path) -> bool,
 }
 
 /// What is missing, what that means for the diagnostics, and how to fix it;
@@ -84,6 +126,15 @@ pub(crate) trait LanguageAdapter: Send + Sync {
     /// Whether saving `path` is a workspace-manifest change this adapter's
     /// server must hear about (decision 21). Optional: most adapters have none.
     fn is_manifest(&self, _path: &Path) -> bool { false }
+    /// Whether such a change means "resolve this project again" instead of a
+    /// workspace reload.
+    fn manifests_recheck(&self) -> bool { false }
+    /// Languages served by one kind of server name one family, so a project of
+    /// either is moved off a session its identity no longer matches.
+    fn family(&self) -> &'static str { self.language() }
+    /// The `didOpen` id for a file opened by navigation, outside every
+    /// project; `None` keeps the originating document's.
+    fn target_language_id(&self, _path: &Path) -> Option<&'static str> { None }
     /// A user restart: drop any cached discovery for this folder.
     fn forget(&self, _folder: &Path) {}
 }
@@ -124,7 +175,10 @@ impl ServerContext {
             program: self.implementation.path.clone(),
             version: self.implementation.version.clone(),
             root: self.root.clone(),
-            configuration: configuration_identity(&self.init_options, &self.args, &self.env),
+            configuration: match &self.settings {
+                None => configuration_identity(&self.init_options, &self.args, &self.env),
+                Some(settings) => configuration_identity(&serde_json::json!([self.init_options, settings]), &self.args, &self.env),
+            },
         }
     }
 
@@ -144,10 +198,11 @@ impl ServerContext {
             env: self.env.clone(),
             root_uri: file_uri(&self.root),
             workspace_name: self.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-            configuration: serde_json::json!({ section: self.init_options }),
+            configuration: self.settings.clone().unwrap_or_else(|| serde_json::json!({ section: self.init_options })),
             init_options: self.init_options.clone(),
             // F3 (DA-15): Craidd owns completion acceptance, so lazy additionalTextEdits are declared and resolved by Craidd.
             lazy_additional_edits: true,
+            edits_code: self.edits_code,
             experimental: self.experimental.clone(),
             reload_method: self.reload_method.map(String::from),
         }
@@ -161,7 +216,7 @@ mod tests {
 
     fn context(path: &str, version: &str, root: &str, options: Value) -> ServerContext {
         ServerContext { implementation: ToolRef { path: path.into(), version: version.into() }, args: vec![], root: root.into(),
-            projects: vec![], init_options: options, env: vec![], lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
+            projects: vec![], init_options: options, settings: None, env: vec![], lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None }
     }
 
     #[test]
@@ -186,6 +241,20 @@ mod tests {
         notes.notes = vec!["unrelated".into()];
         notes.launch_lines = vec!["unrelated".into()];
         assert_eq!(args.identity(), notes.identity(), "notes and Output lines are not configuration");
+    }
+
+    #[test]
+    fn settings_replace_the_single_section_and_are_part_of_the_identity() {
+        let base = context("/bin/s", "1", "/ws", json!({"a": 1}));
+        assert_eq!(base.own_launch_spec().configuration.to_string(), r#"{"rust-analyzer":{"a":1}}"#);
+        let mut split = base.clone();
+        split.settings = Some(json!({"js/ts": {"x": 1}, "editor": {}}));
+        assert_eq!(split.own_launch_spec().configuration, json!({"js/ts": {"x": 1}, "editor": {}}));
+        assert_eq!(split.own_launch_spec().init_options, json!({"a": 1}), "init options stay apart");
+        assert_ne!(base.identity(), split.identity());
+        let mut other = split.clone();
+        other.settings = Some(json!({"js/ts": {"x": 2}, "editor": {}}));
+        assert_ne!(split.identity(), other.identity());
     }
 
     #[test]

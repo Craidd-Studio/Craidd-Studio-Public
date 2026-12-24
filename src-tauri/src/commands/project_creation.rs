@@ -748,6 +748,8 @@ fn add_tauri_files(files: &mut Vec<CreatedFile>, name: &str, slug: &str) -> Resu
     add(files, "tsconfig.json", "{\n  \"compilerOptions\": {\n    \"target\": \"ES2020\", \"lib\": [\"ES2020\", \"DOM\", \"DOM.Iterable\"],\n    \"module\": \"ESNext\", \"moduleResolution\": \"bundler\",\n    \"jsx\": \"react-jsx\", \"strict\": true, \"skipLibCheck\": true, \"noEmit\": true\n  },\n  \"include\": [\"src\"]\n}\n");
     add(files, "index.html", format!("<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"UTF-8\" /><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" /><title>{name}</title></head>\n<body><div id=\"root\"></div><script type=\"module\" src=\"/src/main.tsx\"></script></body>\n</html>\n"));
     add(files, "src/main.tsx", "import { StrictMode } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { invoke } from '@tauri-apps/api/core';\nimport { useState } from 'react';\nimport './style.css';\n\nfunction App() {\n  const [message, setMessage] = useState('Your desktop app is ready.');\n  return <main><p className=\"eyebrow\">TAURI + REACT</p><h1>Hello, desktop.</h1><p>{message}</p><button onClick={() => { void invoke<string>('greet').then(setMessage).catch(error => setMessage(String(error))); }}>Say hello from Rust</button></main>;\n}\n\ncreateRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);\n");
+    // Without Vite's types, TypeScript 6 and later reject the stylesheet import above (TS2882).
+    add(files, "src/vite-env.d.ts", "/// <reference types=\"vite/client\" />\n");
     add(files, "src/style.css", ":root { font-family: system-ui, sans-serif; color: #e4e4e7; background: #18181b; color-scheme: dark; }\nbody { margin: 0; min-height: 100vh; display: grid; place-items: center; }\nmain { padding: 3rem; max-width: 36rem; }\nh1 { font-size: 3rem; letter-spacing: -.04em; margin: .5rem 0 1rem; }\np { color: #a1a1aa; line-height: 1.6; }\n.eyebrow { font-size: .75rem; letter-spacing: .15em; color: #60a5fa; }\nbutton { background: #2563eb; color: white; border: 0; border-radius: .4rem; padding: .8rem 1rem; cursor: pointer; }\nbutton:focus-visible { outline: 2px solid white; outline-offset: 3px; }\n");
     add(files, "src-tauri/Cargo.toml", format!("[package]\nname = \"{slug}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\nname = \"app_lib\"\ncrate-type = [\"staticlib\", \"cdylib\", \"rlib\"]\n\n[[bin]]\nname = \"app\"\npath = \"src/main.rs\"\n\n[build-dependencies]\ntauri-build = {{ version = \"2\", features = [] }}\n\n[dependencies]\ntauri = {{ version = \"2\", features = [] }}\n"));
     add(
@@ -832,6 +834,10 @@ mod tests {
                 }
             );
             assert_eq!(loaded.configs.is_empty(), empty);
+            if template.id == "rust-tauri-react" {
+                let types = preview.files.iter().find(|file| file.path.ends_with("src/vite-env.d.ts"));
+                assert_eq!(types.expect("Vite's types").content, "/// <reference types=\"vite/client\" />\n");
+            }
             for file in &preview.files {
                 assert_eq!(
                     fs::read(Path::new(&result.destination).join(&file.path)).unwrap(),

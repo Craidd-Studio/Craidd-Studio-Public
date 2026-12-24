@@ -14,7 +14,7 @@ const mockName = "__craiddLspSessionViewTest";
 const g = globalThis[mockName] = {};
 Error.stackTraceLimit = 0;
 globalThis.window = {
-  setTimeout, clearTimeout, setInterval, addEventListener() {}, dispatchEvent() {},
+  setTimeout, clearTimeout, setInterval, addEventListener(name, run) { (g.listeners ??= {})[name] = run; }, dispatchEvent() {},
   requestIdleCallback: (run) => { queueMicrotask(() => run({ didTimeout: false })); return 0; }, cancelIdleCallback() {},
 };
 
@@ -62,7 +62,10 @@ async function fresh() {
   const navigation = await load("../src/lib/lsp/navigation.ts", { "./protocol.ts": protocol });
   const completion = await load("../src/lib/lsp/completion.ts", { "./protocol.ts": protocol });
   const completionAccept = await load("../src/lib/lsp/completionAccept.ts", { "./completion.ts": completion });
+  const codeActions = await load("../src/lib/lsp/codeActions.ts", { "./protocol.ts": protocol });
   const hover = await load("../src/lib/lsp/hover.ts", { "./protocol.ts": protocol });
+  const rename = await load("../src/lib/lsp/rename.ts", {});
+  const renameStore = await load("../src/store/renameStore.ts", { zustand: liveZustand });
   const languages = await load("../src/lib/languages.ts", {});
   const ownBuild = buildFor(instance);
   const signatureHelp = await load("../src/lib/lsp/signatureHelp.ts", {});
@@ -72,7 +75,7 @@ async function fresh() {
   const bridge = await load("../src/lib/lsp/bridge.ts", {
     "../../types/project": types, "@tauri-apps/api/core": core, "../../store/solutionStore": solution, "../../store/splitStore": split,
     "../../store/lspStore": store, "../languages": languages, "./documents": documents, "./diagnostics": diagnostics,
-    "./pulls": pulls, "./protocol": protocol, "./metrics": metrics, "./launch": launch, "./requests.ts": requests, "./providers.ts": providersMod, "./hover.ts": hover, "./symbols.ts": symbols, "./navigation.ts": navigation, "./completion.ts": completion, "./completionAccept.ts": completionAccept,
+    "./pulls": pulls, "./protocol": protocol, "./metrics": metrics, "./launch": launch, "./requests.ts": requests, "./providers.ts": providersMod, "./codeActions.ts": codeActions, "./hover.ts": hover, "./rename.ts": rename, "../../store/renameStore": renameStore, "./symbols.ts": symbols, "./navigation.ts": navigation, "./completion.ts": completion, "./completionAccept.ts": completionAccept,
     "./signatureHelp.ts": signatureHelp, "./buildSlots.ts": buildSlots, "../../store/buildStore": ownBuild,
   });
   const boundary = await load("../src/components/layout/ChipBoundary.tsx", {});
@@ -272,10 +275,10 @@ test("closing the solution clears the ended sessions' Monaco markers on every mo
     getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" };
   const noop = () => ({ dispose() {} });
   const monaco = {
-    editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, registerCommand: noop,
+    editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, addEditorAction: noop, registerCommand: noop,
       setModelMarkers: (m, owner, markers) => set.push([owner, markers.length]) },
     languages: new Proxy({}, { get: () => noop }),
-    Uri: { parse: (text) => ({ toString: () => text }) },
+    Uri: { parse: (text) => ({ toString: () => text }) }, KeyCode: {},
   };
   env.bridge.attachMonaco(monaco);
   env.deliver({ session: 1, batch: { status: status("ready", 3), events: [], logs: [], droppedLogs: 0 } });
@@ -307,9 +310,9 @@ test("Save As: the old path's model loses the markers the store cleared, though 
   const models = new Map([[FILE, makeModel(FILE)], [COPY, makeModel(COPY)]]);
   const monaco = {
     editor: { getModels: () => [...models.values()], getModel: (uri) => models.get(uri.toString()) ?? null, onDidCreateModel: noop,
-      registerEditorOpener: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([m.path, owner, markers.length]) },
+      registerEditorOpener: noop, addEditorAction: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([m.path, owner, markers.length]) },
     languages: new Proxy({}, { get: () => noop }),
-    Uri: { parse: (text) => ({ toString: () => text }) },
+    Uri: { parse: (text) => ({ toString: () => text }) }, KeyCode: {},
   };
   env.bridge.attachMonaco(monaco);
   env.deliver({ session: 1, batch: { status: status("ready", 3), events: [], logs: [], droppedLogs: 0 } });
@@ -341,9 +344,9 @@ test("close then reopen: a closed tab's model follows the store, and the reopene
     getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" };
   const monaco = {
     editor: { getModels: () => [model], getModel: (uri) => uri.toString() === FILE ? model : null, onDidCreateModel: noop,
-      registerEditorOpener: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([owner, markers.length]) },
+      registerEditorOpener: noop, addEditorAction: noop, registerCommand: noop, setModelMarkers: (m, owner, markers) => set.push([owner, markers.length]) },
     languages: new Proxy({}, { get: () => noop }),
-    Uri: { parse: (text) => ({ toString: () => text }) },
+    Uri: { parse: (text) => ({ toString: () => text }) }, KeyCode: {},
   };
   env.bridge.attachMonaco(monaco);
   env.deliver({ session: 1, batch: { status: status("ready", 3), events: [], logs: [], droppedLogs: 0 } });
@@ -406,10 +409,10 @@ test("a provisional session's markers carry a provisional source; severity stays
   const model = { uri: { toString: () => FILE }, isDisposed: () => false, onDidChangeContent: noop, onWillDispose: noop,
     getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" };
   env.bridge.attachMonaco({
-    editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, registerCommand: noop,
+    editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, addEditorAction: noop, registerCommand: noop,
       setModelMarkers: (m, owner, list) => markers.push(...list) },
     languages: new Proxy({}, { get: () => noop }),
-    Uri: { parse: (text) => ({ toString: () => text }) },
+    Uri: { parse: (text) => ({ toString: () => text }) }, KeyCode: {},
   });
   const error = { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 9 } }, severity: 1, message: "'shared.h' file not found", source: "clang" };
   env.deliver({ session: 1, batch: { status: null, events: [{ kind: "diagnostics", uri: `file://${FILE}`, version: 1, diagnostics: [error] }], logs: [], droppedLogs: 0 } });
@@ -463,4 +466,78 @@ test("a configuration switch re-checks the active document; a superseded server 
   useBuild.setState({ status: "success" });
   for (let i = 0; i < 5 && attaches.length === before; i += 1) await settle();
   assert.equal(attaches.length, before + 1, "a successful build (a configure may have written the database) re-checks once");
+});
+
+// ---- Stage 4: files Craidd watches for the server, and what the adapter declares ----
+
+const ready = (over, revision) => ({ ...status("ready", revision), workspaceReady: null, projectChanged: 0, fileWatching: null, fileChecks: false, ...over });
+
+test("a project file changed on disk resolves the project again; an ordinary status does not (Stage 4)", async () => {
+  const env = await started();
+  env.release(reply(ready({}, 1)));
+  await settle();
+  const attaches = () => env.calls.filter((c) => c === "lsp_attach").length;
+  const first = attaches();
+  env.deliver(batch(ready({ projectChanged: 0 }, 2)));
+  await settle();
+  assert.equal(attaches(), first);
+  env.deliver(batch(ready({ projectChanged: 1 }, 3)));
+  await settle();
+  assert.equal(attaches(), first + 1);
+});
+
+test("files are checked on focus, after a build and after the terminal, only where Craidd cannot watch (Stage 4)", async () => {
+  const env = await started();
+  env.release(reply(ready({ fileWatching: "File watching: Craidd watches 3 folders" }, 1)));
+  await settle();
+  const checks = () => env.calls.filter((c) => c === "lsp_check_files").length;
+  const everything = () => {
+    g.listeners.focus();
+    g.listeners["craidd:terminal-quiet"]();
+    env.build.useBuild.setState({ status: "running" });
+    env.build.useBuild.setState({ status: "failed" });
+  };
+  everything();
+  assert.equal(checks(), 0, "a working watcher needs no checks");
+  assert.match(renderToStaticMarkup(createElement(env.StatusBar)), /Craidd watches 3 folders/);
+  env.deliver(batch(ready({ fileWatching: "File watching: limited", fileChecks: true }, 2)));
+  everything();
+  assert.equal(checks(), 3);
+  env.deliver(batch(ready({ fileChecks: true, phase: "exited" }, 3)));
+  everything();
+  assert.equal(checks(), 3, "an ended session asks for nothing");
+});
+
+test("an attach that fails says so instead of waiting forever", async () => {
+  const env = await fresh();
+  g.invoke = async (command) => { if (command === "lsp_enabled") return true; if (command === "lsp_attach") throw "it broke"; return null; };
+  await env.bridge.startupComplete();
+  for (let i = 0; i < 5; i += 1) await settle();
+  assert.deepEqual(env.lsp.useLsp.getState().docs[FILE], { kind: "unavailable", reason: "it broke" });
+});
+
+test("Monaco speaks for a document only when it has no server and none is on its way (S4-6)", async () => {
+  const { lsp } = await fresh();
+  const phase = (p) => ({ enabled: true, decided: true, docs: { f: { kind: "bound", session: 1, alias: null, state: "open" } }, sessions: { 1: { status: { phase: p } } } });
+  const doc = (kind) => ({ ...phase("ready"), docs: kind ? { f: { kind, reason: "" } } : {} });
+  const active = { fileId: "f", besideOnly: false }, beside = { fileId: "f", besideOnly: true };
+  const says = (state, tab = active, solution = true) => lsp.monacoAnswers(state, tab, solution);
+  for (const p of ["spawning", "initializing", "ready", "shuttingDown"]) assert.equal(says(phase(p)), false, p);
+  for (const p of ["exited", "crashed", "failed"]) assert.equal(says(phase(p)), true, p);
+  for (const kind of ["unavailable", "notRouted", "none", "symlinked", "ended"]) assert.equal(says(doc(kind)), true, kind);
+  assert.equal(says(doc("waiting")), false);
+  assert.equal(says(doc(null)), false, "about to attach, or left before it did");
+  assert.equal(says(doc(null), beside), true, "open only in the side editor: it never attaches");
+  assert.equal(says({ ...doc(null), decided: false }), false, "startup has not settled it yet");
+  assert.equal(says({ ...doc(null), enabled: false }), true, "CRAIDD_LSP=0");
+  assert.equal(says(doc(null), active, false), true, "no solution, no servers");
+  assert.equal(says(doc("waiting"), null), true, "a diff belongs to no tab");
+});
+
+test("without its server a TypeScript document says it is limited to open files; a Rust one does not", async () => {
+  const { lsp } = await fresh();
+  for (const file of ["/a.ts", "/a.tsx", "/a.d.mts", "/a.cjs", "/A.JS"]) assert.equal(lsp.hasMonacoFallback(file), true, file);
+  for (const file of ["/a.rs", "/a.json", "/ts", "/a.css"]) assert.equal(lsp.hasMonacoFallback(file), false, file);
+  const source = await readFile(new URL("../src/components/layout/StatusBar.tsx", import.meta.url), "utf8");
+  assert.match(source, /language server unavailable\{limited\}/);
 });

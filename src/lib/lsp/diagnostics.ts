@@ -57,6 +57,17 @@ export function gateOpen(status: { workspaceReady: boolean | null; readyFallback
 
 const keyOf = (session: number, uri: string, route: Route) => `${session}\u0000${route}\u0000${uri}`;
 
+/** Craidd's own words about a server's diagnostics, declared by its adapter: by code, never by parsing. */
+export interface DiagnosticNote { codes: string[]; contains: string; append: string; chip: string | null }
+
+export function noteApplies(note: DiagnosticNote, item: LspDiagnostic): boolean {
+  return note.codes.includes(codeText(item.code) ?? "") && item.message.includes(note.contains);
+}
+
+export function describedMessage(notes: DiagnosticNote[] | undefined, item: LspDiagnostic): string {
+  return (notes ?? []).filter((note) => note.append && noteApplies(note, item)).reduce((text, note) => `${text} ${note.append}`, item.message);
+}
+
 export class DiagnosticsModel {
   private sets = new Map<string, StoredSet>();
   private evicted = new Set<string>();
@@ -135,10 +146,13 @@ export class DiagnosticsModel {
   }
 
   /** Distinct uris that have a stored set (for attribution lookups). */
-  uris(): string[] { return [...new Set([...this.sets.values()].map((set) => set.uri))]; }
+  uris(session?: number): string[] { return [...new Set([...this.sets.values()].filter((set) => session === undefined || set.session === session).map((set) => set.uri))]; }
+
+  /** Whether any stored diagnostic of the session matches. */
+  some(session: number, test: (item: LspDiagnostic) => boolean): boolean { return [...this.sets.values()].some((set) => set.session === session && set.items.some(test)); }
 
   /** Rows for display. Attribution is looked up per uri, so it can arrive after the set. */
-  problems(attribute: (uri: string) => Attribution | null): LspProblem[] {
+  problems(attribute: (uri: string) => Attribution | null, text: (session: number, item: LspDiagnostic) => string = (_, item) => item.message): LspProblem[] {
     const rows: LspProblem[] = [];
     for (const [key, set] of this.sets) {
       const file = uriToPath(set.uri);
@@ -147,7 +161,7 @@ export class DiagnosticsModel {
         key: `${key}\u0000${index}`, session: set.session, route: set.route, file,
         line: item.range.start.line + 1, column: item.range.start.character + 1,
         endLine: item.range.end.line + 1, endColumn: item.range.end.character + 1,
-        severity: severityName(item.severity), message: item.message, code: codeText(item.code),
+        severity: severityName(item.severity), message: text(set.session, item), code: codeText(item.code),
         source: item.source ?? (set.route === "pull" ? "language server" : "language server (push)"),
         projectName: who === null ? null : who.ambiguous?.length ? `ambiguous: ${who.ambiguous.join(", ")}` : who.projectName,
         external: who !== null && who.projectId === null && !who.ambiguous?.length,

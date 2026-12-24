@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::ipc::Channel;
-use tauri::{State, WebviewWindow};
+use tauri::{Manager, State, WebviewWindow};
 
 use crate::ownership::{DiskProbe, LanguageFiles};
 use crate::types::CraiddSolution;
@@ -22,6 +22,7 @@ use super::registry::{LaunchDecision, LspRegistry};
 use super::router::{project_ref, route_attach, AttachRoute, NotRouted, Route, SYMLINK_REASON};
 use super::rust_adapter::RustAdapter;
 use super::clangd_adapter::{contained_build_dir, ClangdAdapter};
+use super::typescript_adapter::TypeScriptAdapter;
 use super::providers::ProviderKind;
 use super::session::{Batch, Limits, ProviderError, PullError, RequestError, Session};
 
@@ -46,6 +47,7 @@ struct Tracked {
     /// workspace's manifests (`None` when unknown) for decision 21.
     root: PathBuf,
     project: super::adapter::ProjectRef,
+    /// The adapter's family: `typescript` for JavaScript projects too.
     language: String,
     members: Option<Vec<PathBuf>>,
     /// Content hash of each manifest when its last reload was sent.
@@ -121,11 +123,17 @@ pub(crate) struct LspManager {
     channels: Arc<Mutex<HashMap<String, Channel<LspEvent>>>>,
     rust: Arc<RustAdapter>,
     clangd: Arc<ClangdAdapter>,
+    typescript: Arc<TypeScriptAdapter>,
+    /// One file watcher per server root for the whole app; it feeds each window's own server.
+    watch: super::watcher::WatchHub,
+    javascript: Arc<TypeScriptAdapter>,
+    renames: Arc<super::rename::Renames>,
 }
 
 impl Default for LspManager {
     fn default() -> Self {
-        Self { windows: Mutex::default(), channels: Arc::default(), rust: Arc::new(RustAdapter::new()), clangd: Arc::new(ClangdAdapter::new()) }
+        Self { windows: Mutex::default(), channels: Arc::default(), rust: Arc::new(RustAdapter::new()), clangd: Arc::new(ClangdAdapter::new()),
+            typescript: Arc::new(TypeScriptAdapter::new("typescript")), javascript: Arc::new(TypeScriptAdapter::new("javascript")), watch: Default::default(), renames: Default::default() }
     }
 }
 
@@ -141,6 +149,9 @@ impl<A: LanguageAdapter> LanguageAdapter for Shared<A> {
     fn workspace_layout(&self, project: &super::adapter::ProjectRef) -> Option<(PathBuf, Vec<PathBuf>)> { self.0.workspace_layout(project) }
     fn language_id(&self, path: &Path) -> Option<&'static str> { self.0.language_id(path) }
     fn is_manifest(&self, path: &Path) -> bool { self.0.is_manifest(path) }
+    fn manifests_recheck(&self) -> bool { self.0.manifests_recheck() }
+    fn family(&self) -> &'static str { self.0.family() }
+    fn target_language_id(&self, path: &Path) -> Option<&'static str> { self.0.target_language_id(path) }
     fn forget(&self, folder: &Path) { self.0.forget(folder) }
 }
 
@@ -158,7 +169,8 @@ impl LspManager {
     pub(super) fn window(&self, label: &str) -> Arc<WindowLsp> {
         lock(&self.windows).entry(label.into()).or_insert_with(|| Arc::new(WindowLsp {
             registry: LspRegistry::new(Limits::default()),
-            adapters: vec![Box::new(Shared(self.rust.clone())), Box::new(Shared(self.clangd.clone()))],
+            adapters: vec![Box::new(Shared(self.rust.clone())), Box::new(Shared(self.clangd.clone())),
+                Box::new(Shared(self.typescript.clone())), Box::new(Shared(self.javascript.clone()))],
             sessions: Mutex::default(),
             retired: Mutex::default(),
         })).clone()
@@ -174,6 +186,7 @@ impl LspManager {
     /// Solution or window close: every session stops through the normal
     /// stop path, on background threads. Never waits for a server.
     pub(crate) fn close_window_solution(&self, label: &str) {
+        self.renames.forget(label);
         if let Some(window) = lock(&self.windows).remove(label) { window.registry.stop_all(); }
     }
 
@@ -207,13 +220,16 @@ fn deliver(label: &str, window: &Weak<WindowLsp>, channels: &Mutex<HashMap<Strin
 #[tauri::command]
 pub(crate) fn lsp_enabled() -> bool { enabled() }
 
-/// The window's delivery channel. A reload subscribes again; every live
-/// session then re-sends its status and its acknowledgement gate opens.
+/// The window's delivery channel. A page subscribes once, before it attaches
+/// anything. A reload, or showing a hidden window, is a new page: every live
+/// session drops the old page's documents, then re-sends its status and its
+/// acknowledgement gate opens.
 #[tauri::command]
 pub(crate) fn lsp_subscribe(window: WebviewWindow, state: State<'_, LspManager>, channel: Channel<LspEvent>) {
     lock(&state.channels).insert(window.label().into(), channel);
+    state.renames.forget(window.label());
     if let Some(lsp) = lock(&state.windows).get(window.label()).cloned() {
-        for tracked in lock(&lsp.sessions).values() { tracked.session.reset_delivery(); }
+        for tracked in lock(&lsp.sessions).values() { tracked.session.take_over(); tracked.session.reset_delivery(); }
     }
 }
 
@@ -232,6 +248,10 @@ pub(crate) enum AttachReply {
         provisional: Option<super::adapter::Provisional>,
         /// Sessions this attach retired because the project's identity changed (IDE run N9).
         superseded: Vec<u64>,
+        /// Which completion items need Craidd's safe accept (`None`: every item with `data`).
+        owned_accept_key: Option<&'static str>,
+        /// Text the frontend adds to this server's diagnostics.
+        diagnostic_notes: Vec<super::adapter::DiagnosticNote>,
     },
     /// Unowned because of a symlink, and the real file is not project-owned either (decision 52, Option A).
     Symlinked { reason: String },
@@ -264,8 +284,10 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
     builds: Option<Vec<BuildSlot>>) -> Result<AttachReply, String> {
     if !enabled() { return Ok(AttachReply::Disabled); }
     let label = window.label().to_string();
+    crate::open_solutions::note(&label, Path::new(&solution.root));
     let lsp = state.window(&label);
     let worker = lsp.clone();
+    let hub = state.watch.clone();
     let started = Instant::now();
     let reply = tauri::async_runtime::spawn_blocking(move || -> Result<(AttachReply, Option<(Session, Vec<String>)>), String> {
         let path = PathBuf::from(&file);
@@ -283,30 +305,33 @@ pub(crate) async fn lsp_attach(window: WebviewWindow, state: State<'_, LspManage
         // The adapter words a refusal itself, so its notes never contradict it (IDE run N5).
         reference.build_refused = refused;
         let context = adapter.resolve(&reference);
-        let (notes, server, version, root, language_id, launch_lines, provisional) = match &context {
+        let (notes, server, version, root, language_id, launch_lines, provisional, owned_accept_key, diagnostic_notes) = match &context {
             Ok(c) => (c.notes.clone(), c.implementation.path.display().to_string(), c.implementation.version.clone(),
                 c.root.display().to_string(), adapter.language_id(&path).unwrap_or(c.lsp_language_id).to_string(), c.launch_lines.clone(),
-                c.provisional.clone()),
+                c.provisional.clone(), c.owned_accept_key, c.diagnostic_notes.clone()),
             Err(note) => return Ok((AttachReply::Unavailable { reason: note.0.clone() }, None)),
         };
         let identity = context.as_ref().ok().map(|c| c.identity());
         let session_root = context.as_ref().map(|c| c.root.clone()).unwrap_or_default();
         let members = context.as_ref().ok().and_then(|c| c.manifests.clone());
+        let watch = context.as_ref().ok().and_then(|c| c.watch);
         let (session, launched) = match worker.registry.revalidate_and_ensure(context) {
             LaunchDecision::Skip(reason) => return Ok((AttachReply::Skipped { reason: reason.into() }, None)),
             LaunchDecision::Attach(session) => (session, false),
             LaunchDecision::Launch(session) => (session, true),
         };
         let generation = session.status().generation;
-        let superseded = worker.adopt(generation, &reference.id, adapter.language(), || Tracked {
-            session: session.clone(), identity: identity.expect("resolved"), project_folder: reference.folder.clone(), root: session_root,
-            project: reference.clone(), language: adapter.language().into(), members, reloaded_against: HashMap::new(),
+        let superseded = worker.adopt(generation, &reference.id, adapter.family(), || Tracked {
+            session: session.clone(), identity: identity.expect("resolved"), project_folder: reference.folder.clone(), root: session_root.clone(),
+            project: reference.clone(), language: adapter.family().into(), members, reloaded_against: HashMap::new(),
             projects: Default::default() });
+        if let (true, Some(rules)) = (launched, watch) { hub.subscribe(&session_root, rules, Box::new(session.clone())); }
         let canonical = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone()).display().to_string();
         Ok((AttachReply::Routed {
             session: generation, uri: file_uri(&path), canonical, language_id,
             project_id: project.id.clone(), project_name: project.name.clone(), launched,
             server, version, root, notes, status: session.status(), via_symlink, provisional, superseded,
+            owned_accept_key, diagnostic_notes,
         }, launched.then_some((session, launch_lines))))
     }).await.map_err(|e| e.to_string())??;
     if let (AttachReply::Routed { session: generation, launched: true, .. }, Some((session, launch_lines))) = &reply {
@@ -536,6 +561,91 @@ pub(crate) async fn lsp_signature_help(window: WebviewWindow, state: State<'_, L
     run_provider(window, state, session, uri, ProviderKind::SignatureHelp, params).await
 }
 
+/// Quick fixes only, for the diagnostics the frontend shows in `range`.
+#[tauri::command]
+pub(crate) async fn lsp_code_action(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, range: Value, diagnostics: Value,
+    trigger_kind: u8) -> Result<ProviderReply, String> {
+    let params = json!({ "range": range, "context": { "diagnostics": diagnostics, "only": ["quickfix"], "triggerKind": trigger_kind } });
+    run_provider(window, state, session, uri, ProviderKind::CodeAction, params).await
+}
+
+#[tauri::command]
+pub(crate) async fn lsp_prepare_rename(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, line: u32, character: u32)
+    -> Result<ProviderReply, String> {
+    run_provider(window, state, session, uri, ProviderKind::PrepareRename, at(line, character)).await
+}
+
+/// A rename asked for at a use of an import, asked again at the declaration,
+/// so it reaches the whole project. The first answer stands where the name is
+/// not the declared one, or renaming the declaration would not reach that use.
+/// A name declared outside the solution is refused, not given a local alias.
+pub(super) fn from_declaration(session: &Session, answer: Value, uri: &str, (line, character): (u32, u32), old: &str, new: &str, root: &Path) -> Result<Value, String> {
+    if !super::rename::only_aliases(&answer, old, new) { return Ok(answer); }
+    let mut here = at(line, character);
+    here["textDocument"] = json!({ "uri": uri });
+    let found = session.follow_up(ProviderKind::Definition, here).unwrap_or_default();
+    for place in found.as_array().into_iter().flatten() {
+        let mut there = json!({ "textDocument": { "uri": place["uri"] }, "position": place["range"]["start"] });
+        if session.follow_up(ProviderKind::PrepareRename, there.clone()).is_none_or(|v| v["placeholder"] != old) { continue; }
+        there["newName"] = json!(new);
+        if let Some(whole) = session.follow_up(ProviderKind::Rename, there).filter(|whole| super::rename::reaches(whole, uri, line, character)) { return Ok(whole); }
+    }
+    let outside: Vec<Option<String>> = found.as_array().into_iter().flatten().map(|place| super::rename::declared_outside(place["uri"].as_str()?, root)).collect();
+    match outside.first() {
+        Some(Some(why)) if outside.iter().all(Option::is_some) => Err(format!("\"{old}\" is not declared in the solution's own code: {why}.")),
+        _ => Ok(answer),
+    }
+}
+
+/// Ask for a rename and check every file it would change. Writes nothing: the
+/// reply is what to show the user, and a ticket for `lsp_rename_write`.
+/// `tabs` are the files this window has open.
+#[tauri::command]
+pub(crate) async fn lsp_rename(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, line: u32, character: u32,
+    old_name: String, new_name: String, tabs: Vec<String>) -> Result<ProviderReply, String> {
+    let label = window.label().to_string();
+    let app = window.app_handle().clone();
+    let root = crate::open_solutions::root_of(&label).ok_or("No solution is open")?;
+    let server = state.session(&label, session)?;
+    let mut params = at(line, character);
+    params["newName"] = json!(new_name);
+    let (epoch, uri, answer) = match run_provider(window, state.clone(), session, uri, ProviderKind::Rename, params).await? {
+        ProviderReply::Result { epoch, uri, value } => (epoch, uri, value),
+        other => return Ok(other),
+    };
+    let refused = |message: String| Ok(ProviderReply::Error { code: 0, message });
+    let own = label.clone();
+    let asked = uri.clone();
+    let planned = tauri::async_runtime::spawn_blocking(move || -> Result<_, String> {
+        let answer = from_declaration(&server, answer, &asked, (line, character), &old_name, &new_name, &root)?;
+        let (files, changes) = super::rename::plan(&answer, &old_name, &new_name, &root, &tabs)?;
+        let notes = super::rename::notes(&answer, &old_name, &new_name);
+        let paths: Vec<PathBuf> = files.iter().map(|f| PathBuf::from(&f.path)).collect();
+        match crate::commands::linked_windows::unsaved_elsewhere(&app, &own, &paths) { Some(why) => Err(why), None => Ok((files, changes, notes)) }
+    }).await.map_err(|e| e.to_string())?;
+    match planned {
+        Err(why) => refused(why),
+        Ok((files, changes, notes)) => {
+            let ticket = state.renames.planned(&label, changes);
+            Ok(ProviderReply::Result { epoch, uri, value: serde_json::to_value(super::rename::Plan { ticket, files, notes }).map_err(|e| e.to_string())? })
+        }
+    }
+}
+
+/// Write a plan's unopened files, or put an applied rename's back: all or none.
+#[tauri::command]
+pub(crate) async fn lsp_rename_write(window: WebviewWindow, state: State<'_, LspManager>, ticket: u64, revert: bool) -> Result<(), String> {
+    let label = window.label().to_string();
+    let root = crate::open_solutions::root_of(&label).ok_or("No solution is open")?;
+    let (renames, watch) = (state.renames.clone(), state.watch.clone());
+    let app = window.app_handle().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(why) = crate::commands::linked_windows::unsaved_elsewhere(&app, &label, &renames.paths(&label, ticket, revert)) { return Err(why); }
+        for path in renames.write(&label, ticket, revert, &root)? { watch.touched(&path); }
+        Ok(())
+    }).await.map_err(|e| e.to_string())?
+}
+
 /// `trigger_kind` is the LSP value (1 invoked, 2 trigger character, 3 re-trigger for an incomplete list).
 #[tauri::command]
 pub(crate) async fn lsp_completion(window: WebviewWindow, state: State<'_, LspManager>, session: u64, uri: String, line: u32, character: u32,
@@ -562,13 +672,23 @@ pub(crate) async fn lsp_document_symbol(window: WebviewWindow, state: State<'_, 
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct TargetFile { path: String, text: String }
+pub(crate) struct TargetFile {
+    path: String, text: String,
+    /// The id to open it with; `None` keeps the originating document's.
+    language_id: Option<&'static str>,
+}
 
 /// Read an unowned navigation target (decision 49): only a path this session returned, text only, size-capped, never written.
 #[tauri::command]
 pub(crate) async fn lsp_read_target(window: WebviewWindow, state: State<'_, LspManager>, session: u64, path: String) -> Result<TargetFile, String> {
-    let session = state.session(window.label(), session)?;
-    tauri::async_runtime::spawn_blocking(move || session.read_target(Path::new(&path)).map(|(path, text)| TargetFile { path, text }))
+    let generation = session;
+    let session = state.session(window.label(), generation)?;
+    let lsp = state.window(window.label());
+    tauri::async_runtime::spawn_blocking(move || session.read_target(Path::new(&path)).map(|(path, text)| {
+        let family = lock(&lsp.sessions).get(&generation).map(|t| t.language.clone());
+        let language_id = lsp.adapters.iter().find(|a| Some(a.language()) == family.as_deref()).and_then(|a| a.target_language_id(Path::new(&path)));
+        TargetFile { path, text, language_id }
+    }))
         .await.map_err(|e| e.to_string())?
 }
 
@@ -620,7 +740,11 @@ pub(crate) fn manifest_action(affected: bool, root_changed: bool, ready: bool, h
 
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct ManifestReply { reloaded: Vec<u64>, restarted: Vec<u64> }
+pub(crate) struct ManifestReply {
+    reloaded: Vec<u64>, restarted: Vec<u64>,
+    /// The project must be resolved again: its root, notes or provisional state can have changed.
+    recheck: bool,
+}
 
 /// Craidd saved, or reloaded from disk, the manifest at `path`. A manifest
 /// changed by another program is not detected here (the accepted
@@ -629,15 +753,17 @@ pub(crate) struct ManifestReply { reloaded: Vec<u64>, restarted: Vec<u64> }
 pub(crate) async fn lsp_manifest_changed(window: WebviewWindow, state: State<'_, LspManager>, path: String) -> Result<ManifestReply, String> {
     let Some(lsp) = lock(&state.windows).get(window.label()).cloned() else { return Ok(ManifestReply::default()); };
     let path = PathBuf::from(path);
+    state.watch.touched(&path);
     // Optional adapter hook (decision 21): only an adapter that has manifests reacts; clangd has none.
     if !lsp.adapters.iter().any(|a| a.is_manifest(&path)) { return Ok(ManifestReply::default()); }
     tauri::async_runtime::spawn_blocking(move || {
         let content = std::fs::read(&path).ok().map(|bytes| super::adapter::configuration_identity(&Value::String(String::from_utf8_lossy(&bytes).into()), &[], &[]));
-        let watches = |language: &str| lsp.adapters.iter().any(|a| a.language() == language && a.is_manifest(&path));
+        let watches = |language: &str| lsp.adapters.iter().any(|a| a.language() == language && !a.manifests_recheck() && a.is_manifest(&path));
+        let recheck = lsp.adapters.iter().any(|a| a.manifests_recheck() && a.is_manifest(&path));
         let candidates: Vec<(u64, super::adapter::ProjectRef, String)> = lock(&lsp.sessions).iter()
             .filter(|(_, t)| watches(&t.language))
             .map(|(generation, t)| (*generation, t.project.clone(), t.language.clone())).collect();
-        let mut reply = ManifestReply::default();
+        let mut reply = ManifestReply { recheck, ..Default::default() };
         for (generation, project, language) in candidates {
             // Fresh layout through the adapter's stamp-keyed cache (bounded `cargo metadata`).
             let fresh = lsp.adapters.iter().find(|a| a.language() == language).and_then(|a| a.workspace_layout(&project));
@@ -674,6 +800,15 @@ pub(crate) async fn lsp_manifest_changed(window: WebviewWindow, state: State<'_,
         }
         reply
     }).await.map_err(|e| e.to_string())
+}
+
+/// The window was focused, or a terminal command or build ended. Only a root whose
+/// file watching is limited compares timestamps, on the watcher's own thread.
+#[tauri::command]
+pub(crate) fn lsp_check_files(window: WebviewWindow, state: State<'_, LspManager>) {
+    let Some(lsp) = lock(&state.windows).get(window.label()).cloned() else { return };
+    let roots: Vec<PathBuf> = lock(&lsp.sessions).values().filter(|t| t.session.status().file_checks).map(|t| t.root.clone()).collect();
+    for root in roots { state.watch.check(&root); }
 }
 
 #[tauri::command]
@@ -718,17 +853,16 @@ pub(crate) fn lsp_close_solution(window: WebviewWindow, state: State<'_, LspMana
 /// call `lsp_close_solution`: stop its sessions through the normal stop path. The window's channel is kept, as a
 /// visible window stays subscribed. Never waits for a server.
 pub(crate) fn stop_window_sessions(app: &tauri::AppHandle, label: &str) {
-    use tauri::Manager;
     app.state::<LspManager>().close_window_solution(label);
 }
 
 /// Window close hook (native event loop), and any path that destroys a window without `CloseRequested`: never
 /// waits for a server.
 pub(crate) fn close_window(app: &tauri::AppHandle, label: &str) {
-    use tauri::Manager;
     let state = app.state::<LspManager>();
     state.close_window_solution(label);
     lock(&state.channels).remove(label);
+    crate::open_solutions::closed(label);
 }
 
 #[cfg(test)]
@@ -762,11 +896,13 @@ mod tests {
             project_name: "n".into(), launched: true, server: "s".into(), version: "v".into(), root: "r".into(),
             notes: vec![], status: StatusRecord::new(1), via_symlink: false,
             provisional: Some(super::super::adapter::Provisional { missing: "m".into(), consequence: "c".into(), fix: "f".into() }),
-            superseded: vec![7],
+            superseded: vec![7], owned_accept_key: Some("autoImport"),
+            diagnostic_notes: vec![super::super::adapter::DiagnosticNote { codes: &["1"], contains: "x", append: "a".into(), chip: None }],
         };
         let provisional = serde_json::to_value(&routed).unwrap()["provisional"].clone();
         assert_eq!(provisional, serde_json::json!({"missing": "m", "consequence": "c", "fix": "f"}));
-        assert_eq!(keys(routed), ["canonical", "kind", "languageId", "launched", "notes", "projectId", "projectName",
+        assert_eq!(serde_json::to_value(&routed).unwrap()["diagnosticNotes"], serde_json::json!([{"codes": ["1"], "contains": "x", "append": "a", "chip": null}]));
+        assert_eq!(keys(routed), ["canonical", "diagnosticNotes", "kind", "languageId", "launched", "notes", "ownedAcceptKey", "projectId", "projectName",
             "provisional", "root", "server", "session", "status", "superseded", "uri", "version", "viaSymlink"]);
         assert_eq!(keys(AttachReply::Symlinked { reason: "r".into() }), ["kind", "reason"]);
         let value = serde_json::to_value(AttachReply::NotRouted { reason: "r".into() }).unwrap();
@@ -801,7 +937,9 @@ mod tests {
         let manager = LspManager::default();
         let window = manager.window("stage2");
         let languages: Vec<&str> = window.adapters.iter().map(|a| a.language()).collect();
-        assert_eq!(languages, ["rust", "cpp"]);
+        assert_eq!(languages, ["rust", "cpp", "typescript", "javascript"]);
+        let families: Vec<&str> = window.adapters.iter().map(|a| a.family()).collect();
+        assert_eq!(families, ["rust", "cpp", "typescript", "typescript"], "a JavaScript project is served by the same kind of server");
         let cpp = window.adapters.iter().find(|a| a.language() == "cpp").unwrap();
         assert_eq!(cpp.configuration_section(), "clangd");
         assert_eq!(cpp.language_id(Path::new("/p/a.c")), Some("c"), "the per-file id passes through the shared wrapper");
@@ -818,8 +956,8 @@ mod tests {
         let (program, mut args, env) = super::super::fake_server::command("");
         args.push(format!("--compile-commands-dir={database}"));
         super::super::adapter::ServerContext { implementation: super::super::adapter::ToolRef { path: program, version: "fake".into() }, args,
-            root: std::env::temp_dir(), projects: vec![], init_options: json!({}), env, lsp_language_id: "cpp", section: "clangd",
-            experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None }
+            root: std::env::temp_dir(), projects: vec![], init_options: json!({}), settings: None, env, lsp_language_id: "cpp", section: "clangd",
+            experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None }
     }
 
     fn attach(window: &WindowLsp, project: &str, context: super::super::adapter::ServerContext) -> (u64, Vec<u64>) {
@@ -830,7 +968,7 @@ mod tests {
         };
         let generation = session.status().generation;
         let reference = super::super::adapter::ProjectRef { id: project.into(), name: project.into(), language: "cpp".into(),
-            folder: std::env::temp_dir(), build_dir: None, build_root: None, build_refused: None };
+            folder: std::env::temp_dir(), solution_root: std::env::temp_dir(), build_dir: None, build_root: None, build_refused: None };
         let superseded = window.adopt(generation, project, "cpp", || Tracked { session: session.clone(), identity, project_folder: reference.folder.clone(),
             root: std::env::temp_dir(), project: reference.clone(), language: "cpp".into(), members: None, reloaded_against: HashMap::new(), projects: Default::default() });
         (generation, superseded)

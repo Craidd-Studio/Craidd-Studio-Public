@@ -90,6 +90,8 @@ export const OUTPUT_LINES = 2000;
 
 interface LspState {
   enabled: boolean;
+  /** Startup has settled whether language servers are used at all. */
+  decided: boolean;
   sessions: Record<number, LspSessionView>;
   docs: Record<string, LspDocInfo>;
   problems: LspProblem[];
@@ -102,7 +104,7 @@ interface LspState {
 }
 
 export const useLsp = create<LspState>(() => ({
-  enabled: false, sessions: {}, docs: {}, problems: [], evictedFiles: 0, notRetained: 0, pullUnknown: 0, output: [], droppedLogs: 0,
+  enabled: false, decided: false, sessions: {}, docs: {}, problems: [], evictedFiles: 0, notRetained: 0, pullUnknown: 0, output: [], droppedLogs: 0,
 }));
 
 export function appendLspOutput(lines: LspOutputLine[], droppedLogs?: number): void {
@@ -112,6 +114,27 @@ export function appendLspOutput(lines: LspOutputLine[], droppedLogs?: number): v
     droppedLogs: droppedLogs ?? state.droppedLogs,
   }));
 }
+
+/**
+ * Whether Monaco's own TypeScript support speaks for a document (design Stage 4, "Monaco's built-in TypeScript
+ * support"): only when it has no server and none is on its way, so results never come from two sources or change
+ * source midway. `tab` is null for a model that belongs to no tab, such as a diff.
+ */
+export function monacoAnswers(state: Pick<LspState, "enabled" | "decided" | "docs" | "sessions">, tab: { fileId: string; besideOnly: boolean } | null, solution: boolean): boolean {
+  if (!tab) return true;
+  if (!state.decided) return false;
+  if (!state.enabled || !solution) return true;
+  const info = state.docs[tab.fileId];
+  // Not attached yet: it will be when it is next active, except a file open only in the side editor, which never is.
+  if (!info) return tab.besideOnly;
+  if (info.kind === "waiting") return false;
+  if (info.kind !== "bound") return true;
+  const phase = state.sessions[info.session]?.status.phase;
+  return phase === "exited" || phase === "crashed" || phase === "failed";
+}
+
+/** Monaco can still help, within open files, when this document's server cannot. */
+export const hasMonacoFallback = (fileId: string): boolean => /\.[cm]?[jt]sx?$/i.test(fileId);
 
 /** The status chip's states, in the words the UI uses. */
 export type ChipState = "notFound" | "starting" | "indexing" | "ready" | "unresponsive" | "crashed" | "failed" | "stopped";
