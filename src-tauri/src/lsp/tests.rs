@@ -373,7 +373,10 @@ const DOC: &str = "file:///ws/src/main.rs";
 #[test]
 fn f2_refresh_is_answered_null_once_each_and_moves_the_counter_only_with_pull() {
     // Pull enabled; nobody consumes deliveries (stalled consumer).
-    let session = ready("pull,refresh=5");
+    // Asked for once the session is ready: Craidd sends `initialized` just
+    // before that, and what a server sends in between is not counted.
+    let session = ready("pull");
+    session.notify("test/refresh", json!({"count": 5})).unwrap();
     assert!(eventually(|| replies(&session).len() == 5));
     for (n, reply) in replies(&session).iter().enumerate() {
         assert_eq!(reply["id"], json!(format!("r{n}")), "string ids are echoed verbatim");
@@ -384,11 +387,27 @@ fn f2_refresh_is_answered_null_once_each_and_moves_the_counter_only_with_pull() 
     assert_eq!(session.counters().refreshes, 5);
     session.stop();
     // Pull disabled: still answered null, the counter never moves.
-    let session = ready("refresh=3");
+    let session = ready("");
+    session.notify("test/refresh", json!({"count": 3})).unwrap();
     assert!(eventually(|| replies(&session).len() == 3));
     assert!(replies(&session).iter().all(|r| r["result"] == Value::Null && r.get("error").is_none()));
     assert_eq!(session.status().refresh, 0);
     assert!(session.begin_pull(DOC, None).is_err(), "no pull for a server without diagnosticProvider");
+    session.stop();
+}
+
+/// Nothing is lost: a refresh asks for results again, and none can have been
+/// asked for before the session is ready.
+#[test]
+fn a_refresh_before_the_session_is_ready_is_answered_and_not_counted() {
+    let waiting = start("silent_init,pull");
+    assert!(waiting.wait_until(WAIT, |s| s.phase == Phase::Initializing));
+    assert!(matches!(waiting.begin_pull(DOC, None), Err(super::session::PullError::Disabled)), "no pull before the session is ready");
+    waiting.stop();
+    let session = ready("pull,early_refresh=3");
+    assert!(eventually(|| replies(&session).len() == 3));
+    assert!(replies(&session).iter().all(|r| r["result"] == Value::Null && r.get("error").is_none()));
+    assert_eq!(session.status().refresh, 0);
     session.stop();
 }
 
