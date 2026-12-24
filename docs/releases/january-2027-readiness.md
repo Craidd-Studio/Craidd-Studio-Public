@@ -168,6 +168,7 @@ Merged into local `master` on 24 December 2026, each after lead review:
 | `af96b85` | After an edit, Problems rechecks open files behind other tabs |
 | `fdd13f6` | Old-style mouse clicks reach terminal programs |
 | `f85a30d` | Debugging Node programs, and a Tauri app's window beside its Rust |
+| `4512e03` | After a Git switch or an outside edit, Problems rechecks open files behind other tabs, at most 12 at a time. `rust-analyzer` does more work while you edit |
 
 **Debugging Node and Tauri windows.** The independent tester failed it twice:
 a release build started by a command opened the debug port, and with two paused
@@ -189,6 +190,8 @@ Known limits:
   (`05f6c684`).
 - Once, on `6c277c6`, a window stayed paused after Continue. It did not return
   in later runs and is not explained.
+- If Craidd is killed outright, the project's development server keeps running
+  (`45fcd8f5`).
 - Only this Arch host was tested, not the other distributions' WebKitGTK.
 - Debugging TypeScript in a browser is not included.
 
@@ -262,7 +265,7 @@ Updated 24 December. Blockers are the four in the [verdict](#verdict).
 | `9f917374` | High | Retest in the VMs what the host could not settle |
 | `e3b32cd0` | High, decision | Whether to ask before a project's own build scripts run on opening |
 | `05f6c684` | Medium | Rust stops on `SIGUSR1` after many window reloads |
-| `f9f39748` | Medium | Recheck open files behind tabs after a Git switch or outside edit (approved, being built) |
+| `45fcd8f5` | Medium | A Tauri project's development server keeps running if Craidd is killed |
 | `124c4c36`, `697ce4d7` | High | Release assets and checksums; pinned tools and a clean build machine. The version tool (`5f78f234`) is done |
 | `14ddabbd` | High | Choose and probe the C# language server |
 | `4f797fc4` | High if Unity is advertised | Unity event loss, replay and profiler layout |
