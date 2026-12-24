@@ -1,7 +1,7 @@
 # January 2027 public release: readiness
 
 **Roadmap track:** Wider Linux IDE release gate.
-**Status:** Record, 23 December 2026. **Not ready for public release.** Finished work is consolidated on local `master`; five release blockers are open.
+**Status:** Record, updated 24 December 2026. **Not ready for public release.** Finished work is consolidated on local `master`; four release blockers are open.
 
 [Release index](README.md) · [Shipping policy](policy-shipping.md) ·
 [Quality gates](../uiux/public-release-quality-gates.md) ·
@@ -14,14 +14,17 @@ checks below. It isn't a release candidate yet, because:
 
 | Blocker | Why it blocks | Job |
 | --- | --- | --- |
-| TypeScript language server | The roadmap gate asks for Rust, TypeScript and C++ (or C#) with a language server. Only Rust and C/C++ have one | `60da341a` |
 | Human acceptance | Everything here was run by scripts. No person has accepted this build, and Stage 1 IntelliSense gate G1 is a recorded Fail awaiting a rerun | `1fa256d1` |
 | Package contents | No licence, notices or full metadata in the packages; the `.rpm` launcher is incomplete | `6e419b4c` |
-| Install and upgrade tests | No package of this code has been installed on any supported distribution. An upgrade between versions has never been tested | `9569c896` |
+| Install and upgrade tests | A test `.deb` installs, runs and is removed cleanly on Linux Mint. No other distribution has been tried, and an upgrade between versions has never been tested | `9569c896` |
 | Frozen release build | No release package of this code exists. This is the last step, after the others | `5720d736` |
 
 The false "Save failed" on VirtualBox shared folders is
 [fixed](#fixed-after-this-report) and passes on a real share in Linux Mint.
+
+The TypeScript blocker of 23 December is closed: see
+[since this report](#since-this-report). TypeScript debugging is approved for
+January and still being built (`8a634b6d`).
 
 The three-language Alpha goal also needs C#, where no server has been chosen
 (`14ddabbd`). The roadmap gate accepts C++ in its place.
@@ -30,7 +33,7 @@ The three-language Alpha goal also needs C#, where no server has been chosen
 
 | Reference | Before | After |
 | --- | --- | --- |
-| Local `master` | `cae342f` | `15d5953`, then the save fix `6d92fdb` and records |
+| Local `master` | `cae342f` | `15d5953` on 23 December; `7d2ef41` on 24 December, plus this update |
 | `origin/master` (staging) | `4072c16` | Unchanged; nothing pushed |
 | `public/master` | `18af390` | Unchanged; nothing pushed |
 
@@ -135,6 +138,34 @@ The Linux Mint lane then tested commit `cbd41b2` on a real VirtualBox share:
 and a read-only folder still gives an error. See the
 [Mint record](evidence/2026-12-23/save-fix-mint/README.md).
 
+## Since this report
+
+Merged into local `master` on 24 December 2026, each after lead review:
+
+| Commit | What it adds |
+| --- | --- |
+| `016b7d9` | TypeScript and JavaScript IntelliSense and project-wide rename, using the user's own TypeScript 7. An independent session failed it once, then passed the fixes ([results](../feats/editor/intellisense/results-lsp-stage-4-slice-1.md)). Also the terminal fixes, a kept UTF-8 byte-order mark and repaired metric tests |
+| `2f9cebd` | A file open only in the side view gets its language server |
+| `b600e5f` | The editor no longer misses the signal to resend text to a busy language server; two unreliable tests repaired |
+| `9912884` | The terminal clipboard test works where `/bin/sh` is dash, and proves the click arrives |
+| `7d2ef41` | The [Linux Mint record](evidence/2026-12-24/terminal-fixes-mint/README.md) |
+
+| Check | Code | Result |
+| --- | --- | --- |
+| TypeScript check, Node tests | `b600e5f` | Pass, 345 of 345 |
+| Rust library tests | `b600e5f` | 414 pass; the same one needs `netcoredbg` |
+| Desktop: language servers | `b600e5f` | All pass; two tests that need a chosen real project were skipped here; the developer's session ran them on `9116fe9` |
+| Desktop: files in the side view | `b600e5f` | 6 of 6 |
+| Desktop: metric import, metric UX, metric defects | `2f9cebd` | Pass. Metric UX fails on an X11 private desktop at a narrow width and passes on Wayland; the cause is not known |
+| Linux Mint: terminal, installed `.deb`, saving on a share, TypeScript | `2f9cebd` | Pass |
+
+**Not in `master` yet:** debugging Node programs, on `candidate/node-debug`
+(`69dbdee`). It passed lead review. It waits for the Tauri window part and an
+independent test (`ed57b715`).
+
+**Known security gap, being fixed:** opening a Rust file can run a `cargo` or
+`rustc` that sits inside the open solution (`07a149b3`).
+
 ## Release gates
 
 From the [quality gates](../uiux/public-release-quality-gates.md).
@@ -142,13 +173,13 @@ From the [quality gates](../uiux/public-release-quality-gates.md).
 | Gate | State | What is missing |
 | --- | --- | --- |
 | PR-01 One candidate | Partly | Source is consolidated; no frozen release build (`5720d736`) |
-| PR-02 Install and first launch | Open | Install tests (`9569c896`), package details (`6e419b4c`) |
-| PR-03 Create, edit, build, debug | Open | TypeScript server (`60da341a`); a person's first-use run (`1fa256d1`) |
+| PR-02 Install and first launch | Partly | Passes on Mint with a test package. Other distributions and upgrades (`9569c896`), package details (`6e419b4c`) |
+| PR-03 Create, edit, build, debug | Partly | Rust, C/C++ and TypeScript have language servers. A person's first-use run (`1fa256d1`) |
 | PR-04 Project creation | Scripted pass for Rust | Other templates and a person's review |
 | PR-05 Debugger | Native checks pass | C# needs `netcoredbg`; hover exists in the code but was not exercised here |
 | PR-06 Linked windows | Scripted pass for servers and exit | Debug pairing in a VM |
 | PR-07 Standard profiling | Workspace passes | Unity event loss K01 and layout items (`4f797fc4`) |
-| PR-08 Imported metrics | Editor passes | Two outdated suites (`a4185232`); a person's review |
+| PR-08 Imported metrics | Editor passes | Outdated suites repaired; the release-build suite waits for the frozen candidate; a person's review |
 | PR-09 Profiling at scale | Not run | Release build needed |
 | PR-10 Layout and keyboard | Menus pass | Scaling, sizes and accessibility |
 | PR-11 Data safety | Save checks pass, also on a VirtualBox share in Mint | Outside edits unnoticed while the window has focus (`59642eb4`) |
@@ -185,16 +216,17 @@ which holds uncommitted lane scripts), `terminal-mint-x11`,
 
 ## Outstanding jobs on CJB
 
-Blockers are the five in the [verdict](#verdict).
+Updated 24 December. Blockers are the four in the [verdict](#verdict).
 
 | Job | Priority | Work |
 | --- | --- | --- |
-| `60da341a` | Blocker | TypeScript language server, or a written scope change |
 | `1fa256d1` | Blocker | Human acceptance on the candidate |
 | `6e419b4c` | Blocker | Licence, notices, package details, `.rpm` launcher |
 | `9569c896` | Blocker | Install, upgrade, downgrade and uninstall tests |
 | `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
 | `9f917374` | High | Retest in the VMs what the host could not settle |
+| `07a149b3` | High | Opening a Rust file must not run tools from inside the solution (in progress) |
+| `8a634b6d`, `ed57b715` | High | Node and Tauri window debugging (in progress), then its independent test |
 | `124c4c36`, `697ce4d7` | High | Release assets and checksums; pinned tools and a clean build machine. The version tool (`5f78f234`) is done |
 | `14ddabbd` | High | Choose and probe the C# language server |
 | `4f797fc4` | High if Unity is advertised | Unity event loss, replay and profiler layout |
@@ -203,12 +235,11 @@ Blockers are the five in the [verdict](#verdict).
 | `573368b6` | Medium | Review the patched C# debugger |
 | `6abb0518`, `59642eb4`, `78fcd3a9` | Medium | Debugger discovery and LLDB versions; outside edits unnoticed while the window has focus; keyboard access and short screens |
 | `510f1af3`, `d6d7bdd7` | Low to Medium | Small message and colour faults; test and contributor set-up gaps |
-| `a4185232`, `88f19747` | Medium | Outdated profiling suites; terminal test tied to the Arch prompt |
 | `fe3a5a64` | Medium | Getting Started window after the last solution closes |
-| `67382ec8`, `171a0fe1` | Medium | Terminal: Ctrl+Shift+V on Mint, middle click |
-| `0a72c18f` | Close after a check | 24-bit colours; seen fixed on the host |
 | `5d22fec2` | Medium | Terminal in the Fedora VM (use current master, not `0d04535`) |
-| `ffee31f3`, `d2cb1a0a` | Low | Two clangd gaps; one timing-dependent test |
+| `ffee31f3`, `b2e55085` | Low | Two clangd gaps; one timing-dependent test |
+| `d336574b`, `ba0fc8d5` | Low | Mixed line endings evened out on save; three rare CommonJS layouts break on rename |
+| `34605072`, `13f51da0` | Low | Old-style mouse clicks in terminal programs; rename refused just after a file is opened |
 | `3453631a` | Close | An earlier version of this consolidation; the operator can cancel it |
 
 
