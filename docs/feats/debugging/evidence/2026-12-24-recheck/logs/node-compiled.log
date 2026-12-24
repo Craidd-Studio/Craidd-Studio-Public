@@ -1,0 +1,31 @@
+﹣ ts: run directly, a second module, steps across await, condition, values, output, exit code (0.470311ms) # SKIP
+# tsc said: src/app.ts(14,30): error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig. | src/app.ts(15,3): error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig. | 
+# stack: CALL STACK | countstore.ts:10 | mainapp.ts:11 | (anonymous)app.ts:18 | runnode:internal/modules/esm/module_job:561
+# variables: VARIABLES | units | 0 | ▸ | this | Basket | ▸ | Basket | class Basket { | ▸ | later | async function later(value) {
+# after step in: VARIABLES | units | 12 | ▸ | this | Basket | ▸ | Basket | class Basket { | ▸ | later | async function later(value) {
+# after loop: VARIABLES | units | 12 | tripled | undefined | ▸ | basket | Basket {lines: Array(3)} | ▸ | Basket | class Basket { | ▸ | later | async function later(value) {
+# stale build output: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node out/app.js | Starting the program with Node… | store.ts changed after store.js was built. Build again, or stops can show the wrong lines. | units 12 tripled 36 | to stderr none | The program exited with code 3. | 
+✔ compiled: tsc with source maps, stops in .ts; a source newer than its build is said (6908.488035ms)
+﹣ js: plain JavaScript, and another real Node named in the command (0.149451ms) # SKIP
+﹣ crash: sync (0.05116ms) # SKIP
+﹣ crash: rejection (0.03585ms) # SKIP
+﹣ crash: esmtop (0.02099ms) # SKIP
+﹣ crash: syntax (0.02049ms) # SKIP
+﹣ crash: nofile (0.032701ms) # SKIP
+﹣ port: address, browser, forged origin and host, and closed after every kind of end (0.03776ms) # SKIP
+﹣ linked: two windows, different programs, Stop and breakpoints stay their own (0.0396ms) # SKIP
+﹣ nonode: missing, too old, not a Node (0.01947ms) # SKIP
+﹣ extra flag: inspector options cannot open the port to other computers (0.01653ms) # SKIP
+﹣ extra portflag: inspector options cannot open the port to other computers (0.02059ms) # SKIP
+﹣ extra envfile: inspector options cannot open the port to other computers (0.01412ms) # SKIP
+﹣ extra children: a worker and a child process run and end with Stop (0.01492ms) # SKIP
+﹣ extra tsx: refused with a message (0.01437ms) # SKIP
+﹣ extra npm: refused with a message (0.02569ms) # SKIP
+ℹ tests 17
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 16
+ℹ todo 0
+ℹ duration_ms 6960.429018

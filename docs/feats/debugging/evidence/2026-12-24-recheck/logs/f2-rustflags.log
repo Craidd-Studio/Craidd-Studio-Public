@@ -1,0 +1,27 @@
+﹣ f1: lldb-dap dies in each state of a Tauri session (0.510401ms) # SKIP
+﹣ f1plain: lldb-dap dies under a plain rust program with a child of its own (0.08305ms) # SKIP
+﹣ f1plain: lldb-dap dies under a plain cpp program with a child of its own (0.04458ms) # SKIP
+﹣ attach: a process Craidd attached to is never ended (0.03983ms) # SKIP
+﹣ f2: debug (0.04579ms) # SKIP
+﹣ f2: long (0.05342ms) # SKIP
+﹣ f2: short (0.04039ms) # SKIP
+﹣ f2: named (0.474171ms) # SKIP
+﹣ f2: equals (0.06373ms) # SKIP
+﹣ f2: toolbar (0.09522ms) # SKIP
+﹣ f2: lean (0.08511ms) # SKIP
+﹣ f2: checked (0.04347ms) # SKIP
+﹣ f2: devoff (0.02436ms) # SKIP
+﹣ f2: releaseon (0.02885ms) # SKIP
+﹣ f2: configon (0.02071ms) # SKIP
+# rustflags: {"command":"cargo build","env":{"RUSTFLAGS":"-C debug-assertions=off"},"built":"debug/app","variable":true,"listening":2,"at":"paused tally.ts:4 breakpoint","says":"Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:45073)."}
+✔ f2: rustflags (54763.154608ms)
+﹣ small: the values reason, and a reload while paused (0.226761ms) # SKIP
+﹣ names: two windows, one reloaded and the shown one closed while paused (0.05801ms) # SKIP
+ℹ tests 18
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 17
+ℹ todo 0
+ℹ duration_ms 54821.39194

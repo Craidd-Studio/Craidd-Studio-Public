@@ -1,0 +1,91 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.559301ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.07769ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.04689ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.04067ms) # SKIP
+# listening before Debug: [{"address":"127.0.0.1:40669","pid":3439916},{"address":"127.0.0.1:40375","pid":3439915},{"address":"127.0.0.1:41333","pid":3439918}]
+# ports while debugging: {"app":["127.0.0.1:33465","127.0.0.1:46729"],"everything":["127.0.0.1:1461","127.0.0.1:33465","127.0.0.1:40669","127.0.0.1:40375","127.0.0.1:41333","127.0.0.1:46729"]}
+# other machine addresses refused: 4 addresses tried
+# port 33465 page list without an origin: TypeError: fetch failed
+# port 46729 page list without an origin: ["/socket/1/1/WebPage"]
+# browser page: RESULT fetch refused ; /socket/1/1/WebPage refused
+# browser page, other port 33465: RESULT fetch refused ; / refused ; /socket/1/1/WebPage refused
+# browser page, other port 46729: RESULT fetch refused ; / refused ; /socket/1/1/WebPage refused
+# handshake, foreign origin: HTTP/1.1 403 Forbidden
+# handshake, the app's Vite origin: HTTP/1.1 403 Forbidden
+# handshake, origin null: HTTP/1.1 403 Forbidden
+# handshake, disguised host: HTTP/1.1 403 Forbidden
+# handshake, localhost origin: HTTP/1.1 403 Forbidden
+# handshake, its own origin: HTTP/1.1 101 Switching Protocols
+# Craidd after those: {"at":"running","threads":[],"output":"127.0.0.1:46729). | Native execution observed. Application readiness is separate from debugger startup. | Another program on this computer connected to the window's debugger, so WebKit disconnected Craidd's. Breakpoints in TypeScript no longer stop. If you did not start that program, stop this session. | "}
+# a local program without an origin: ACCEPTED
+# Craidd says: error: Could not get DRI3 device | MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:46729). | Native execution observed. Application readiness is separate from debugger startup. | Another program on this computer connected to the window's debugger, so WebKit disconnected Craidd's. Breakpoints in TypeScript no longer stop. If you did not start that program, stop this s
+# threads after: []
+# after Stop after another program: nothing left (186 ms), session: terminated
+# after the app exits itself (code 7): nothing left (175 ms), session: terminated
+# exit output: through a port only this computer can reach (127.0.0.1:34459). | Native execution observed. Application readiness is separate from debugger startup. | Process 3443407 exited with status = 0 (0x00000000) | 
+# after app killed: nothing left (230 ms), session: terminated
+# after Craidd's adapter killed: nothing left (247 ms), session: terminated
+# after lldb-dap killed: nothing left (160 ms), session: terminated
+# after IDE window closed: nothing left (560 ms), session: idle
+# after Craidd killed: {"listening":[],"alive":[]}
+✔ ports: address, browser, forged origin, another program, and every kind of end (42834.439508ms)
+# threads: ["app, ID 3448849, unknown observed for 3.1s, pause to inspect","Tauri window: side, ID 1125899906842625, running ran for 2.6s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 2.6s, pause this window"]
+# breakpoint hit in two windows: {"at":"paused tally.ts:4 breakpoint","threads":["Tauri window: main, ID 1125899906842626, paused ran for 4.5s, inspect","Tauri window: side, ID 1125899906842625, paused ran for 4.5s, inspect"]}
+# step one: paused tally.ts:3 step
+# continue one: the other is shown: {"at":"paused tally.ts:4 breakpoint","threads":["Tauri window: side, ID 1125899906842625, paused ran for 4.5s, inspect","Tauri window: main, ID 1125899906842626, running ran for 6.7s, pause this window"]}
+# continue other: {"at":"running","threads":["Tauri window: side, ID 1125899906842625, running ran for 6.7s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 9.1s, pause this window"]}
+# choose side: null
+# before close: {"at":"paused tally.ts:4 breakpoint","threads":["Tauri window: main, ID 1125899906842626, paused ran for 10.9s, inspect","Tauri window: side, ID 1125899906842625, paused ran for 8.1s, inspect"]}
+# side closed while paused: {"at":"running","threads":["Tauri window: main, ID 1125899906842626, paused ran for 10.9s, inspect"],"output":"d rendering | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:44187). | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:44187). | Native execution observed. Application readiness is separate from debugger startup. | "}
+# continue after close: {"at":"running","threads":["Tauri window: main, ID 1125899906842626, paused ran for 10.9s, inspect"]}
+# paused before reload: running
+# reloaded by Rust while paused: {"at":"running","threads":["Tauri window: main, ID 1125899906842626, running ran for 15.0s, pause this window"],"stack":""}
+# continue after reload: {"at":"running","threads":["Tauri window: main, ID 1125899906842626, running ran for 18.0s, pause this window"],"output":"d rendering | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:44187). | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:44187). | Native execution observed. Application readiness is separate from debugger startup. | "}
+# breakpoint after reload: paused tally.ts:4 breakpoint
+# after Stop, two-window app: nothing left (191 ms), session: terminated
+✔ windows: an app with two windows, one closed or reloaded while paused (49938.012729ms)
+﹣ linked: two Craidd windows on the same app (0.186061ms) # SKIP
+# Run: listening: {"app":[],"others":["127.0.0.1:40255","127.0.0.1:46475","127.0.0.1:59813"]}
+▶ off: Run, the release profile, the switch and an old Node open nothing
+  ✔ Run (12468.55647ms)
+# switch off: stop: {"at":"paused lib.rs:8 breakpoint","threads":[],"problems":"Remove breakpoint / Remove breakpoint"}
+# switch off: output: Debugger connected; waiting for native execution or a reported breakpoint stop…
+# switch off: listening: {"app":[],"others":["127.0.0.1:36363","127.0.0.1:35205","127.0.0.1:1461","127.0.0.1:55523"]}
+  ✔ switch off (18505.286235ms)
+# old Node: stop: {"at":"paused lib.rs:8 breakpoint","threads":[],"problems":"Remove breakpoint / Remove breakpoint"}
+# old Node: output: Debugging Rust only, not the window's TypeScript: Node 20.11.0 is too old to debug with. Debugging TypeScript and JavaScript needs Node 22.2 or later, and 22.18 or later to run .ts files directly. Install a newer Node, or choose one in File → Preferences → Toolchain. | Debugger connected; waiting for native execution or a reported breakpoint stop…
+# old Node: listening: {"app":[],"others":["127.0.0.1:1461","127.0.0.1:40539","127.0.0.1:38481","127.0.0.1:48301"]}
+  ✔ old Node (16668.144673ms)
+✔ off: Run, the release profile, the switch and an old Node open nothing (47643.34551ms)
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.07836ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.0297ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (0.0149ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.014031ms) # SKIP
+﹣ order1: both paused, Rust continues first (0.01286ms) # SKIP
+﹣ lldbdies: lldb-dap is killed under the app (0.01457ms) # SKIP
+﹣ lldbdies-off: the same with the window switched off, which starts lldb-dap as before this work (0.02125ms) # SKIP
+﹣ reload: the app navigates its window while it is paused (0.01957ms) # SKIP
+# chose: Tauri window: main, ID 1125899906842626, paused ran for 3.5s, inspect
+# after close: {"at":"paused tally.ts:4 breakpoint","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.5s, inspect"]}
+# Continue: {"at":"running","windows":["Tauri window: main, ID 1125899906842626, running ran for 6.3s, pause this window"],"said":""}
+# Continue again: {"at":"running","windows":["Tauri window: main, ID 1125899906842626, running ran for 9.1s, pause this window"]}
+# after Stop: nothing left (216 ms), session: terminated
+▶ closeshown: the app closes the window that is paused and shown
+  ✔ shown thread 1 (24638.771966ms)
+# chose: Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect
+# after close: {"at":"running","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"]}
+# Continue: {"at":"running","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"],"said":""}
+# Continue again: {"at":"running","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"]}
+# after Stop: nothing left (176 ms), session: terminated
+  ✔ shown thread 2 (24430.693481ms)
+✔ closeshown: the app closes the window that is paused and shown (49070.161628ms)
+﹣ release: Debug with the release profile (0.05095ms) # SKIP
+﹣ release: Debug with the release in the command (0.01664ms) # SKIP
+ℹ tests 24
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 15
+ℹ todo 0
+ℹ duration_ms 189541.253693

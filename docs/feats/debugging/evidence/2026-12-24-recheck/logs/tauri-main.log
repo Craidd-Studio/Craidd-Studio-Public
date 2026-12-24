@@ -1,0 +1,86 @@
+# load stop: {"at":"paused main.tsx:5 breakpoint","stack":"CALL STACK | module codemain.tsx:5"}
+# condition stop: {"stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","variables":"VARIABLES | value | 2 | total | 3 | ▸ | values | Array [1, 2, 3] | factor | 3"}
+# watch: WATCH | total + ':' + value + ':' + factor + ':' + values.length | "3:2:3:3" | × | 
+# hover: let total: number | total : number | 3
+# threads while window paused: ["Tauri window: main, ID 1125899906842625, paused ran for 2.7s, inspect","app, ID 3396863, unknown observed for 8.5s, pause to inspect"]
+# step out: paused main.tsx:11 step
+# step over: paused main.tsx:12 step
+# step over again: running
+# window step called Rust: {"at":"paused lib.rs:8 breakpoint","stack":"CALL STACK | app_lib::echolib.rs:8 | app_lib::run::{closure#1}::{closure#0}lib.rs:6 | app_lib::run::{closure#1}lib.rs:6 | <alloc::boxed::Box<dyn core::ops::function::Fn<(tauri::ipc::Invoke,), Output =","variables":"VARIABLES | value | 48"}
+# Rust step over: paused lib.rs:8 breakpoint
+# Rust continued, window step finishes: {"at":"paused lib.rs:10 step","variables":"VARIABLES | value | 48"}
+# continue: running
+# Pause button with both running: paused exception
+# continue after pause: running
+# after Stop while running: nothing left (244 ms), session: terminated
+✔ flow: load code, a second file, condition, values, steps, and a step that calls Rust (36485.241ms)
+# window paused: paused tally.ts:4 breakpoint
+# Rust breakpoint while window paused: {"at":"paused lib.rs:13 breakpoint","threads":["app, ID 3405338, paused running time unavailable, inspect","app, ID 3405227, paused running time unavailable, inspect","[pango] fontcon, ID 3405246, paused running time unavailable, inspect","pool-spawner, ID 3405247, paused running time unavailable, inspect","gmain, ID 3405248, paused running time unavailable, inspect","gdbus, ID 3405249, paused running time unavailable, inspect","app, ID 3405250, paused running time unavailable, inspect","app, ID 3405251, paused running time unavailable, inspect","app, ID 3405252, paused running time unavailable, inspect","dconf worker, ID 3405253, paused running time unavailable, inspect","ebsiteDataStore, ID 3405254, paused running time unavailable, inspect","llvmpipe-0, ID 3405262, paused running time unavailable, inspect","llvmpipe-1, ID 3405263, paused running time unavailable, inspect","llvmpipe-2, ID 3405264, paused running time unavailable, inspect","llvmpipe-3, ID 3405265, paused running time unavailable, inspect","llvmpipe-4, ID 3405266, paused running time unavailable, inspect","llvmpipe-5, ID 3405267, paused running time unavailable, inspect","llvmpipe-6, ID 3405268, paused running time unavailable, inspect","llvmpipe-7, ID 3405269, paused running time unavailable, inspect","llvmpipe-8, ID 3405270, paused running time unavailable, inspect","llvmpipe-9, ID 3405271, paused running time unavailable, inspect","llvmpipe-10, ID 3405272, paused running time unavailable, inspect","llvmpipe-11, ID 3405273, paused running time unavailable, inspect","llvmpipe-12, ID 3405274, paused running time unavailable, inspect","llvmpipe-13, ID 3405275, paused running time unavailable, inspect","llvmpipe-14, ID 3405276, paused running time unavailable, inspect","llvmpipe-15, ID 3405277, paused running time unavailable, inspect","llvmpipe-16, ID 3405278, paused running time unavailable, inspect","llvmpipe-17, ID 3405279, paused running time unavailable, inspect","llvmpipe-18, ID 3405280, paused running time unavailable, inspect","llvmpipe-19, ID 3405281, paused running time unavailable, inspect","llvmpipe-20, ID 3405282, paused running time unavailable, inspect","llvmpipe-21, ID 3405283, paused running time unavailable, inspect","llvmpipe-22, ID 3405284, paused running time unavailable, inspect","llvmpipe-23, ID 3405285, paused running time unavailable, inspect","llvmpipe-24, ID 3405286, paused running time unavailable, inspect","llvmpipe-25, ID 3405287, paused running time unavailable, inspect","llvmpipe-26, ID 3405288, paused running time unavailable, inspect","llvmpipe-27, ID 3405289, paused running time unavailable, inspect","llvmpipe-28, ID 3405290, paused running time unavailable, inspect","llvmpipe-29, ID 3405291, paused running time unavailable, inspect","llvmpipe-30, ID 3405292, paused running time unavailable, inspect","llvmpipe-31, ID 3405293, paused running time unavailable, inspect","app, ID 3405294, paused running time unavailable, inspect","app, ID 3405295, paused running time unavailable, inspect","app, ID 3405296, paused running time unavailable, inspect","app, ID 3405297, paused running time unavailable, inspect","app, ID 3405298, paused running time unavailable, inspect","app, ID 3405299, paused running time unavailable, inspect","app, ID 3405300, paused running time unavailable, inspect","app, ID 3405301, paused running time unavailable, inspect","app, ID 3405302, paused running time unavailable, inspect","app, ID 3405303, paused running time unavailable, inspect","app, ID 3405304, paused running time unavailable, inspect","app, ID 3405305, paused running time unavailable, inspect","app, ID 3405306, paused running time unavailable, inspect","app, ID 3405307, paused running time unavailable, inspect","app, ID 3405308, paused running time unavailable, inspect","app, ID 3405309, paused running time unavailable, inspect","app, ID 3405310, paused running time unavailable, inspect","app, ID 3405311, paused running time unavailable, inspect","app, ID 3405312, paused running time unavailable, inspect","app, ID 3405313, paused running time unavailable, inspect","app, ID 3405314, paused running time unavailable, inspect","app, ID 3405315, paused running time unavailable, inspect","app, ID 3405316, paused running time unavailable, inspect","app, ID 3405317, paused running time unavailable, inspect","app, ID 3405318, paused running time unavailable, inspect","app, ID 3405319, paused running time unavailable, inspect","app, ID 3405320, paused running time unavailable, inspect","app, ID 3405321, paused running time unavailable, inspect","app, ID 3405322, paused running time unavailable, inspect","app, ID 3405323, paused running time unavailable, inspect","app, ID 3405324, paused running time unavailable, inspect","app, ID 3405325, paused running time unavailable, inspect","app:disk$0, ID 3405326, paused running time unavailable, inspect","PressureMonitor, ID 3405334, paused running time unavailable, inspect","pool-0, ID 3405335, paused running time unavailable, inspect","pool-1, ID 3405336, paused running time unavailable, inspect","ReceiveQueue, ID 3405339, paused running time unavailable, inspect","ReceiveQueue, ID 3405340, paused running time unavailable, inspect","VBlankMonitor, ID 3405386, paused running time unavailable, inspect","Tauri window: main, ID 1125899906842625, paused ran for 912ms, inspect"]}
+# choose window thread: Tauri window: main, ID 1125899906842625, paused ran for 912ms, inspect
+# window stack while Rust paused: {"at":"paused tally.ts:4 breakpoint","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","variables":"VARIABLES | Rust is paused, and the window can only answer while Rust runs. Continue Rust to see this.","watch":"WATCH | "}
+# rust chosen: paused tally.ts:4 breakpoint
+# order 1: after Rust continue: {"at":"paused lib.rs:13 breakpoint","variables":""}
+# order 1: after second continue: running
+# order 2: both paused: paused lib.rs:13 breakpoint
+# order 2: choose window: Tauri window: main, ID 1125899906842625, paused ran for 4.5s, inspect
+# order 2: continued the window: {"at":"paused lib.rs:13 breakpoint","threads":["app, ID 3405338, paused ran for 5.7s, inspect","app, ID 3405227, paused ran for 5.7s, inspect","[pango] fontcon, ID 3405246, paused ran for 5.7s, inspect","pool-spawner, ID 3405247, paused ran for 5.7s, inspect","gmain, ID 3405248, paused ran for 5.7s, inspect","gdbus, ID 3405249, paused ran for 5.7s, inspect","app, ID 3405250, paused ran for 5.7s, inspect","app, ID 3405251, paused ran for 5.7s, inspect","app, ID 3405252, paused ran for 5.7s, inspect","dconf worker, ID 3405253, paused ran for 5.7s, inspect","ebsiteDataStore, ID 3405254, paused ran for 5.7s, inspect","llvmpipe-0, ID 3405262, paused ran for 5.7s, inspect","llvmpipe-1, ID 3405263, paused ran for 5.7s, inspect","llvmpipe-2, ID 3405264, paused ran for 5.7s, inspect","llvmpipe-3, ID 3405265, paused ran for 5.7s, inspect","llvmpipe-4, ID 3405266, paused ran for 5.7s, inspect","llvmpipe-5, ID 3405267, paused ran for 5.7s, inspect","llvmpipe-6, ID 3405268, paused ran for 5.7s, inspect","llvmpipe-7, ID 3405269, paused ran for 5.7s, inspect","llvmpipe-8, ID 3405270, paused ran for 5.7s, inspect","llvmpipe-9, ID 3405271, paused ran for 5.7s, inspect","llvmpipe-10, ID 3405272, paused ran for 5.7s, inspect","llvmpipe-11, ID 3405273, paused ran for 5.7s, inspect","llvmpipe-12, ID 3405274, paused ran for 5.7s, inspect","llvmpipe-13, ID 3405275, paused ran for 5.7s, inspect","llvmpipe-14, ID 3405276, paused ran for 5.7s, inspect","llvmpipe-15, ID 3405277, paused ran for 5.7s, inspect","llvmpipe-16, ID 3405278, paused ran for 5.7s, inspect","llvmpipe-17, ID 3405279, paused ran for 5.7s, inspect","llvmpipe-18, ID 3405280, paused ran for 5.7s, inspect","llvmpipe-19, ID 3405281, paused ran for 5.7s, inspect","llvmpipe-20, ID 3405282, paused ran for 5.7s, inspect","llvmpipe-21, ID 3405283, paused ran for 5.7s, inspect","llvmpipe-22, ID 3405284, paused ran for 5.7s, inspect","llvmpipe-23, ID 3405285, paused ran for 5.7s, inspect","llvmpipe-24, ID 3405286, paused ran for 5.7s, inspect","llvmpipe-25, ID 3405287, paused ran for 5.7s, inspect","llvmpipe-26, ID 3405288, paused ran for 5.7s, inspect","llvmpipe-27, ID 3405289, paused ran for 5.7s, inspect","llvmpipe-28, ID 3405290, paused ran for 5.7s, inspect","llvmpipe-29, ID 3405291, paused ran for 5.7s, inspect","llvmpipe-30, ID 3405292, paused ran for 5.7s, inspect","llvmpipe-31, ID 3405293, paused ran for 5.7s, inspect","app, ID 3405294, paused ran for 5.7s, inspect","app, ID 3405295, paused ran for 5.7s, inspect","app, ID 3405296, paused ran for 5.7s, inspect","app, ID 3405297, paused ran for 5.7s, inspect","app, ID 3405298, paused ran for 5.7s, inspect","app, ID 3405299, paused ran for 5.7s, inspect","app, ID 3405300, paused ran for 5.7s, inspect","app, ID 3405301, paused ran for 5.7s, inspect","app, ID 3405302, paused ran for 5.7s, inspect","app, ID 3405303, paused ran for 5.7s, inspect","app, ID 3405304, paused ran for 5.7s, inspect","app, ID 3405305, paused ran for 5.7s, inspect","app, ID 3405306, paused ran for 5.7s, inspect","app, ID 3405307, paused ran for 5.7s, inspect","app, ID 3405308, paused ran for 5.7s, inspect","app, ID 3405309, paused ran for 5.7s, inspect","app, ID 3405310, paused ran for 5.7s, inspect","app, ID 3405311, paused ran for 5.7s, inspect","app, ID 3405312, paused ran for 5.7s, inspect","app, ID 3405313, paused ran for 5.7s, inspect","app, ID 3405314, paused ran for 5.7s, inspect","app, ID 3405315, paused ran for 5.7s, inspect","app, ID 3405316, paused ran for 5.7s, inspect","app, ID 3405317, paused ran for 5.7s, inspect","app, ID 3405318, paused ran for 5.7s, inspect","app, ID 3405319, paused ran for 5.7s, inspect","app, ID 3405320, paused ran for 5.7s, inspect","app, ID 3405321, paused ran for 5.7s, inspect","app, ID 3405322, paused ran for 5.7s, inspect","app, ID 3405323, paused ran for 5.7s, inspect","app, ID 3405324, paused ran for 5.7s, inspect","app, ID 3405325, paused ran for 5.7s, inspect","app:disk$0, ID 3405326, paused ran for 5.7s, inspect","PressureMonitor, ID 3405334, paused ran for 5.7s, inspect","ReceiveQueue, ID 3405339, paused ran for 5.7s, inspect","ReceiveQueue, ID 3405340, paused ran for 5.7s, inspect","VBlankMonitor, ID 3405386, paused ran for 5.7s, inspect","Tauri window: main, ID 1125899906842625, paused ran for 4.5s, inspect"]}
+# order 2: then continue again: {"at":"running","threads":["Tauri window: main, ID 1125899906842625, running ran for 7.2s, pause this window"]}
+# step window while Rust paused: paused lib.rs:13 breakpoint
+# then continue Rust: paused tally.ts:3 step
+# window breakpoint added while Rust paused: paused lib.rs:13 breakpoint
+# after Rust continue: paused main.tsx:9 breakpoint
+# removed, continue: running
+# after Stop at the end of both: nothing left (238 ms), session: terminated
+✔ both: Rust stops while the window is paused, continued in either order (56580.397332ms)
+# after Stop at once after a step: nothing left (201 ms), session: terminated
+# before stop: paused lib.rs:8 breakpoint
+# stepped into Rust: paused lib.rs:8 breakpoint
+# after Stop with Rust paused inside a window step: nothing left (215 ms), session: terminated
+# both paused: paused lib.rs:13 breakpoint
+# after Stop with both paused: nothing left (269 ms), session: terminated
+# Stop 0 ms after F5 (was terminated): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Stop 400 ms after F5 (was starting): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Stop 1500 ms after F5 (was starting): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Stop 2500 ms after F5 (was running): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Stop 3500 ms after F5 (was running): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Stop 5000 ms after F5 (was running): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Debug again after those: running
+# after final Stop: nothing left (177 ms), session: terminated
+✔ stops: Stop at awkward moments, then Debug works again (84187.95667ms)
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.16174ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.03985ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.01839ms) # SKIP
+# two apps: [{"pid":3432959,"ports":["127.0.0.1:35139","127.0.0.1:44051"]},{"pid":3433212,"ports":["127.0.0.1:38479","127.0.0.1:46445"]}]
+# window 2 paused: paused tally.ts:4 breakpoint
+# window 1 meanwhile: running
+# after Stop in window 1: {"apps":[{"pid":3433212,"ports":["127.0.0.1:38479","127.0.0.1:46445"]}],"vite":1}
+# window 2 steps: paused tally.ts:3 step
+# window 2 continues: running
+# window 1 stays over: terminated
+# after Stop in window 2: nothing left (214 ms), session: terminated
+✔ linked: two Craidd windows on the same app (20301.940056ms)
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.13831ms) # SKIP
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.03045ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.02563ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (0.01343ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.01244ms) # SKIP
+# both paused: {"at":"paused lib.rs:13 breakpoint","windows":["Tauri window: main, ID 1125899906842625, paused ran for 913ms, inspect"]}
+# Continue with Rust selected: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window: main· 83 threads▾","variables":"VARIABLES | value | 1 | total | 0 | ▸ | values | Array [1, 2, 3] | factor | 1"}
+# then step the window: {"at":"paused tally.ts:3 step","variables":"VARIABLES | value | 1 | total | 1 | ▸ | values | Array [1, 2, 3] | factor | 1"}
+# continue: {"at":"running","windows":["Tauri window: main, ID 1125899906842625, running ran for 3.8s, pause this window"]}
+# after Stop: nothing left (285 ms), session: terminated
+✔ order1: both paused, Rust continues first (23112.044414ms)
+﹣ lldbdies: lldb-dap is killed under the app (0.153051ms) # SKIP
+﹣ lldbdies-off: the same with the window switched off, which starts lldb-dap as before this work (0.02481ms) # SKIP
+﹣ reload: the app navigates its window while it is paused (0.01501ms) # SKIP
+﹣ closeshown: the app closes the window that is paused and shown (0.0132ms) # SKIP
+﹣ release: Debug with the release profile (0.01257ms) # SKIP
+﹣ release: Debug with the release in the command (0.01402ms) # SKIP
+ℹ tests 19
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 14
+ℹ todo 0
+ℹ duration_ms 220723.858364

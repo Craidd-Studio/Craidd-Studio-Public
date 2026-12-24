@@ -1,0 +1,124 @@
+﹣ f1: lldb-dap dies in each state of a Tauri session (0.683541ms) # SKIP
+﹣ f1plain: lldb-dap dies under a plain rust program with a child of its own (0.08395ms) # SKIP
+﹣ f1plain: lldb-dap dies under a plain cpp program with a child of its own (0.04637ms) # SKIP
+﹣ attach: a process Craidd attached to is never ended (0.03567ms) # SKIP
+﹣ f2: debug (0.04207ms) # SKIP
+﹣ f2: long (0.03579ms) # SKIP
+﹣ f2: short (0.030491ms) # SKIP
+﹣ f2: named (0.02947ms) # SKIP
+﹣ f2: equals (0.04046ms) # SKIP
+﹣ f2: toolbar (0.08085ms) # SKIP
+﹣ f2: lean (0.04216ms) # SKIP
+﹣ f2: checked (0.04435ms) # SKIP
+﹣ f2: devoff (0.02233ms) # SKIP
+﹣ f2: releaseon (0.0166ms) # SKIP
+﹣ f2: configon (0.01481ms) # SKIP
+﹣ f2: rustflags (0.01847ms) # SKIP
+﹣ small: the values reason, and a reload while paused (0.01352ms) # SKIP
+﹣ names: two windows, one reloaded and the shown one closed while paused (0.01339ms) # SKIP
+﹣ contrun: Continue with a running window chosen while Rust is paused (0.013881ms) # SKIP
+﹣ otherstop: two paused windows, the shown one (main) reloaded (0.01393ms) # SKIP
+﹣ otherstop: two paused windows, the shown one (side) reloaded (0.01288ms) # SKIP
+﹣ recover: getting a stranded paused window back without Stop (0.01569ms) # SKIP
+﹣ stranded: reload main while it is shown and both windows are paused (0.01994ms) # SKIP
+﹣ stranded: close side while it is shown and both windows are paused (0.01402ms) # SKIP
+﹣ stranded2: reload other (0.01266ms) # SKIP
+﹣ stranded2: close rust (0.01303ms) # SKIP
+﹣ count: reload 1 (0.01364ms) # SKIP
+﹣ count: reload 2 (0.01506ms) # SKIP
+﹣ count: reload 3 (0.01602ms) # SKIP
+﹣ count: reload 4 (0.0136ms) # SKIP
+﹣ count: reload 5 (0.01399ms) # SKIP
+﹣ count: reload 6 (0.01517ms) # SKIP
+﹣ count: close 1 (0.02122ms) # SKIP
+﹣ count: close 2 (0.01339ms) # SKIP
+﹣ count: close 3 (0.568251ms) # SKIP
+﹣ count: close 4 (0.03804ms) # SKIP
+﹣ count: close 5 (0.01931ms) # SKIP
+﹣ count: close 6 (0.01394ms) # SKIP
+﹣ basecount: reload 1 (0.013381ms) # SKIP
+﹣ basecount: reload 2 (0.02267ms) # SKIP
+﹣ basecount: reload 3 (0.02552ms) # SKIP
+﹣ basecount: reload 4 (0.01255ms) # SKIP
+﹣ basecount: reload 5 (0.01154ms) # SKIP
+﹣ basecount: reload 6 (0.01662ms) # SKIP
+﹣ basecount: reload 7 (0.01442ms) # SKIP
+﹣ basecount: reload 8 (0.01099ms) # SKIP
+﹣ basecount: reload 9 (0.01113ms) # SKIP
+﹣ basecount: reload 10 (0.01075ms) # SKIP
+﹣ basecount: reload 11 (0.01113ms) # SKIP
+﹣ basecount: reload 12 (0.01034ms) # SKIP
+﹣ basecount: close 1 (0.01036ms) # SKIP
+﹣ basecount: close 2 (0.01071ms) # SKIP
+﹣ basecount: close 3 (0.01157ms) # SKIP
+﹣ basecount: close 4 (0.011ms) # SKIP
+﹣ basecount: close 5 (0.01427ms) # SKIP
+﹣ basecount: close 6 (0.01339ms) # SKIP
+﹣ basecount: close 7 (0.01102ms) # SKIP
+﹣ basecount: close 8 (0.01044ms) # SKIP
+﹣ basecount: close 9 (0.01031ms) # SKIP
+﹣ basecount: close 10 (0.0097ms) # SKIP
+﹣ basecount: close 11 (0.00975ms) # SKIP
+﹣ basecount: close 12 (0.0102ms) # SKIP
+# close 1: not stranded this time
+# after Stop: nothing left (227 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 1 (24046.324313ms)
+# close 2: not stranded this time
+# after Stop: nothing left (230 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 2 (22040.216059ms)
+# close 3: not stranded this time
+# after Stop: nothing left (233 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 3 (24406.104674ms)
+# close 4: pressed: {"button":"<button type=\"button\" aria-label=\"Pause\" class=\"w-7 h-7 rounded text-zinc-300 hover:text-white hover:bg-zinc-800 disable","at":"running","thread":"Threads (2)▾","stack":"","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"]}
+# close 4: F5 number 1: {"at":"running","thread":"Threads (2)▾","stack":"","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"]}
+# close 4: F5 number 2: {"at":"running","thread":"Threads (2)▾","stack":"","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"]}
+# close 4: F5 number 3: {"at":"running","thread":"Threads (2)▾","stack":"","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"]}
+# after Stop: nothing left (225 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 4 (34979.728882ms)
+# close 5: not stranded this time
+# after Stop: nothing left (229 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 5 (22013.130768ms)
+# close 6: not stranded this time
+# after Stop: nothing left (227 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 6 (22035.825872ms)
+# close 7: pressed: {"button":"<button type=\"button\" aria-label=\"Pause\" class=\"w-7 h-7 rounded text-zinc-300 hover:text-white hover:bg-zinc-800 disable","at":"running","thread":"Threads (2)▾","stack":"","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"]}
+# close 7: F5 number 1: {"at":"running","thread":"Threads (2)▾","stack":"","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"]}
+# close 7: F5 number 2: {"at":"running","thread":"Threads (2)▾","stack":"","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"]}
+# close 7: F5 number 3: {"at":"running","thread":"Threads (2)▾","stack":"","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"]}
+# after Stop: nothing left (241 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 7 (34204.026573ms)
+# close 8: not stranded this time
+# after Stop: nothing left (225 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 8 (22446.108169ms)
+# reload 9: pressed: {"button":"<button type=\"button\" aria-label=\"Pause\" class=\"w-7 h-7 rounded text-zinc-300 hover:text-white hover:bg-zinc-800 disable","at":"paused main.tsx:15 pause","thread":"Tauri window: main· 3 threads▾","stack":"CALL STACK | (anonymous)main.tsx:15","windows":["Tauri window: main, ID 1125899906842626, paused ran for 9.9s, inspect","Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect"]}
+# reload 9: F5 number 1: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window: side· 3 threads▾","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","windows":["Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect","Tauri window: main, ID 1125899906842626, running ran for 12.7s, pause this window"]}
+# reload 9: F5 number 2: {"at":"running","thread":"Threads (3)▾","stack":"","windows":["Tauri window: side, ID 1125899906842625, running ran for 6.3s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 15.6s, pause this window"]}
+# reload 9: F5 number 3: {"at":"running","thread":"Threads (3)▾","stack":"","windows":["Tauri window: side, ID 1125899906842625, running ran for 9.2s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 18.5s, pause this window"]}
+# after Stop: nothing left (234 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 9 (34319.637492ms)
+# reload 10: pressed: {"button":"<button type=\"button\" aria-label=\"Pause\" class=\"w-7 h-7 rounded text-zinc-300 hover:text-white hover:bg-zinc-800 disable","at":"paused main.tsx:15 pause","thread":"Tauri window: main· 3 threads▾","stack":"CALL STACK | (anonymous)main.tsx:15","windows":["Tauri window: main, ID 1125899906842626, paused ran for 9.9s, inspect","Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect"]}
+# reload 10: F5 number 1: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window: side· 3 threads▾","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","windows":["Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect","Tauri window: main, ID 1125899906842626, running ran for 12.6s, pause this window"]}
+# reload 10: F5 number 2: {"at":"running","thread":"Threads (3)▾","stack":"","windows":["Tauri window: side, ID 1125899906842625, running ran for 6.3s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 15.6s, pause this window"]}
+# reload 10: F5 number 3: {"at":"running","thread":"Threads (3)▾","stack":"","windows":["Tauri window: side, ID 1125899906842625, running ran for 9.3s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 18.5s, pause this window"]}
+# after Stop: nothing left (228 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 10 (34643.415127ms)
+# reload 11: pressed: {"button":"<button type=\"button\" aria-label=\"Pause\" class=\"w-7 h-7 rounded text-zinc-300 hover:text-white hover:bg-zinc-800 disable","at":"paused main.tsx:15 pause","thread":"Tauri window: main· 3 threads▾","stack":"CALL STACK | (anonymous)main.tsx:15","windows":["Tauri window: main, ID 1125899906842626, paused ran for 9.9s, inspect","Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect"]}
+# reload 11: F5 number 1: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window: side· 3 threads▾","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","windows":["Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect","Tauri window: main, ID 1125899906842626, running ran for 12.7s, pause this window"]}
+# reload 11: F5 number 2: {"at":"running","thread":"Threads (3)▾","stack":"","windows":["Tauri window: side, ID 1125899906842625, running ran for 6.3s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 15.6s, pause this window"]}
+# reload 11: F5 number 3: {"at":"running","thread":"Threads (3)▾","stack":"","windows":["Tauri window: side, ID 1125899906842625, running ran for 9.2s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 18.5s, pause this window"]}
+# after Stop: nothing left (225 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 11 (33718.545929ms)
+# reload 12: pressed: {"button":"<button type=\"button\" aria-label=\"Pause\" class=\"w-7 h-7 rounded text-zinc-300 hover:text-white hover:bg-zinc-800 disable","at":"paused main.tsx:15 pause","thread":"Tauri window: main· 3 threads▾","stack":"CALL STACK | (anonymous)main.tsx:15","windows":["Tauri window: main, ID 1125899906842626, paused ran for 9.9s, inspect","Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect"]}
+# reload 12: F5 number 1: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window: side· 3 threads▾","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","windows":["Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect","Tauri window: main, ID 1125899906842626, running ran for 12.6s, pause this window"]}
+# reload 12: F5 number 2: {"at":"running","thread":"Threads (3)▾","stack":"","windows":["Tauri window: side, ID 1125899906842625, running ran for 6.3s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 15.5s, pause this window"]}
+# reload 12: F5 number 3: {"at":"running","thread":"Threads (3)▾","stack":"","windows":["Tauri window: side, ID 1125899906842625, running ran for 9.2s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 18.4s, pause this window"]}
+# after Stop: nothing left (221 ms), session: terminated
+✔ rescue: the toolbar's Pause after a paused window is left behind 12 (34488.511458ms)
+ℹ tests 74
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 62
+ℹ todo 0
+ℹ duration_ms 343398.471062

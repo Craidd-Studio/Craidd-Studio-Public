@@ -1,0 +1,45 @@
+﹣ f1: lldb-dap dies in each state of a Tauri session (0.492761ms) # SKIP
+﹣ f1plain: lldb-dap dies under a plain rust program with a child of its own (0.06725ms) # SKIP
+﹣ f1plain: lldb-dap dies under a plain cpp program with a child of its own (0.04186ms) # SKIP
+﹣ attach: a process Craidd attached to is never ended (0.06075ms) # SKIP
+﹣ f2: debug (0.382951ms) # SKIP
+﹣ f2: long (0.03991ms) # SKIP
+﹣ f2: short (0.03559ms) # SKIP
+﹣ f2: named (0.041321ms) # SKIP
+﹣ f2: equals (0.04718ms) # SKIP
+﹣ f2: toolbar (0.09153ms) # SKIP
+﹣ f2: lean (0.04822ms) # SKIP
+﹣ f2: checked (0.06265ms) # SKIP
+﹣ f2: devoff (0.02638ms) # SKIP
+﹣ f2: releaseon (0.022361ms) # SKIP
+﹣ f2: configon (0.01632ms) # SKIP
+﹣ f2: rustflags (0.02124ms) # SKIP
+﹣ small: the values reason, and a reload while paused (0.0181ms) # SKIP
+﹣ names: two windows, one reloaded and the shown one closed while paused (0.01558ms) # SKIP
+﹣ contrun: Continue with a running window chosen while Rust is paused (0.0151ms) # SKIP
+﹣ otherstop: two paused windows, the shown one (main) reloaded (0.03054ms) # SKIP
+﹣ otherstop: two paused windows, the shown one (side) reloaded (0.0171ms) # SKIP
+﹣ recover: getting a stranded paused window back without Stop (0.01485ms) # SKIP
+﹣ stranded: reload main while it is shown and both windows are paused (0.0135ms) # SKIP
+﹣ stranded: close side while it is shown and both windows are paused (0.01362ms) # SKIP
+# before: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window: side· 3 threads▾","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","windows":["Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect","Tauri window: main, ID 1125899906842626, paused ran for 3.6s, inspect"]}
+# main (not viewed) reloaded: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window: side· 3 threads▾","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","windows":["Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect","Tauri window: main, ID 1125899906842626, running ran for 9.8s, pause this window"]}
+# F5: {"at":"running","thread":"Threads (3)▾","stack":"","windows":["Tauri window: side, ID 1125899906842625, running ran for 5.9s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 12.3s, pause this window"]}
+# after Stop: nothing left (241 ms), session: terminated
+✔ stranded2: reload other (24764.4901ms)
+# before: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window: side· 3 threads▾","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","windows":["Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect","Tauri window: main, ID 1125899906842626, paused ran for 3.5s, inspect"]}
+# side closed: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window: main· 2 threads▾","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.5s, inspect"]}
+# choose a Rust thread: app, ID 3514233, unknown observed for 14.3s, pause to inspect
+# after that: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window: main· 2 threads▾","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","windows":["Tauri window: main, ID 1125899906842626, paused ran for 3.5s, inspect"]}
+# F5 number 1: {"at":"running","thread":"Threads (2)▾","stack":"","windows":["Tauri window: main, ID 1125899906842626, running ran for 6.8s, pause this window"]}
+# F5 number 2: {"at":"running","thread":"Threads (2)▾","stack":"","windows":["Tauri window: main, ID 1125899906842626, running ran for 10.2s, pause this window"]}
+# after Stop: nothing left (247 ms), session: terminated
+✔ stranded2: close rust (32321.828315ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 24
+ℹ todo 0
+ℹ duration_ms 57133.753079

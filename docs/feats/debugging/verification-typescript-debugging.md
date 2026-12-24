@@ -113,6 +113,12 @@ The other limits I tried match the documents.
 - Packaged builds of Craidd, the app's own developer tools, large projects, long
   sessions, linked Native windows.
 
+## Recheck at 2fc5860
+
+FAIL. F1 and F2 are fixed. A reload or close of the viewed window can now leave
+another paused window stuck. See
+[the recheck](evidence/2026-12-24-recheck/README.md).
+
 ---
 
 *Last updated: Phase 3.y, 24 December 2026. Author(s): ShinkuKira21.*

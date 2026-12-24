@@ -1,0 +1,42 @@
+# before: {"apps":[]}
+# lldb-dap killed while the app runs: {"clean":true,"ms":316,"left":{"app":[],"ports":0,"vite":0},"session":"terminated","said":true}
+# lldb-dap killed and Craidd's adapter together: {"clean":true,"ms":116,"left":{"app":[],"ports":0,"vite":0},"session":"terminated","said":true}
+# lldb-dap killed while the window is paused: {"clean":true,"ms":334,"left":{"app":[],"ports":0,"vite":0},"session":"terminated","said":true}
+# lldb-dap killed right after a window step: {"clean":true,"ms":338,"left":{"app":[],"ports":0,"vite":0},"session":"terminated","said":true}
+# lldb-dap killed while Rust is paused: {"clean":true,"ms":854,"left":{"app":[],"ports":0,"vite":0},"session":"terminated","said":true}
+# lldb-dap killed right after a Rust step: {"clean":true,"ms":673,"left":{"app":[],"ports":0,"vite":0},"session":"terminated","said":true}
+# lldb-dap killed right after a window step that calls Rust: {"clean":true,"ms":1007,"left":{"app":[],"ports":0,"vite":0},"session":"terminated","said":true}
+# lldb-dap killed 0 ms after the app appeared (0 ports then): {"clean":true,"ms":824,"left":{"app":[],"ports":0,"vite":0},"session":"terminated","said":true}
+# lldb-dap killed 100 ms after the app appeared (2 ports then): {"clean":true,"ms":874,"left":{"app":[],"ports":0,"vite":0},"session":"terminated","said":true}
+# lldb-dap killed 600 ms after the app appeared (2 ports then): {"clean":true,"ms":340,"left":{"app":[],"ports":0,"vite":0},"session":"terminated","said":true}
+# after ordinary Stop: nothing left (287 ms), session: terminated
+# said after Stop: 0
+# said after the app's own exit: 0
+# Debug works after all that: running
+# after final Stop: nothing left (1473 ms), session: terminated
+✔ f1: lldb-dap dies in each state of a Tauri session (113426.727405ms)
+﹣ f1plain: lldb-dap dies under a plain rust program with a child of its own (0.29032ms) # SKIP
+﹣ f1plain: lldb-dap dies under a plain cpp program with a child of its own (0.075861ms) # SKIP
+﹣ attach: a process Craidd attached to is never ended (0.04662ms) # SKIP
+﹣ f2: debug (0.03359ms) # SKIP
+﹣ f2: long (0.03116ms) # SKIP
+﹣ f2: short (0.02937ms) # SKIP
+﹣ f2: named (0.0462ms) # SKIP
+﹣ f2: equals (0.054ms) # SKIP
+﹣ f2: toolbar (0.05111ms) # SKIP
+﹣ f2: lean (0.03243ms) # SKIP
+﹣ f2: checked (0.024291ms) # SKIP
+﹣ f2: devoff (0.01826ms) # SKIP
+﹣ f2: releaseon (0.01636ms) # SKIP
+﹣ f2: configon (0.01597ms) # SKIP
+﹣ f2: rustflags (0.01789ms) # SKIP
+﹣ small: the values reason, and a reload while paused (0.01781ms) # SKIP
+﹣ names: two windows, one reloaded and the shown one closed while paused (0.01705ms) # SKIP
+ℹ tests 18
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 17
+ℹ todo 0
+ℹ duration_ms 113544.66422

@@ -1,0 +1,39 @@
+﹣ ts: run directly, a second module, steps across await, condition, values, output, exit code (0.476262ms) # SKIP
+# tsc said: src/app.ts(14,30): error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig. | src/app.ts(15,3): error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig. | 
+# stack: CALL STACK | countstore.ts:10 | mainapp.ts:11 | (anonymous)app.ts:18 | runnode:internal/modules/esm/module_job:561
+# variables: VARIABLES | units | 0 | ▸ | this | Basket | ▸ | Basket | class Basket { | ▸ | later | async function later(value) {
+✖ compiled: tsc with source maps, stops in .ts; a source newer than its build is said (25791.404689ms)
+﹣ js: plain JavaScript, and another real Node named in the command (0.552881ms) # SKIP
+﹣ crash: sync (0.044011ms) # SKIP
+﹣ crash: rejection (0.02401ms) # SKIP
+﹣ crash: esmtop (0.02957ms) # SKIP
+﹣ crash: syntax (0.02007ms) # SKIP
+﹣ crash: nofile (0.04357ms) # SKIP
+﹣ port: address, browser, forged origin and host, and closed after every kind of end (0.03949ms) # SKIP
+﹣ linked: two windows, different programs, Stop and breakpoints stay their own (0.05618ms) # SKIP
+﹣ nonode: missing, too old, not a Node (0.02024ms) # SKIP
+﹣ extra flag: inspector options cannot open the port to other computers (0.0165ms) # SKIP
+﹣ extra portflag: inspector options cannot open the port to other computers (0.01509ms) # SKIP
+﹣ extra envfile: inspector options cannot open the port to other computers (0.01416ms) # SKIP
+﹣ extra children: a worker and a child process run and end with Stop (0.01363ms) # SKIP
+﹣ extra tsx: refused with a message (0.0268ms) # SKIP
+﹣ extra npm: refused with a message (0.01756ms) # SKIP
+ℹ tests 17
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 16
+ℹ todo 0
+ℹ duration_ms 25841.126425
+
+✖ failing tests:
+
+test at docs/feats/debugging/evidence/2026-12-24-recheck/scripts/node.test.mjs:91:1
+✖ compiled: tsc with source maps, stops in .ts; a source newer than its build is said (25791.404689ms)
+  Error: Timed out: paused at store.ts:11. Last: {"done":false,"value":{"reason":"step","where":"app.ts:12","status":"paused","output":""}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/b/tests/ui/lib/harness.mjs:141:13)
+      at async Object.at (file:///tmp/claude-1000/s/450038227313/scratchpad/b/tests/ui/lib/debugger.mjs:40:20)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/b/docs/feats/debugging/evidence/2026-12-24-recheck/scripts/node.test.mjs:105:67)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

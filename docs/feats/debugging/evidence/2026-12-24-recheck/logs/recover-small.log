@@ -1,0 +1,52 @@
+﹣ f1: lldb-dap dies in each state of a Tauri session (0.522201ms) # SKIP
+﹣ f1plain: lldb-dap dies under a plain rust program with a child of its own (0.06804ms) # SKIP
+﹣ f1plain: lldb-dap dies under a plain cpp program with a child of its own (0.04253ms) # SKIP
+﹣ attach: a process Craidd attached to is never ended (0.039231ms) # SKIP
+﹣ f2: debug (0.06072ms) # SKIP
+﹣ f2: long (0.04554ms) # SKIP
+﹣ f2: short (0.460431ms) # SKIP
+﹣ f2: named (0.04607ms) # SKIP
+﹣ f2: equals (0.04931ms) # SKIP
+﹣ f2: toolbar (0.11337ms) # SKIP
+﹣ f2: lean (0.07659ms) # SKIP
+﹣ f2: checked (0.03217ms) # SKIP
+﹣ f2: devoff (0.03028ms) # SKIP
+﹣ f2: releaseon (0.03595ms) # SKIP
+﹣ f2: configon (0.02235ms) # SKIP
+﹣ f2: rustflags (0.0206ms) # SKIP
+# threads: ["Tauri window: main, ID 1125899906842625, paused ran for 912ms, inspect"]
+# choose window while Rust paused: Tauri window: main, ID 1125899906842625, paused ran for 912ms, inspect
+# values reason, window was paused: {"variables":"VARIABLES | Rust is paused, and the window can only answer while Rust runs. Continue Rust to see this.","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15"}
+# both continued: running
+# choose running window while Rust paused: Tauri window: main, ID 1125899906842625, paused ran for 3.8s, inspect
+# values reason, window was running: {"at":"paused breakpoint","variables":"VARIABLES | This window was running when Rust paused, so there is nothing to show for it. It goes on when Rust does.","stack":"","panel":"SESSION | paused | breakpoint | WATCH | VARIABLES | This window was running when Rust paused, so there is nothing to show for it. It goes on when Rust does. | BREAKPOINTS · 0 | Each breakpoint stops only the session it belongs to, or every session when set to All instances. The editor shows only the viewed session's breakpoints; outlined entries here belong to another session. Click a marker to remove it, or the filename to open it. | Click the editor gutter to add one.","said":"reakpoints in code that runs as it loads can stop. | Native execution observed. Application readiness is separate from debugger startup. | warning: this version of LLDB has no plugin for the language \"rust\". Inspection of frame variables will be limited | "}
+# continue: running
+# paused: before reload: paused tally.ts:4 breakpoint
+# paused: after reload: {"at":"running","windows":["Tauri window: main, ID 1125899906842625, running ran for 12.2s, pause this window"],"variables":"","stack":""}
+# paused: a breakpoint in the reloaded page: {"at":"paused tally.ts:6 breakpoint","variables":"VARIABLES | total | 42 | ▸ | values | Array [1, 2, 3] | factor | 7","said":""}
+# paused: continue: running
+# stepped: before reload: paused tally.ts:3 step
+# stepped: after reload: {"at":"running","windows":["Tauri window: main, ID 1125899906842625, running ran for 22.2s, pause this window"],"variables":"","stack":""}
+# stepped: a breakpoint in the reloaded page: {"at":"paused tally.ts:6 breakpoint","variables":"VARIABLES | total | 42 | ▸ | values | Array [1, 2, 3] | factor | 7","said":""}
+# stepped: continue: running
+# after Stop: nothing left (250 ms), session: terminated
+✔ small: the values reason, and a reload while paused (60623.365537ms)
+﹣ names: two windows, one reloaded and the shown one closed while paused (0.13239ms) # SKIP
+﹣ contrun: Continue with a running window chosen while Rust is paused (0.02078ms) # SKIP
+﹣ otherstop: two paused windows, the shown one (main) reloaded (0.01145ms) # SKIP
+﹣ otherstop: two paused windows, the shown one (side) reloaded (0.00987ms) # SKIP
+# stranded: {"at":"running","thread":"Threads (3)▾","stack":"","windows":["Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect","Tauri window: main, ID 1125899906842626, running ran for 9.5s, pause this window"],"buttons":["Stop (Shift+F5)","Run & Debug","Following new output. Scroll up to pause.","Open https://lldb.llvm.org/use/lldbdap.html#debug-console in browser"]}
+# pause main from the list: Tauri window: main, ID 1125899906842626, running ran for 9.8s, pause this window
+# then: {"at":"paused main.tsx:15 pause","thread":"Tauri window: main· 3 threads▾","stack":"CALL STACK | (anonymous)main.tsx:15","windows":["Tauri window: main, ID 1125899906842626, paused ran for 10.8s, inspect","Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect"]}
+# continue after that: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window: side· 3 threads▾","stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","windows":["Tauri window: side, ID 1125899906842625, paused ran for 3.6s, inspect","Tauri window: main, ID 1125899906842626, running ran for 14.0s, pause this window"],"said":""}
+# continue again: {"at":"running","thread":"Threads (3)▾","stack":"","windows":["Tauri window: side, ID 1125899906842625, running ran for 6.8s, pause this window","Tauri window: main, ID 1125899906842626, running ran for 17.4s, pause this window"]}
+# after Stop: nothing left (220 ms), session: terminated
+✔ recover: getting a stranded paused window back without Stop (36183.904587ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 20
+ℹ todo 0
+ℹ duration_ms 96868.700552

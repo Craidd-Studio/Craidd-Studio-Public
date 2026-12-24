@@ -1,0 +1,3 @@
+debug_assertions=true
+"profile":{"opt_level":"0","debuginfo":2,"debug_assertions":true,"overflow_checks":true,"test":false}
+debug_assertions=false

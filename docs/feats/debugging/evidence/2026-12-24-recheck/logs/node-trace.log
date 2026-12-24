@@ -1,0 +1,18 @@
+# F11: {"trail":["paused store.ts:10 breakpoint","paused store.ts:11 step"],"variables":"VARIABLES | units | 12 | ▸ | this | Basket | ▸ | Basket | class Basket { | ▸ | later | asy"}
+# breakpoints after removing: BREAKPOINTS · 0
+# F10 number 1: {"trail":["paused store.ts:11 step","paused app.ts:12 step"],"variables":"VARIABLES | units | 12 | tripled | undefined | ▸ | basket | Basket {lines: Array(3)} | ▸ |"}
+# F10 number 2: {"trail":["paused app.ts:13 step"],"variables":"VARIABLES | units | 12 | tripled | 36 | ▸ | basket | Basket {lines: Array(3)} | ▸ | Basket"}
+# F10 number 3: {"trail":["running null null","paused app.ts:14 step"],"variables":"VARIABLES | units | 12 | tripled | 36 | ▸ | basket | Basket {lines: Array(3)} | ▸ | Basket"}
+# F10 number 4: {"trail":["paused app.ts:15 step"],"variables":"VARIABLES | units | 12 | tripled | 36 | ▸ | basket | Basket {lines: Array(3)} | ▸ | Basket"}
+# F10 number 5: {"trail":["paused step null","paused app.ts:16 step"],"variables":"VARIABLES | units | 12 | tripled | 36 | ▸ | basket | Basket {lines: Array(3)} | ▸ | Basket"}
+# F10 number 6: {"trail":["paused app.ts:16 step","paused app.ts:18 step"],"variables":"VARIABLES | ▸ | Basket | class Basket { | ▸ | later | async function later(value) { | ▸ | "}
+# F10 number 7: {"trail":["paused app.ts:18 step","terminated null null"],"variables":""}
+✔ trace: stepping in a compiled for-loop, key by key (15945.680957ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15988.649997
