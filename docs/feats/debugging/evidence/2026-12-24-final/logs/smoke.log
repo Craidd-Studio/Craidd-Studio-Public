@@ -1,0 +1,21 @@
+# reload 1: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 2: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload TOTAL: {"counted":2,"shown":2,"moved":2,"otherStoppedLast":1,"viewedMain":2}
+# after Stop: nothing left (223 ms), session: terminated
+✔ two: the viewed window reloads, 2 rounds (60283.490973ms)
+# continue 1: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# continue 2: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# continue TOTAL: {"counted":2,"shown":2,"moved":2,"otherStoppedLast":2,"viewedMain":1}
+# after Stop: nothing left (206 ms), session: terminated
+✔ two: the viewed window continues, 2 rounds (21633.348528ms)
+﹣ two: the viewed window closes, round 1 (0.1732ms) # SKIP
+﹣ two: the viewed window closes, round 2 (0.0408ms) # SKIP
+﹣ churn: breakpoints added and removed while the window starts, loads and reloads (0.04171ms) # SKIP
+ℹ tests 5
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 3
+ℹ todo 0
+ℹ duration_ms 81969.384762

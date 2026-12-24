@@ -1,0 +1,83 @@
+﹣ f1: lldb-dap dies in each state of a Tauri session (0.783402ms) # SKIP
+﹣ f1plain: lldb-dap dies under a plain rust program with a child of its own (0.08768ms) # SKIP
+﹣ f1plain: lldb-dap dies under a plain cpp program with a child of its own (0.04441ms) # SKIP
+﹣ attach: a process Craidd attached to is never ended (0.03957ms) # SKIP
+﹣ f2: debug (0.0449ms) # SKIP
+# long: {"command":"cargo build --release","env":{},"built":"release/app","variable":false,"listening":0,"at":"running","says":"Debugging Rust only, not the window's TypeScript: Cargo built this without debug assertions, like a release build, and the window's port is for debug builds only."}
+✔ f2: long (78820.227921ms)
+﹣ f2: short (1.024502ms) # SKIP
+﹣ f2: named (0.083251ms) # SKIP
+﹣ f2: equals (0.05375ms) # SKIP
+﹣ f2: toolbar (0.03541ms) # SKIP
+﹣ f2: lean (0.0211ms) # SKIP
+﹣ f2: checked (0.0226ms) # SKIP
+﹣ f2: devoff (0.03863ms) # SKIP
+﹣ f2: releaseon (0.02965ms) # SKIP
+﹣ f2: configon (0.03686ms) # SKIP
+﹣ f2: rustflags (0.03589ms) # SKIP
+﹣ small: the values reason, and a reload while paused (0.01875ms) # SKIP
+﹣ names: two windows, one reloaded and the shown one closed while paused (0.08536ms) # SKIP
+﹣ contrun: Continue with a running window chosen while Rust is paused (0.03939ms) # SKIP
+﹣ otherstop: two paused windows, the shown one (main) reloaded (0.02531ms) # SKIP
+﹣ otherstop: two paused windows, the shown one (side) reloaded (0.02053ms) # SKIP
+﹣ recover: getting a stranded paused window back without Stop (0.0179ms) # SKIP
+﹣ stranded: reload main while it is shown and both windows are paused (0.02012ms) # SKIP
+﹣ stranded: close side while it is shown and both windows are paused (0.017021ms) # SKIP
+﹣ stranded2: reload other (0.01595ms) # SKIP
+﹣ stranded2: close rust (0.01262ms) # SKIP
+﹣ count: reload 1 (0.01357ms) # SKIP
+﹣ count: reload 2 (0.01265ms) # SKIP
+﹣ count: reload 3 (0.01752ms) # SKIP
+﹣ count: reload 4 (0.02409ms) # SKIP
+﹣ count: reload 5 (0.02552ms) # SKIP
+﹣ count: reload 6 (0.02042ms) # SKIP
+﹣ count: close 1 (0.01929ms) # SKIP
+﹣ count: close 2 (0.01831ms) # SKIP
+﹣ count: close 3 (0.01953ms) # SKIP
+﹣ count: close 4 (0.01278ms) # SKIP
+﹣ count: close 5 (0.01644ms) # SKIP
+﹣ count: close 6 (0.01743ms) # SKIP
+﹣ basecount: reload 1 (0.021ms) # SKIP
+﹣ basecount: reload 2 (0.022ms) # SKIP
+﹣ basecount: reload 3 (0.12161ms) # SKIP
+﹣ basecount: reload 4 (0.07368ms) # SKIP
+﹣ basecount: reload 5 (0.01799ms) # SKIP
+﹣ basecount: reload 6 (0.01555ms) # SKIP
+﹣ basecount: reload 7 (0.013ms) # SKIP
+﹣ basecount: reload 8 (0.01243ms) # SKIP
+﹣ basecount: reload 9 (0.01216ms) # SKIP
+﹣ basecount: reload 10 (0.01399ms) # SKIP
+﹣ basecount: reload 11 (0.0143ms) # SKIP
+﹣ basecount: reload 12 (0.01401ms) # SKIP
+﹣ basecount: close 1 (0.01379ms) # SKIP
+﹣ basecount: close 2 (0.01324ms) # SKIP
+﹣ basecount: close 3 (0.01286ms) # SKIP
+﹣ basecount: close 4 (0.07146ms) # SKIP
+﹣ basecount: close 5 (0.04578ms) # SKIP
+﹣ basecount: close 6 (0.01701ms) # SKIP
+﹣ basecount: close 7 (0.01937ms) # SKIP
+﹣ basecount: close 8 (0.032551ms) # SKIP
+﹣ basecount: close 9 (0.0121ms) # SKIP
+﹣ basecount: close 10 (0.01672ms) # SKIP
+﹣ basecount: close 11 (0.02078ms) # SKIP
+﹣ basecount: close 12 (0.01897ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 1 (0.01757ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 2 (0.01599ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 3 (0.01231ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 4 (0.01403ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 5 (0.01732ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 6 (0.01179ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 7 (0.0176ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 8 (0.01216ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 9 (0.01355ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 10 (0.01135ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 11 (0.0125ms) # SKIP
+﹣ rescue: the toolbar's Pause after a paused window is left behind 12 (0.01415ms) # SKIP
+ℹ tests 74
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 73
+ℹ todo 0
+ℹ duration_ms 78910.891458

@@ -1,0 +1,73 @@
+# reload 1: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 2: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 3: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 4: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 5: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 6: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 7: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 8: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 9: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 10: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 11: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 12: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 13: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 14: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 15: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 16: VIEWED STILL SHOWN PAUSED after 10 s: {"viewed":"main","last":"main","flagStillThere":true,"at":"paused tally.ts:4 exception","windows":["Tauri window: side, paused, inspect","Tauri window: main, paused, inspect"],"breakpoints":0,"thread":"app· 91 threads▾","focus":{"element":"BUTTON h-7 rounded px-2 flex items-center gap-1.5 hover:bg-zinc-800","window":true},"stack":"CALL STACK | ___lldb_unnamed_symbol_1b8f620___lldb_unnamed_symbol_1b8f620:45 | ___lldb_unnamed_symbol_25139c0___lldb_unnamed_symbol_25139c0:37 | ___lldb_unnamed_symbol_25105e0___lldb_unnamed_symbol_25105e0:33 | ___lldb_unnamed_symbol_615b0___lldb_unnamed_symbol_615b0:103 | ___lldb_unnamed_symbol_6a850___lldb_unnamed_symbol_6a850:240 | g_main_context_iterationg_main_context_iteration:17 | gtk_main_iteration_dogtk_main_iteration_do:11 | gtk::auto::functions::main_iteration_dofunctions.rs:392 | <ta","output":" connected; waiting for native execution or a reported breakpoint stop…\nMESA-EGL: warning: DRI3 error: Could not get DRI3 device\nMESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering\nDebugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:41421).\nDebugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:41421).\nNative execution observed. Application readiness is separate from debugger startup.\n"}
+# reload 16: 20 s later: {"at":"paused tally.ts:4 exception","windows":["Tauri window: side, paused, inspect","Tauri window: main, paused, inspect"],"breakpoints":0,"thread":"app· 91 threads▾","focus":{"element":"BUTTON h-7 rounded px-2 flex items-center gap-1.5 hover:bg-zinc-800","window":true}}
+# reload 16: after F5: {"at":"paused exception","windows":["Tauri window: side, paused, inspect","Tauri window: main, paused, inspect"],"breakpoints":0,"thread":"app· 91 threads▾","focus":{"element":"BUTTON h-7 rounded px-2 flex items-center gap-1.5 hover:bg-zinc-800","window":true}}
+# reload TOTAL: {"counted":16,"shown":15,"moved":15,"otherStoppedLast":11,"viewedMain":16}
+# after Stop: nothing left (249 ms), session: terminated
+✔ two: the viewed window reloads, 40 rounds (176995.221075ms)
+﹣ two: the viewed window continues, 40 rounds (0.211421ms) # SKIP
+﹣ two: the viewed window closes, round 1 (0.05683ms) # SKIP
+﹣ two: the viewed window closes, round 2 (0.03029ms) # SKIP
+﹣ two: the viewed window closes, round 3 (0.03279ms) # SKIP
+﹣ two: the viewed window closes, round 4 (0.02094ms) # SKIP
+﹣ two: the viewed window closes, round 5 (0.03259ms) # SKIP
+﹣ two: the viewed window closes, round 6 (0.04985ms) # SKIP
+﹣ two: the viewed window closes, round 7 (0.04383ms) # SKIP
+﹣ two: the viewed window closes, round 8 (0.04541ms) # SKIP
+﹣ two: the viewed window closes, round 9 (0.036681ms) # SKIP
+﹣ two: the viewed window closes, round 10 (0.0194ms) # SKIP
+﹣ two: the viewed window closes, round 11 (0.01753ms) # SKIP
+﹣ two: the viewed window closes, round 12 (0.0148ms) # SKIP
+﹣ two: the viewed window closes, round 13 (0.0239ms) # SKIP
+﹣ two: the viewed window closes, round 14 (0.02564ms) # SKIP
+﹣ two: the viewed window closes, round 15 (0.02363ms) # SKIP
+﹣ two: the viewed window closes, round 16 (0.02564ms) # SKIP
+﹣ two: the viewed window closes, round 17 (0.01575ms) # SKIP
+﹣ two: the viewed window closes, round 18 (0.01362ms) # SKIP
+﹣ two: the viewed window closes, round 19 (0.01792ms) # SKIP
+﹣ two: the viewed window closes, round 20 (0.01676ms) # SKIP
+﹣ two: the viewed window closes, round 21 (0.0152ms) # SKIP
+﹣ two: the viewed window closes, round 22 (0.025631ms) # SKIP
+﹣ two: the viewed window closes, round 23 (0.02322ms) # SKIP
+﹣ two: the viewed window closes, round 24 (0.01625ms) # SKIP
+﹣ two: the viewed window closes, round 25 (0.02081ms) # SKIP
+﹣ two: the viewed window closes, round 26 (0.0196ms) # SKIP
+﹣ two: the viewed window closes, round 27 (0.01798ms) # SKIP
+﹣ two: the viewed window closes, round 28 (0.02438ms) # SKIP
+﹣ two: the viewed window closes, round 29 (0.02156ms) # SKIP
+﹣ two: the viewed window closes, round 30 (0.01459ms) # SKIP
+﹣ two: the viewed window closes, round 31 (0.02221ms) # SKIP
+﹣ two: the viewed window closes, round 32 (0.01944ms) # SKIP
+﹣ two: the viewed window closes, round 33 (0.01523ms) # SKIP
+﹣ two: the viewed window closes, round 34 (0.02046ms) # SKIP
+﹣ two: the viewed window closes, round 35 (0.01897ms) # SKIP
+﹣ two: the viewed window closes, round 36 (0.01362ms) # SKIP
+﹣ two: the viewed window closes, round 37 (0.01151ms) # SKIP
+﹣ two: the viewed window closes, round 38 (0.0167ms) # SKIP
+﹣ two: the viewed window closes, round 39 (0.01208ms) # SKIP
+﹣ two: the viewed window closes, round 40 (0.01147ms) # SKIP
+﹣ churn: breakpoints added and removed while the window starts, loads and reloads (0.02459ms) # SKIP
+﹣ atstart: a breakpoint changed while the session starts still works (0.0209ms) # SKIP
+﹣ brace: a lone breakpoint on tally.ts:5 (0.02191ms) # SKIP
+ℹ tests 45
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 44
+ℹ todo 0
+ℹ duration_ms 177118.467623

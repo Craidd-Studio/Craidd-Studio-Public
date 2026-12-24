@@ -1,0 +1,131 @@
+﹣ two: the viewed window reloads, 30 rounds (0.591791ms) # SKIP
+﹣ two: the viewed window continues, 30 rounds (0.082601ms) # SKIP
+# close 1: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":1,"shown":1,"moved":1,"otherStoppedLast":1,"viewedMain":0}
+# after Stop: nothing left (207 ms), session: terminated
+✔ two: the viewed window closes, round 1 (21914.603365ms)
+# close 2: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":2,"shown":2,"moved":2,"otherStoppedLast":2,"viewedMain":0}
+# after Stop: nothing left (217 ms), session: terminated
+✔ two: the viewed window closes, round 2 (21576.927942ms)
+# close 3: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":3,"shown":3,"moved":3,"otherStoppedLast":3,"viewedMain":0}
+# after Stop: nothing left (205 ms), session: terminated
+✔ two: the viewed window closes, round 3 (21119.015935ms)
+# close 4: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":4,"shown":4,"moved":4,"otherStoppedLast":4,"viewedMain":0}
+# after Stop: nothing left (210 ms), session: terminated
+✔ two: the viewed window closes, round 4 (21544.539672ms)
+# close 5: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":5,"shown":5,"moved":5,"otherStoppedLast":5,"viewedMain":0}
+# after Stop: nothing left (231 ms), session: terminated
+✔ two: the viewed window closes, round 5 (22079.476113ms)
+# close 6: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":6,"shown":6,"moved":6,"otherStoppedLast":6,"viewedMain":0}
+# after Stop: nothing left (366 ms), session: terminated
+✔ two: the viewed window closes, round 6 (22283.117992ms)
+# close 7: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":7,"shown":7,"moved":7,"otherStoppedLast":7,"viewedMain":0}
+# after Stop: nothing left (230 ms), session: terminated
+✔ two: the viewed window closes, round 7 (22794.74309ms)
+# close 8: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":8,"shown":8,"moved":8,"otherStoppedLast":8,"viewedMain":0}
+# after Stop: nothing left (239 ms), session: terminated
+✔ two: the viewed window closes, round 8 (22326.383691ms)
+# close 9: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":9,"shown":9,"moved":9,"otherStoppedLast":9,"viewedMain":0}
+# after Stop: nothing left (242 ms), session: terminated
+✔ two: the viewed window closes, round 9 (22169.468282ms)
+# close 10: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":10,"shown":10,"moved":10,"otherStoppedLast":10,"viewedMain":0}
+# after Stop: nothing left (217 ms), session: terminated
+✔ two: the viewed window closes, round 10 (22678.633787ms)
+# close 11: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":11,"shown":11,"moved":11,"otherStoppedLast":11,"viewedMain":0}
+# after Stop: nothing left (207 ms), session: terminated
+✔ two: the viewed window closes, round 11 (22241.578097ms)
+# close 12: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":12,"shown":12,"moved":12,"otherStoppedLast":12,"viewedMain":0}
+# after Stop: nothing left (216 ms), session: terminated
+✔ two: the viewed window closes, round 12 (21679.179225ms)
+# close 13: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":13,"shown":13,"moved":13,"otherStoppedLast":13,"viewedMain":0}
+# after Stop: nothing left (211 ms), session: terminated
+✔ two: the viewed window closes, round 13 (21448.123692ms)
+# close 14: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":14,"shown":14,"moved":14,"otherStoppedLast":14,"viewedMain":0}
+# after Stop: nothing left (208 ms), session: terminated
+✔ two: the viewed window closes, round 14 (22461.773553ms)
+# close 15: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":15,"shown":15,"moved":15,"otherStoppedLast":15,"viewedMain":0}
+# after Stop: nothing left (208 ms), session: terminated
+✔ two: the viewed window closes, round 15 (21641.419776ms)
+# close 16: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":16,"shown":16,"moved":16,"otherStoppedLast":16,"viewedMain":0}
+# after Stop: nothing left (244 ms), session: terminated
+✔ two: the viewed window closes, round 16 (21542.955713ms)
+# close 17: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":17,"shown":17,"moved":17,"otherStoppedLast":17,"viewedMain":0}
+# after Stop: nothing left (218 ms), session: terminated
+✔ two: the viewed window closes, round 17 (22153.560021ms)
+# close 18: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":18,"shown":18,"moved":18,"otherStoppedLast":18,"viewedMain":0}
+# after Stop: nothing left (231 ms), session: terminated
+✔ two: the viewed window closes, round 18 (21494.102299ms)
+# close 19: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":19,"shown":19,"moved":19,"otherStoppedLast":19,"viewedMain":0}
+# after Stop: nothing left (230 ms), session: terminated
+✔ two: the viewed window closes, round 19 (22160.657312ms)
+# close 20: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":20,"shown":20,"moved":20,"otherStoppedLast":20,"viewedMain":0}
+# after Stop: nothing left (223 ms), session: terminated
+✔ two: the viewed window closes, round 20 (21534.874089ms)
+# close 21: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":21,"shown":21,"moved":21,"otherStoppedLast":21,"viewedMain":0}
+# after Stop: nothing left (245 ms), session: terminated
+✔ two: the viewed window closes, round 21 (21580.534832ms)
+# close 22: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":22,"shown":22,"moved":22,"otherStoppedLast":22,"viewedMain":0}
+# after Stop: nothing left (247 ms), session: terminated
+✔ two: the viewed window closes, round 22 (22785.883285ms)
+# close 23: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":23,"shown":23,"moved":23,"otherStoppedLast":23,"viewedMain":0}
+# after Stop: nothing left (217 ms), session: terminated
+✔ two: the viewed window closes, round 23 (21497.089484ms)
+# close 24: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":24,"shown":24,"moved":24,"otherStoppedLast":24,"viewedMain":0}
+# after Stop: nothing left (245 ms), session: terminated
+✔ two: the viewed window closes, round 24 (21421.280192ms)
+# close 25: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":25,"shown":25,"moved":25,"otherStoppedLast":25,"viewedMain":0}
+# after Stop: nothing left (225 ms), session: terminated
+✔ two: the viewed window closes, round 25 (22055.639777ms)
+# close 26: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":26,"shown":26,"moved":26,"otherStoppedLast":26,"viewedMain":0}
+# after Stop: nothing left (253 ms), session: terminated
+✔ two: the viewed window closes, round 26 (22316.345977ms)
+# close 27: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":27,"shown":27,"moved":27,"otherStoppedLast":27,"viewedMain":0}
+# after Stop: nothing left (259 ms), session: terminated
+✔ two: the viewed window closes, round 27 (22424.453201ms)
+# close 28: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":28,"shown":28,"moved":28,"otherStoppedLast":28,"viewedMain":0}
+# after Stop: nothing left (273 ms), session: terminated
+✔ two: the viewed window closes, round 28 (21482.331517ms)
+# close 29: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":29,"shown":29,"moved":29,"otherStoppedLast":29,"viewedMain":0}
+# after Stop: nothing left (256 ms), session: terminated
+✔ two: the viewed window closes, round 29 (22372.965096ms)
+# close 30: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# close TOTAL so far: {"counted":30,"shown":30,"moved":30,"otherStoppedLast":30,"viewedMain":0}
+# after Stop: nothing left (229 ms), session: terminated
+✔ two: the viewed window closes, round 30 (22366.18935ms)
+﹣ churn: breakpoints added and removed while the window starts, loads and reloads (0.15948ms) # SKIP
+ℹ tests 33
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 3
+ℹ todo 0
+ℹ duration_ms 659208.49662

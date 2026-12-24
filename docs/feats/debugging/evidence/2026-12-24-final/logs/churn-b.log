@@ -1,0 +1,59 @@
+﹣ two: the viewed window reloads, 24 rounds (0.569281ms) # SKIP
+﹣ two: the viewed window continues, 24 rounds (0.07233ms) # SKIP
+﹣ two: the viewed window closes, round 1 (0.462931ms) # SKIP
+﹣ two: the viewed window closes, round 2 (0.0579ms) # SKIP
+﹣ two: the viewed window closes, round 3 (0.04657ms) # SKIP
+﹣ two: the viewed window closes, round 4 (0.03883ms) # SKIP
+﹣ two: the viewed window closes, round 5 (0.03636ms) # SKIP
+﹣ two: the viewed window closes, round 6 (0.04007ms) # SKIP
+﹣ two: the viewed window closes, round 7 (0.0486ms) # SKIP
+﹣ two: the viewed window closes, round 8 (0.097341ms) # SKIP
+﹣ two: the viewed window closes, round 9 (0.0742ms) # SKIP
+﹣ two: the viewed window closes, round 10 (0.05534ms) # SKIP
+﹣ two: the viewed window closes, round 11 (0.02882ms) # SKIP
+﹣ two: the viewed window closes, round 12 (0.02867ms) # SKIP
+﹣ two: the viewed window closes, round 13 (0.02227ms) # SKIP
+﹣ two: the viewed window closes, round 14 (0.020011ms) # SKIP
+﹣ two: the viewed window closes, round 15 (0.02137ms) # SKIP
+﹣ two: the viewed window closes, round 16 (0.01926ms) # SKIP
+﹣ two: the viewed window closes, round 17 (0.01654ms) # SKIP
+﹣ two: the viewed window closes, round 18 (0.02201ms) # SKIP
+﹣ two: the viewed window closes, round 19 (0.01595ms) # SKIP
+﹣ two: the viewed window closes, round 20 (0.01467ms) # SKIP
+﹣ two: the viewed window closes, round 21 (0.01402ms) # SKIP
+﹣ two: the viewed window closes, round 22 (0.01928ms) # SKIP
+﹣ two: the viewed window closes, round 23 (0.01404ms) # SKIP
+﹣ two: the viewed window closes, round 24 (0.01385ms) # SKIP
+# churn 1: {"n":1,"when":"start","changes":"main.tsx:9x6 main.tsx:5x6 main.tsx:9x1 tally.ts:4x2","listed":["main.tsx:9"],"pressModelAgrees":true,"state":"paused main.tsx:9 breakpoint","windows":1,"stops":14,"stoppedOnRemoved":[],"missed":[],"kept":[],"onReload":null,"onReloadOk":true}
+# churn 2: {"n":2,"when":"during reload","changes":"tally.ts:6x3 main.tsx:5x3 main.tsx:9x6 main.tsx:5x6","listed":["main.tsx:5","tally.ts:6"],"pressModelAgrees":true,"state":"paused tally.ts:6 breakpoint","windows":1,"stops":14,"stoppedOnRemoved":[],"missed":[],"kept":["main.tsx:5"],"onReload":"main.tsx:5","onReloadOk":true}
+# churn 3: {"n":3,"when":"before reload","changes":"tally.ts:6x1 main.tsx:5x5 main.tsx:9x1","listed":["main.tsx:9","tally.ts:6"],"pressModelAgrees":true,"state":"paused main.tsx:9 breakpoint","windows":1,"stops":14,"stoppedOnRemoved":[],"missed":[],"kept":[],"onReload":null,"onReloadOk":true}
+# churn 4: {"n":4,"when":"during reload","changes":"tally.ts:6x3 main.tsx:5x5 tally.ts:6x3","listed":["tally.ts:5"],"pressModelAgrees":false,"state":"paused tally.ts:6 breakpoint","windows":1,"stops":14,"stoppedOnRemoved":["tally.ts:6"],"missed":[],"kept":[],"onReload":null,"onReloadOk":true}
+# churn 4 detail: {"at":"running","listed":[],"beats":["tally.ts:6","tally.ts:6","tally.ts:6","tally.ts:6","tally.ts:6","tally.ts:6","tally.ts:6","tally.ts:6","tally.ts:6","tally.ts:6","tally.ts:6","tally.ts:6","tally.ts:6","tally.ts:6"],"output":"ng initCommands:\n(lldb) settings set symbols.enable-external-lookup false\nExecutable binary set to '/tmp/claude-1000/s/450038227313/scratchpad/target/debug/app' (x86_64-pc-linux-gnu).\nAttached to process 453216.\nDebugger connected; waiting for native execution or a reported breakpoint stop…\nMESA-EGL: warning: DRI3 error: Could not get DRI3 device\nMESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering\nDebugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:34933).\nReloading the window once, so breakpoints in code that runs as it loads can stop.\nNative execution observed. Application readiness is separate from debugger startup.\n"}
+# churn 5: {"n":5,"when":"before reload","changes":"main.tsx:9x2 main.tsx:5x2","listed":[],"pressModelAgrees":true,"state":"running","windows":1,"stops":0,"stoppedOnRemoved":[],"missed":[],"kept":[],"onReload":null,"onReloadOk":true}
+# churn 6: {"n":6,"when":"during reload","changes":"tally.ts:4x5 main.tsx:5x1","listed":["main.tsx:5","tally.ts:4"],"pressModelAgrees":true,"state":"paused tally.ts:4 breakpoint","windows":1,"stops":14,"stoppedOnRemoved":[],"missed":[],"kept":["main.tsx:5"],"onReload":"main.tsx:5","onReloadOk":true}
+# churn 7: {"n":7,"when":"before reload","changes":"main.tsx:5x5 main.tsx:5x1","listed":["main.tsx:5"],"pressModelAgrees":true,"state":"paused main.tsx:5 breakpoint","windows":1,"stops":0,"stoppedOnRemoved":[],"missed":[],"kept":["main.tsx:5"],"onReload":"main.tsx:5","onReloadOk":true}
+# after Stop before 8: nothing left (216 ms), session: terminated
+# churn 8: {"n":8,"when":"start","changes":"tally.ts:4x2 main.tsx:5x1","listed":[],"pressModelAgrees":true,"state":"running","windows":1,"stops":0,"stoppedOnRemoved":[],"missed":[],"kept":[],"onReload":null,"onReloadOk":true}
+# churn 9: {"n":9,"when":"before reload","changes":"main.tsx:9x6 tally.ts:6x2","listed":[],"pressModelAgrees":true,"state":"running","windows":1,"stops":0,"stoppedOnRemoved":[],"missed":[],"kept":[],"onReload":null,"onReloadOk":true}
+# churn 10: {"n":10,"when":"during reload","changes":"main.tsx:5x3 tally.ts:6x4","listed":["main.tsx:5"],"pressModelAgrees":true,"state":"paused tally.ts:6 breakpoint","windows":1,"stops":0,"stoppedOnRemoved":[],"missed":[],"kept":["main.tsx:5"],"onReload":"main.tsx:5","onReloadOk":true}
+# churn 11: {"n":11,"when":"before reload","changes":"main.tsx:9x4 main.tsx:9x4 main.tsx:5x6 main.tsx:9x2","listed":["main.tsx:5"],"pressModelAgrees":true,"state":"paused main.tsx:5 breakpoint","windows":1,"stops":0,"stoppedOnRemoved":[],"missed":[],"kept":["main.tsx:5"],"onReload":"main.tsx:5","onReloadOk":true}
+# churn 12: {"n":12,"when":"during reload","changes":"main.tsx:9x5 main.tsx:9x4 main.tsx:9x3","listed":["main.tsx:5"],"pressModelAgrees":true,"state":"paused main.tsx:5 breakpoint","windows":1,"stops":0,"stoppedOnRemoved":[],"missed":[],"kept":["main.tsx:5"],"onReload":"main.tsx:5","onReloadOk":true}
+# churn 13: {"n":13,"when":"before reload","changes":"main.tsx:9x1 tally.ts:6x3 tally.ts:6x3 main.tsx:9x5","listed":["main.tsx:5"],"pressModelAgrees":true,"state":"paused main.tsx:5 breakpoint","windows":1,"stops":0,"stoppedOnRemoved":[],"missed":[],"kept":["main.tsx:5"],"onReload":"main.tsx:5","onReloadOk":true}
+# churn 14: {"n":14,"when":"during reload","changes":"main.tsx:9x3 main.tsx:9x2 main.tsx:5x3","listed":["main.tsx:9"],"pressModelAgrees":true,"state":"paused main.tsx:5 breakpoint","windows":1,"stops":14,"stoppedOnRemoved":[],"missed":[],"kept":[],"onReload":null,"onReloadOk":true}
+# churn 15: {"n":15,"when":"before reload","changes":"tally.ts:4x1 tally.ts:6x3 main.tsx:5x3","listed":["main.tsx:5","tally.ts:4","tally.ts:6"],"pressModelAgrees":true,"state":"paused main.tsx:5 breakpoint","windows":1,"stops":14,"stoppedOnRemoved":[],"missed":[],"kept":["main.tsx:5"],"onReload":"main.tsx:5","onReloadOk":true}
+# after Stop before 16: nothing left (211 ms), session: terminated
+# churn 16: {"n":16,"when":"start","changes":"tally.ts:4x6 main.tsx:9x4 main.tsx:9x4 tally.ts:4x2","listed":["main.tsx:5"],"pressModelAgrees":true,"state":"paused main.tsx:5 breakpoint","windows":1,"stops":0,"stoppedOnRemoved":[],"missed":[],"kept":["main.tsx:5"],"onReload":"main.tsx:5","onReloadOk":true}
+# churn 17: {"n":17,"when":"before reload","changes":"tally.ts:4x2 main.tsx:5x4","listed":["main.tsx:5"],"pressModelAgrees":true,"state":"paused main.tsx:5 breakpoint","windows":1,"stops":0,"stoppedOnRemoved":[],"missed":[],"kept":["main.tsx:5"],"onReload":"main.tsx:5","onReloadOk":true}
+# churn 18: {"n":18,"when":"during reload","changes":"main.tsx:5x4 tally.ts:6x3 tally.ts:4x1","listed":["main.tsx:5","tally.ts:4","tally.ts:6"],"pressModelAgrees":true,"state":"paused main.tsx:5 breakpoint","windows":1,"stops":14,"stoppedOnRemoved":[],"missed":[],"kept":["main.tsx:5"],"onReload":"main.tsx:5","onReloadOk":true}
+# churn TOTAL: {"rounds":18,"removedStillStopped":1,"setMissed":0,"reloadWrong":0,"pressModelDiffers":1}
+# output: []
+✔ churn: breakpoints added and removed while the window starts, loads and reloads (353119.811186ms)
+﹣ atstart: a breakpoint changed while the session starts still works (0.14072ms) # SKIP
+ℹ tests 28
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 27
+ℹ todo 0
+ℹ duration_ms 353179.069543

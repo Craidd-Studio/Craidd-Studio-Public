@@ -1,0 +1,42 @@
+# first stop: {"reason":"breakpoint","where":"main.rs:14","status":"paused"}
+# stack: CALL STACK | vrust::mainmain.rs:14 | <fn() as core::ops::function::FnOnce<()>>::call_oncefunction.rs:250 | std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()>backtrace.rs:166 | std::rt::lang_start::<()>::{closure#0}rt.rs:206 | std::rt::lang_start_internalstd::rt::lang_start_internal:289 | std::rt::lang_start::<()>rt.rs:205 | mainmain:9 | ___lldb_unnamed_symbol_27700___lldb_unnamed_symbol_27700:25 | __libc_start_main__libc_start_main:42 | _start_start:13
+# variables: VARIABLES | ▸ | items | vrust::Item[3] | total | 0 | ▸ | iter | core::slice::iter::Iter<vrust::Item> | ▸ | item | 0x00007fffffffc900
+# watch: WATCH | total + 100 | 100 | × | 
+# hover: total : unsigned int | 0
+# step in: {"reason":"step","where":"main.rs:6","status":"paused"}
+# stack inside: CALL STACK | vrust::addmain.rs:6 | vrust::mainmain.rs:14 | <fn() as core::ops::function::FnOnce<()>>::call_oncefunction.rs:250 | std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()>backtrace.rs:166 | std::rt::lang_start::<()>::{closure#0}rt.rs:206 | std::rt::lang_start_internalstd::rt::lang_start_internal:289 | std::rt::lang_start::<()>rt.rs:205 | mainmain:9 | ___lldb_unnamed_symbol_27700___lldb_unnamed_symbol_27700:25 | __libc_start_main__libc_start_main:42 | _start_start:13
+# step over: {"reason":"step","where":"main.rs:8","status":"paused"}
+# step out: {"reason":"step","where":"main.rs:14","status":"paused"}
+# condition stop: VARIABLES | ▸ | items | vrust::Item[3] | total | 11 | ▸ | iter | core::slice::iter::Iter<vrust::Item> | ▸ | item | 0x00007fffffffc930
+# output:  information visit https://lldb.llvm.org/use/lldbdap.html#debug-console. | Running initCommands: | (lldb) settings set symbols.enable-external-lookup false | Executable binary set to '/tmp/claude-1000/s/450038227313/scratchpad/target/debug/vrust' (x86_64-pc-linux-gnu). | Attached to process 470635. | Debugger connected; waiting for native execution or a reported breakpoint stop… | warning: this version of LLDB has no plugin for the language "rust". Inspection of frame variables will be limited |
+# listening while running: {"programs":[{"pid":470635,"ports":[]}],"all":[{"address":"127.0.0.1:40081","pid":470292},{"address":"127.0.0.1:38495","pid":470291},{"address":"127.0.0.1:51861","pid":470296}]}
+# pause: {"reason":null,"where":"exception","status":"paused"}
+# step after pause: {"reason":null,"where":"step","status":"paused"}
+# after Stop: {"reason":null,"where":null,"status":"terminated"}
+# restart and Stop while paused: OK
+✔ rust: breakpoints, steps, values, condition, pause and Stop (16897.592741ms)
+# first stop: {"reason":"breakpoint","where":"main.cpp:15","status":"paused"}
+# stack: CALL STACK | mainmain.cpp:15 | ___lldb_unnamed_symbol_27700___lldb_unnamed_symbol_27700:25 | __libc_start_main__libc_start_main:42 | _start_start:13
+# variables: VARIABLES | ▸ | items | size=3 | total | 0 | qty | 2
+# watch: WATCH | total + 100 | 100 | × | 
+# hover: total : int | 0
+# step in: {"reason":"step","where":"main.cpp:7","status":"paused"}
+# stack inside: CALL STACK | add(int, int)main.cpp:7 | mainmain.cpp:15 | ___lldb_unnamed_symbol_27700___lldb_unnamed_symbol_27700:25 | __libc_start_main__libc_start_main:42 | _start_start:13
+# step over: {"reason":"step","where":"main.cpp:8","status":"paused"}
+# step out: {"reason":"step","where":"main.cpp:15","status":"paused"}
+# condition stop: VARIABLES | ▸ | items | size=3 | total | 11 | qty | 30
+# output: its debugger… | To get started with the debug console try "<variable>", "<lldb-cmd>" or "help [<lldb-cmd>]" | For more information visit https://lldb.llvm.org/use/lldbdap.html#debug-console. | Running initCommands: | (lldb) settings set symbols.enable-external-lookup false | Executable binary set to '/tmp/claude-1000/s/450038227313/scratchpad/tmp/v-JCc7GH/build/vcpp' (x86_64-pc-linux-gnu). | Attached to process 471446. | Debugger connected; waiting for native execution or a reported breakpoint s
+# listening while running: {"programs":[{"pid":471446,"ports":[]}],"all":[{"address":"127.0.0.1:33991","pid":471037},{"address":"127.0.0.1:38173","pid":471023},{"address":"127.0.0.1:37119","pid":471022}]}
+# pause: {"reason":null,"where":"exception","status":"paused"}
+# step after pause: {"reason":null,"where":"step","status":"paused"}
+# after Stop: {"reason":null,"where":null,"status":"terminated"}
+# restart and Stop while paused: OK
+✔ cpp: breakpoints, steps, values, condition, pause and Stop (16752.199809ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33699.515458

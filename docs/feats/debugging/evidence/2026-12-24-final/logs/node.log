@@ -1,0 +1,88 @@
+# condition stop stack: CALL STACK | addstore.ts:6 | (anonymous)app.ts:7 | runnode:internal/modules/esm/module_job:561
+# condition stop variables: VARIABLES | ▸ | line | {sku: "b-2", units: 7} | ▸ | this | Basket | ▸ | Basket | class Basket { | ▸ | later | async function later(value ) {
+# watch map: WATCH | line.sku + ':' + this.lines.length | "b-2:1" | × | 
+# step out of add: {"reason":"step","where":"app.ts:6","status":"paused"}
+# step over await: VARIABLES | units | 12 | tripled | 36 | ▸ | basket | Basket {lines: Array(3)} | ▸ | Basket | class Basket { | ▸ | later | async function later(value ) {
+# hover: units : number | 12
+# end: {"reason":null,"where":null,"status":"terminated"}
+# output: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node src/app.ts | Starting the program with Node… | units 12 tripled 36 | to stderr none | The program exited with code 3. | 
+✔ ts: run directly, a second module, steps across await, condition, values, output, exit code (9946.219381ms)
+# tsc said: src/app.ts(14,30): error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig. | src/app.ts(15,3): error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig. | 
+# stack: CALL STACK | countstore.ts:10 | mainapp.ts:11 | (anonymous)app.ts:18 | runnode:internal/modules/esm/module_job:561
+# variables: VARIABLES | units | 0 | ▸ | this | Basket | ▸ | Basket | class Basket { | ▸ | later | async function later(value) {
+# after step in: VARIABLES | units | 12 | ▸ | this | Basket | ▸ | Basket | class Basket { | ▸ | later | async function later(value) {
+# after loop: VARIABLES | units | 12 | tripled | undefined | ▸ | basket | Basket {lines: Array(3)} | ▸ | Basket | class Basket { | ▸ | later | async function later(value) {
+# stale build output: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node out/app.js | Starting the program with Node… | store.ts changed after store.js was built. Build again, or stops can show the wrong lines. | units 12 tripled 36 | to stderr none | The program exited with code 3. | 
+✔ compiled: tsc with source maps, stops in .ts; a source newer than its build is said (7209.522807ms)
+# variables: VARIABLES | ▸ | exports | {} | ▸ | require | function require(path) { | ▸ | module | Module {id: ".", path: "/tmp/claude-1000/s/450038227313/scratchpad/tmp/v-mmiDpR", exports: Object, filename: "/tmp/claude-1000/s/450038227313/scratchpad/tmp/v-mmiDpR/tool.js", loaded: false, …} | __filename | "/tmp/claude-1000/s/450038227313/scratchpad/tmp/v-mmiDpR/tool.js" | __dirname | "/tmp/claude-1000/s/450038227313/scratchpad/tmp/v-mmiDpR" | ▸ | words | Array(3) ["one", "two", "three"] | length | 0 | ▸ | th
+# step: {"reason":"step","where":"tool.js:5","status":"paused"}
+# output: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node tool.js | Starting the program with Node… | v24.21.0 11 | The program exited with code 0. | 
+# named /usr/bin/node: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ /usr/bin/node tool.js | Starting the program with Node… | v24.22.3 11 | The program exited with code 0. | 
+✔ js: plain JavaScript, and another real Node named in the command (6358.374862ms)
+# sync state: {"reason":"exception","where":"deep.ts:2","status":"paused"}
+# stack: CALL STACK | innerdeep.ts:2 | innerdeep.ts:3 | innerdeep.ts:3 | innerdeep.ts:3 | (anonymous)deep.ts:5 | (anonymous)node:internal/modules/cjs/loader:1929 | (anonymous)node:internal/modules/cjs/loader:2060 | (anonymous)node:internal/modules/cjs/loader:1651 | (anonymous)node:internal/modules/cjs/loader:1443 | wrapModuleLoadnode:internal/modules/cjs/loader:261 | executeUserEntryPointnode:internal/modules/run_main:154 | (anonymous)node:internal/main/run_main_module:33
+# output: pad/tmp/v-Z3UPq9/deep.ts:3:10) | at Object.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/tmp/v-Z3UPq9/deep.ts:5:1) | at Module._compile (node:internal/modules/cjs/loader:1929:14) | at Object..js (node:internal/modules/cjs/loader:2060:10) | at Module.load (node:internal/modules/cjs/loader:1651:32) | at Module._load (node:internal/modules/cjs/loader:1443:12) | at wrapModuleLoad (node:internal/modules/cjs/loader:261:19) | Node.js v24.21.0 | The program exited with code 1. | 
+✔ crash: sync (3000.115793ms)
+# rejection state: {"reason":"exception","where":"rej.ts:3","status":"paused"}
+# stack: CALL STACK | loadrej.ts:3
+# output: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node rej.ts | Starting the program with Node… | Stopped on an uncaught error: Error: load failed | node:internal/process/promises:394 | triggerUncaughtException(err, true /* fromPromise */); | ^ | Error: load failed | at load (file:///tmp/claude-1000/s/450038227313/scratchpad/tmp/v-rUxvM1/rej.ts:3:9) | Node.js v24.21.0 | The program exited with code 1. | 
+✔ crash: rejection (3037.642178ms)
+# esmtop state: {"reason":null,"where":null,"status":"terminated"}
+# output: arting the program with Node… | before | file:///tmp/claude-1000/s/450038227313/scratchpad/tmp/v-tYKVPR/top.ts:3 | throw new Error("top level"); | ^ | Error: top level | at file:///tmp/claude-1000/s/450038227313/scratchpad/tmp/v-tYKVPR/top.ts:3:7 | at ModuleJob.run (node:internal/modules/esm/module_job:561:25) | at async node:internal/modules/esm/loader:647:26 | at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) | Node.js v24.21.0 | The program exited with code 1. | 
+✔ crash: esmtop (2743.245987ms)
+# syntax state: {"reason":null,"where":null,"status":"terminated"}
+# output: cjs/loader:1883:15) | at Object..js (node:internal/modules/cjs/loader:2060:10) | at Module.load (node:internal/modules/cjs/loader:1651:32) | at Module._load (node:internal/modules/cjs/loader:1443:12) | at wrapModuleLoad (node:internal/modules/cjs/loader:261:19) | at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5) | at node:internal/main/run_main_module:33:47 { | code: 'ERR_INVALID_TYPESCRIPT_SYNTAX' | } | Node.js v24.21.0 | The program exited with code 1. | 
+✔ crash: syntax (2680.891698ms)
+# nofile state: {"reason":null,"where":null,"status":"terminated"}
+# output: lveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10) | at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12) | at Module._load (node:internal/modules/cjs/loader:1341:5) | at wrapModuleLoad (node:internal/modules/cjs/loader:261:19) | at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5) | at node:internal/main/run_main_module:33:47 { | code: 'MODULE_NOT_FOUND', | requireStack: [] | } | Node.js v24.21.0 | The program exited with code 1. | 
+✔ crash: nofile (2750.573115ms)
+# listening before Debug: [{"address":"127.0.0.1:32987","pid":474956},{"address":"127.0.0.1:43057","pid":474948},{"address":"127.0.0.1:41897","pid":474947}]
+# ports: {"program":["127.0.0.1:35089"],"all":[{"address":"127.0.0.1:35089","pid":475254},{"address":"127.0.0.1:32987","pid":474956},{"address":"127.0.0.1:43057","pid":474948},{"address":"127.0.0.1:41897","pid":474947}]}
+# json/list: 404 
+# browser: RESULT fetch refused ; / refused ; /json refused
+# handshake no id: HTTP/1.0 400 Bad Request
+# forged host: 404
+# still debugging: {"reason":null,"where":null,"status":"running"}
+# after Stop while running: {"listening":[],"connects":false}
+# after Stop while paused: {"listening":[],"connects":false}
+# after four quick F5 / Shift+F5: {"session":{"reason":null,"where":null,"status":"terminated"},"programs":[]}
+# after program killed: {"listening":[],"connects":false}
+# after adapter killed: {"listening":[],"connects":false}
+# after IDE window closed: {"listening":[],"connects":false}
+# after Craidd killed: {"listening":[],"alive":false}
+✔ port: address, browser, forged origin and host, and closed after every kind of end (18102.21875ms)
+# window 2 while 1 paused: {"reason":null,"where":null,"status":"running"}
+# window 2 after Stop of 1: {"session":{"reason":null,"where":null,"status":"running"},"programs":[{"pid":476397,"ports":["127.0.0.1:38785"]}]}
+# window 2 pause: {"reason":"pause","where":"srv.ts:4","status":"paused"}
+✔ linked: two windows, different programs, Stop and breakpoints stay their own (6198.14708ms)
+# no Node: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node srv.ts | Node.js was not found. Debugging TypeScript and JavaScript needs Node 22.2 or later. Install it, then rescan, or choose its path in File → Preferences → Toolchain. | 
+# no Node session: {"reason":null,"where":null,"status":"error"}
+# old Node: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node srv.ts | Node 20.11.0 is too old to debug with. Debugging TypeScript and JavaScript needs Node 22.2 or later, and 22.18 or later to run .ts files directly. Install a newer Node, or choose one in File → Preferences → Toolchain. | 
+# old Node session: {"reason":null,"where":null,"status":"error"}
+# 22.1: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node srv.ts | Node 22.1.0 is too old to debug with. Debugging TypeScript and JavaScript needs Node 22.2 or later, and 22.18 or later to run .ts files directly. Install a newer Node, or choose one in File → Preferences → Toolchain. | 
+# 22.1 session: {"reason":null,"where":null,"status":"error"}
+# not Node: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node srv.ts | The program chosen as Node.js does not look like Node (hello). Change it in File → Preferences → Toolchain. | 
+# not Node session: {"reason":null,"where":null,"status":"error"}
+✔ nonode: missing, too old, not a Node (3219.52472ms)
+# flag: {"session":{"reason":null,"where":null,"status":"running"},"listening":["127.0.0.1:42999"],"output":"Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node --inspect=0.0.0.0:9339 srv.ts | Starting the program with Node… | Left out while debugging: --inspect=0.0.0.0:9339 | serving 477150 | "}
+✔ extra flag: inspector options cannot open the port to other computers (5723.782489ms)
+# portflag: {"session":{"reason":null,"where":null,"status":"running"},"listening":["127.0.0.1:45873"],"output":"Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node --inspect-port 0.0.0.0:9339 srv.ts | Starting the program with Node… | Left out while debugging: --inspect-port 0.0.0.0:9339 | serving 477646 | "}
+✔ extra portflag: inspector options cannot open the port to other computers (5694.14137ms)
+# envfile: {"session":{"reason":null,"where":null,"status":"running"},"listening":["127.0.0.1:42497"],"output":"Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node --env-file=.env srv.ts | Starting the program with Node… | serving 478034 | "}
+✔ extra envfile: inspector options cannot open the port to other computers (5777.80477ms)
+# processes: [{"pid":478465,"ports":["127.0.0.1:34781"]},{"pid":478479,"ports":[]}]
+# output: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node main.mjs | Starting the program with Node… | child ran | from worker done | 
+# left after Stop: []
+✔ extra children: a worker and a child process run and end with Stop (7532.053706ms)
+# tsx: {"session":"terminated","output":"Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node view.tsx | Starting the program with Node… | launch: Node cannot run .tsx files. To debug view.tsx, compile it with source maps and debug the JavaScript (your breakpoints in the TypeScript file still work). | "}
+✔ extra tsx: refused with a message (4929.925918ms)
+# npm: {"session":"idle","output":"Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | Debugging with Node needs a command that starts with node, such as node src/main.ts. \"Debug it\" runs npm. | "}
+✔ extra npm: refused with a message (4924.757604ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 99893.008531

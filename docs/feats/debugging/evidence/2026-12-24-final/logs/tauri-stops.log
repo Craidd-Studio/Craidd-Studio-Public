@@ -1,0 +1,41 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.663793ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.083561ms) # SKIP
+# after Stop at once after a step: nothing left (243 ms), session: terminated
+# before stop: paused lib.rs:8 breakpoint
+# stepped into Rust: paused lib.rs:8 breakpoint
+# after Stop with Rust paused inside a window step: nothing left (216 ms), session: terminated
+# both paused: paused lib.rs:13 breakpoint
+# after Stop with both paused: nothing left (215 ms), session: terminated
+# Stop 0 ms after F5 (was building): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Stop 400 ms after F5 (was starting): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Stop 1500 ms after F5 (was starting): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Stop 2500 ms after F5 (was running): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Stop 3500 ms after F5 (was running): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Stop 5000 ms after F5 (was running): {"now":"terminated","app":0,"ports":0,"vite":0,"adapters":0}
+# Debug again after those: running
+# after final Stop: nothing left (291 ms), session: terminated
+✔ stops: Stop at awkward moments, then Debug works again (86509.120558ms)
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.17791ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.03895ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.03454ms) # SKIP
+﹣ linked: two Craidd windows on the same app (0.02477ms) # SKIP
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.03331ms) # SKIP
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.04067ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.054021ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (0.03206ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.02972ms) # SKIP
+﹣ order1: both paused, Rust continues first (0.03326ms) # SKIP
+﹣ lldbdies: lldb-dap is killed under the app (0.0214ms) # SKIP
+﹣ lldbdies-off: the same with the window switched off, which starts lldb-dap as before this work (0.01294ms) # SKIP
+﹣ reload: the app navigates its window while it is paused (0.016461ms) # SKIP
+﹣ closeshown: the app closes the window that is paused and shown (0.01509ms) # SKIP
+﹣ release: Debug with the release profile (0.01171ms) # SKIP
+﹣ release: Debug with the release in the command (0.01236ms) # SKIP
+ℹ tests 19
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 18
+ℹ todo 0
+ℹ duration_ms 86576.815322

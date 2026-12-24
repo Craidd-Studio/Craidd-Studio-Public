@@ -119,6 +119,12 @@ FAIL. F1 and F2 are fixed. A reload or close of the viewed window can now leave
 another paused window stuck. See
 [the recheck](evidence/2026-12-24-recheck/README.md).
 
+## Last recheck at 82f37f2
+
+PASS. A paused window is no longer left behind. See
+[the last recheck](evidence/2026-12-24-final/README.md), which also notes a
+separate stop on `SIGUSR1`.
+
 ---
 
 *Last updated: Phase 3.y, 24 December 2026. Author(s): ShinkuKira21.*

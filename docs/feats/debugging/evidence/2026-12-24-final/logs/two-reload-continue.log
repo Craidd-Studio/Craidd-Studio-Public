@@ -1,0 +1,94 @@
+# reload 1: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 2: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 3: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 4: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 5: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 6: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 7: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 8: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 9: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 10: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 11: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 12: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 13: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 14: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 15: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# reload 16: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+✖ two: the viewed window reloads, 24 rounds (152905.059353ms)
+# continue 1: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# continue 2: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# continue 3: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# continue 4: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# continue 5: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# continue 6: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# continue 7: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# continue 8: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# continue 9: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# continue 10: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# continue 11: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# continue 12: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# continue 13: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# continue 14: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# continue 15: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# continue 16: {"viewed":"side","other":"main","last":"side","shown":true,"moved":true}
+# continue 17: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# continue 18: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# continue 19: {"viewed":"main","other":"side","last":"main","shown":true,"moved":true}
+# continue 20: {"viewed":"side","other":"main","last":"main","shown":true,"moved":true}
+# continue 21: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# continue 22: {"viewed":"side","other":"main","last":"side","shown":true,"moved":true}
+# continue 23: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# continue 24: {"viewed":"side","other":"main","last":"side","shown":true,"moved":true}
+# continue TOTAL: {"counted":24,"shown":24,"moved":24,"otherStoppedLast":19,"viewedMain":12}
+# after Stop: nothing left (188 ms), session: terminated
+✔ two: the viewed window continues, 24 rounds (146979.795204ms)
+﹣ two: the viewed window closes, round 1 (0.16869ms) # SKIP
+﹣ two: the viewed window closes, round 2 (0.04672ms) # SKIP
+﹣ two: the viewed window closes, round 3 (0.02681ms) # SKIP
+﹣ two: the viewed window closes, round 4 (0.030801ms) # SKIP
+﹣ two: the viewed window closes, round 5 (0.04248ms) # SKIP
+﹣ two: the viewed window closes, round 6 (0.02713ms) # SKIP
+﹣ two: the viewed window closes, round 7 (0.02279ms) # SKIP
+﹣ two: the viewed window closes, round 8 (0.03212ms) # SKIP
+﹣ two: the viewed window closes, round 9 (0.02956ms) # SKIP
+﹣ two: the viewed window closes, round 10 (0.02465ms) # SKIP
+﹣ two: the viewed window closes, round 11 (0.01557ms) # SKIP
+﹣ two: the viewed window closes, round 12 (0.01265ms) # SKIP
+﹣ two: the viewed window closes, round 13 (0.01739ms) # SKIP
+﹣ two: the viewed window closes, round 14 (0.01884ms) # SKIP
+﹣ two: the viewed window closes, round 15 (0.01719ms) # SKIP
+﹣ two: the viewed window closes, round 16 (0.01161ms) # SKIP
+﹣ two: the viewed window closes, round 17 (0.01365ms) # SKIP
+﹣ two: the viewed window closes, round 18 (0.01084ms) # SKIP
+﹣ two: the viewed window closes, round 19 (0.01387ms) # SKIP
+﹣ two: the viewed window closes, round 20 (0.01047ms) # SKIP
+﹣ two: the viewed window closes, round 21 (0.01097ms) # SKIP
+﹣ two: the viewed window closes, round 22 (0.01144ms) # SKIP
+﹣ two: the viewed window closes, round 23 (0.0174ms) # SKIP
+﹣ two: the viewed window closes, round 24 (0.01852ms) # SKIP
+﹣ churn: breakpoints added and removed while the window starts, loads and reloads (0.01084ms) # SKIP
+ℹ tests 27
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 25
+ℹ todo 0
+ℹ duration_ms 299941.48529
+
+✖ failing tests:
+
+test at docs/feats/debugging/evidence/2026-12-24-final/scripts/final.test.mjs:58:3
+✖ two: the viewed window reloads, 24 rounds (152905.059353ms)
+  AssertionError [ERR_ASSERTION]: main went on
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/b/docs/feats/debugging/evidence/2026-12-24-final/scripts/final.test.mjs:69:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

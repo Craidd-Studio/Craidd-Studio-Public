@@ -1,0 +1,69 @@
+﹣ two: the viewed window reloads, 24 rounds (0.903202ms) # SKIP
+﹣ two: the viewed window continues, 24 rounds (0.08061ms) # SKIP
+﹣ two: the viewed window closes, round 1 (0.06795ms) # SKIP
+﹣ two: the viewed window closes, round 2 (0.670952ms) # SKIP
+﹣ two: the viewed window closes, round 3 (0.06333ms) # SKIP
+﹣ two: the viewed window closes, round 4 (0.04656ms) # SKIP
+﹣ two: the viewed window closes, round 5 (0.03738ms) # SKIP
+﹣ two: the viewed window closes, round 6 (0.04195ms) # SKIP
+﹣ two: the viewed window closes, round 7 (0.06141ms) # SKIP
+﹣ two: the viewed window closes, round 8 (0.13628ms) # SKIP
+﹣ two: the viewed window closes, round 9 (0.101691ms) # SKIP
+﹣ two: the viewed window closes, round 10 (0.03606ms) # SKIP
+﹣ two: the viewed window closes, round 11 (0.02911ms) # SKIP
+﹣ two: the viewed window closes, round 12 (0.01931ms) # SKIP
+﹣ two: the viewed window closes, round 13 (0.02424ms) # SKIP
+﹣ two: the viewed window closes, round 14 (0.03857ms) # SKIP
+﹣ two: the viewed window closes, round 15 (0.03628ms) # SKIP
+﹣ two: the viewed window closes, round 16 (0.01689ms) # SKIP
+﹣ two: the viewed window closes, round 17 (0.01843ms) # SKIP
+﹣ two: the viewed window closes, round 18 (0.017581ms) # SKIP
+﹣ two: the viewed window closes, round 19 (0.01613ms) # SKIP
+﹣ two: the viewed window closes, round 20 (0.01624ms) # SKIP
+﹣ two: the viewed window closes, round 21 (0.01578ms) # SKIP
+﹣ two: the viewed window closes, round 22 (0.01938ms) # SKIP
+﹣ two: the viewed window closes, round 23 (0.01489ms) # SKIP
+﹣ two: the viewed window closes, round 24 (0.01455ms) # SKIP
+﹣ churn: breakpoints added and removed while the window starts, loads and reloads (0.02532ms) # SKIP
+# atstart 1: {"n":1,"delay":1250,"times":1,"stateAtChange":"building","portSaidAtChange":false,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 1: nothing left (226 ms), session: terminated
+# atstart 2: {"n":2,"delay":2000,"times":3,"stateAtChange":"running","portSaidAtChange":true,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 2: nothing left (218 ms), session: terminated
+# atstart 3: {"n":3,"delay":2750,"times":5,"stateAtChange":"running","portSaidAtChange":true,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 3: nothing left (237 ms), session: terminated
+# atstart 4: {"n":4,"delay":2500,"times":3,"stateAtChange":"running","portSaidAtChange":true,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 4: nothing left (223 ms), session: terminated
+# atstart 5: {"n":5,"delay":750,"times":1,"stateAtChange":"starting","portSaidAtChange":false,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 5: nothing left (212 ms), session: terminated
+# atstart 6: {"n":6,"delay":0,"times":1,"stateAtChange":"building","portSaidAtChange":false,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 6: nothing left (238 ms), session: terminated
+# atstart 7: {"n":7,"delay":2750,"times":1,"stateAtChange":"running","portSaidAtChange":true,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 7: nothing left (223 ms), session: terminated
+# atstart 8: {"n":8,"delay":1000,"times":5,"stateAtChange":"starting","portSaidAtChange":false,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 8: nothing left (228 ms), session: terminated
+# atstart 9: {"n":9,"delay":1750,"times":3,"stateAtChange":"starting","portSaidAtChange":true,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 9: nothing left (223 ms), session: terminated
+# atstart 10: {"n":10,"delay":1500,"times":3,"stateAtChange":"starting","portSaidAtChange":true,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 10: nothing left (227 ms), session: terminated
+# atstart 11: {"n":11,"delay":1250,"times":1,"stateAtChange":"starting","portSaidAtChange":false,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 11: nothing left (226 ms), session: terminated
+# atstart 12: {"n":12,"delay":2000,"times":5,"stateAtChange":"running","portSaidAtChange":true,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 12: nothing left (234 ms), session: terminated
+# atstart 13: {"n":13,"delay":0,"times":1,"stateAtChange":"building","portSaidAtChange":false,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 13: nothing left (228 ms), session: terminated
+# atstart 14: {"n":14,"delay":1250,"times":3,"stateAtChange":"starting","portSaidAtChange":false,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 14: nothing left (211 ms), session: terminated
+# atstart 15: {"n":15,"delay":2250,"times":3,"stateAtChange":"running","portSaidAtChange":true,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 15: nothing left (229 ms), session: terminated
+# atstart 16: {"n":16,"delay":1000,"times":5,"stateAtChange":"starting","portSaidAtChange":false,"listed":["tally.ts:4"],"stopped":"tally.ts:4"}
+# after Stop 16: nothing left (225 ms), session: terminated
+# atstart TOTAL: {"rounds":16,"listed":16,"neverStopped":0}
+✔ atstart: a breakpoint changed while the session starts still works (70665.000558ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 27
+ℹ todo 0
+ℹ duration_ms 70722.962481

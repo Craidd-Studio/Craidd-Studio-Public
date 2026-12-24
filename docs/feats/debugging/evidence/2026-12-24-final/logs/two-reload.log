@@ -1,0 +1,71 @@
+# reload 1: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 2: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 3: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 4: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 5: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 6: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 7: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 8: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 9: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 10: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 11: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 12: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 13: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 14: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 15: {"viewed":"main","other":"side","last":"side","shown":true,"moved":true}
+# reload 16: VIEWED STILL SHOWN PAUSED after 10 s: {"viewed":"main","last":"side","flagStillThere":true,"at":"paused tally.ts:4 exception","windows":["Tauri window: side, paused, inspect","Tauri window: main, paused, inspect"],"breakpoints":0,"thread":"app· 91 threads▾","focus":{"element":"BUTTON h-7 rounded px-2 flex items-center gap-1.5 hover:bg-zinc-800","window":true},"stack":"CALL STACK | g_source_refg_source_ref:11 | ___lldb_unnamed_symbol_5f4c0___lldb_unnamed_symbol_5f4c0:57 | ___lldb_unnamed_symbol_64fd0___lldb_unnamed_symbol_64fd0:61 | ___lldb_unnamed_symbol_6a850___lldb_unnamed_symbol_6a850:159 | g_main_context_iterationg_main_context_iteration:17 | gtk_main_iteration_dogtk_main_iteration_do:11 | gtk::auto::functions::main_iteration_dofunctions.rs:392 | <tao::platform_impl::platform::event_loop::EventLoop<tauri_runtime_wry::Message<tauri::EventLoopMessage>>>::ru","output":" connected; waiting for native execution or a reported breakpoint stop…\nMESA-EGL: warning: DRI3 error: Could not get DRI3 device\nMESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering\nDebugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:42367).\nDebugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:42367).\nNative execution observed. Application readiness is separate from debugger startup.\n"}
+# reload 16: 20 s later: {"at":"paused tally.ts:4 exception","windows":["Tauri window: side, paused, inspect","Tauri window: main, paused, inspect"],"breakpoints":0,"thread":"app· 91 threads▾","focus":{"element":"BUTTON h-7 rounded px-2 flex items-center gap-1.5 hover:bg-zinc-800","window":true}}
+# reload 16: after F5: {"at":"paused exception","windows":["Tauri window: side, paused, inspect","Tauri window: main, paused, inspect"],"breakpoints":0,"thread":"app· 91 threads▾","focus":{"element":"BUTTON h-7 rounded px-2 flex items-center gap-1.5 hover:bg-zinc-800","window":true}}
+# reload TOTAL: {"counted":16,"shown":15,"moved":15,"otherStoppedLast":16,"viewedMain":16}
+# after Stop: nothing left (195 ms), session: terminated
+✔ two: the viewed window reloads, 40 rounds (174815.062539ms)
+﹣ two: the viewed window continues, 40 rounds (0.17901ms) # SKIP
+﹣ two: the viewed window closes, round 1 (0.03632ms) # SKIP
+﹣ two: the viewed window closes, round 2 (0.035011ms) # SKIP
+﹣ two: the viewed window closes, round 3 (0.02125ms) # SKIP
+﹣ two: the viewed window closes, round 4 (0.01752ms) # SKIP
+﹣ two: the viewed window closes, round 5 (0.02435ms) # SKIP
+﹣ two: the viewed window closes, round 6 (0.05185ms) # SKIP
+﹣ two: the viewed window closes, round 7 (0.04676ms) # SKIP
+﹣ two: the viewed window closes, round 8 (0.03143ms) # SKIP
+﹣ two: the viewed window closes, round 9 (0.03109ms) # SKIP
+﹣ two: the viewed window closes, round 10 (0.019051ms) # SKIP
+﹣ two: the viewed window closes, round 11 (0.01194ms) # SKIP
+﹣ two: the viewed window closes, round 12 (0.01526ms) # SKIP
+﹣ two: the viewed window closes, round 13 (0.01273ms) # SKIP
+﹣ two: the viewed window closes, round 14 (0.01201ms) # SKIP
+﹣ two: the viewed window closes, round 15 (0.01526ms) # SKIP
+﹣ two: the viewed window closes, round 16 (0.01872ms) # SKIP
+﹣ two: the viewed window closes, round 17 (0.01595ms) # SKIP
+﹣ two: the viewed window closes, round 18 (0.07541ms) # SKIP
+﹣ two: the viewed window closes, round 19 (0.02581ms) # SKIP
+﹣ two: the viewed window closes, round 20 (0.01437ms) # SKIP
+﹣ two: the viewed window closes, round 21 (0.01376ms) # SKIP
+﹣ two: the viewed window closes, round 22 (0.01597ms) # SKIP
+﹣ two: the viewed window closes, round 23 (0.01715ms) # SKIP
+﹣ two: the viewed window closes, round 24 (0.01159ms) # SKIP
+﹣ two: the viewed window closes, round 25 (0.011091ms) # SKIP
+﹣ two: the viewed window closes, round 26 (0.01209ms) # SKIP
+﹣ two: the viewed window closes, round 27 (0.01028ms) # SKIP
+﹣ two: the viewed window closes, round 28 (0.01144ms) # SKIP
+﹣ two: the viewed window closes, round 29 (0.01062ms) # SKIP
+﹣ two: the viewed window closes, round 30 (0.01197ms) # SKIP
+﹣ two: the viewed window closes, round 31 (0.01183ms) # SKIP
+﹣ two: the viewed window closes, round 32 (0.02041ms) # SKIP
+﹣ two: the viewed window closes, round 33 (0.01069ms) # SKIP
+﹣ two: the viewed window closes, round 34 (0.01038ms) # SKIP
+﹣ two: the viewed window closes, round 35 (0.01844ms) # SKIP
+﹣ two: the viewed window closes, round 36 (0.0146ms) # SKIP
+﹣ two: the viewed window closes, round 37 (0.02406ms) # SKIP
+﹣ two: the viewed window closes, round 38 (0.01668ms) # SKIP
+﹣ two: the viewed window closes, round 39 (0.01402ms) # SKIP
+﹣ two: the viewed window closes, round 40 (0.01159ms) # SKIP
+﹣ churn: breakpoints added and removed while the window starts, loads and reloads (0.01074ms) # SKIP
+ℹ tests 43
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 42
+ℹ todo 0
+ℹ duration_ms 174871.628653
