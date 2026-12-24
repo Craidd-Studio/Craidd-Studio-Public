@@ -1,0 +1,26 @@
+# useSolution: {"header":"357 edits in 69 files","listed":69,"open":["src/App.tsx","src/store/solutionStore.ts"],"changed":69,"listMatches":true,"onlyTheName":true,"errorsBefore":"none","errorsAfter":"none","leftovers":0}
+# useSolution revert: (panel gone)
+# useSolution after revert and save: {"differs":[],"gitStatus":"clean"}
+# EditorTab type: {"header":"10 edits in 3 files","listed":3,"open":["src/store/solutionStore.ts","src/types/project.ts"],"changed":3,"listMatches":true,"onlyTheName":true,"errorsBefore":"none","errorsAfter":"none","leftovers":0}
+# EditorTab type revert: (panel gone)
+# EditorTab type after revert and save: {"differs":[],"gitStatus":"clean"}
+# isFileTab: {"header":"78 edits in 17 files","listed":17,"open":["src/store/solutionStore.ts","src/types/project.ts"],"changed":17,"listMatches":true,"onlyTheName":true,"errorsBefore":"none","errorsAfter":"none","leftovers":0}
+# isFileTab revert: (panel gone)
+# isFileTab after revert and save: {"differs":[],"gitStatus":"clean"}
+# fileId property: {"header":"119 edits in 29 files","listed":29,"open":["src/App.tsx","src/store/solutionStore.ts","src/types/project.ts"],"changed":29,"listMatches":true,"onlyTheName":true,"errorsBefore":"none","errorsAfter":"../craidd-copy/src/lib/editorRouting.ts(8,17): error TS2322: Type 'FileEditorTab[]' is not assignable to type 'TabLike[]'.\n  Property 'fileId' is missing in type 'FileEditorTab' but required in type 'TabLike'.\n../craidd-copy/src/lib/lsp/bridge.ts(287,37): error TS2345: Argument of type 'FileEditorTab[]' is not assignable to parameter of type '{ fileId: string; readOnly?: boolean | undefined; }[]'.\n  Property 'fileId' is missing in type 'FileEditorTab' but required in type '{ fileId: string; readOnly?: boolean | undefined; }'.\n../craidd-copy/src/lib/lsp/bridge.ts(795,34): error TS2345: Argument","leftovers":0}
+# fileId property revert: (panel gone)
+# fileId property after revert and save: {"differs":[],"gitStatus":"clean"}
+# providerAvailable, which Node tests import: {"header":"14 edits in 2 files","listed":2,"open":["src/lib/lsp/providers.ts"],"changed":2,"listMatches":true,"onlyTheName":true,"errorsBefore":"none","errorsAfter":"none","leftovers":0}
+# Node tests while renamed: pass
+# uses of the old name left: ["tests/lspProviderCaps.test.mjs","tests/lspRename.test.mjs","tests/lspStage2Clangd.test.mjs"]
+# providerAvailable, which Node tests import revert: (panel gone)
+# providerAvailable, which Node tests import after revert and save: {"differs":[],"gitStatus":"clean"}
+✔ Craidd's own source (104691.117289ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 105158.030155

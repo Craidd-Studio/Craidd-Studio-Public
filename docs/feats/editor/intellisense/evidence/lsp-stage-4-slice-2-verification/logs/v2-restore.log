@@ -1,0 +1,16 @@
+# editor shows before checkout: export function zone(size: number) { return size; }
+# ask 1: {"editor":"export function area(size: number) { return size; }","answer":"Rename zone src/a.ts has changed since the language server read it. Wait a moment and try again. Cancel Show changes"}
+# ask 2: {"editor":"export function area(size: number) { return size; }","answer":"Rename area 5 edits in 3 files. Nothing has been changed yet. src/a.ts 2 src/b.ts 2 src/m.ts open 1 1 open file will be edited but not saved. 2 other files will be written to disk. Files outside every loaded TypeScript project are not searched. Cancel Rename"}
+✔ no reopen, after a rename (48903.689244ms)
+# editor shows before checkout: export function area(size: number) { return size; }
+# ask 1: {"editor":"export function area(size: number) { return size; }","answer":"Rename area 5 edits in 3 files. Nothing has been changed yet. src/a.ts 2 src/b.ts 2 src/m.ts open 1 1 open file will be edited but not saved. 2 other files will be written to disk. Files outside every loaded TypeScript project are not searched. Cancel Rename"}
+# ask 2: {"editor":"export function area(size: number) { return size; }","answer":"Rename area 5 edits in 3 files. Nothing has been changed yet. src/a.ts 2 src/b.ts 2 src/m.ts open 1 1 open file will be edited but not saved. 2 other files will be written to disk. Files outside every loaded TypeScript project are not searched. Cancel Rename"}
+✔ no reopen, CONTROL after outside writes (47016.684414ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 95962.191491

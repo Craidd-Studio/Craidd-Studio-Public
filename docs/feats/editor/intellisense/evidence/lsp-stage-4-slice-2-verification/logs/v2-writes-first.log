@@ -1,0 +1,88 @@
+# listed file deleted (0 ms): {"applied":false,"said":"Rename area /tmp/cui-v-5KsR3v/src/u2.ts cannot be read: No such file or directory (os error 2) Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file deleted (2000 ms): {"applied":false,"said":"Rename area The project changed while you were looking. Nothing was renamed. This is the new list. 3 edits in 2 files. Nothing has been changed yet. src/m.ts open 1 src/sub/u1.ts 2 1 open file will be edited but not saved. 1 other file will be written to disk. Files outside every loaded TypeScript project are not searched. Cancel Rename","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file made read-only (0 ms): {"applied":false,"said":"Rename area /tmp/cui-v-5KsR3v/src/u2.ts is read-only Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file made read-only (2000 ms): {"applied":false,"said":"Rename area /tmp/cui-v-5KsR3v/src/u2.ts is read-only Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file's folder made unwritable (0 ms): {"applied":false,"said":"Rename area /tmp/cui-v-5KsR3v/src/sub/u1.ts is read-only Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file's folder made unwritable (2000 ms): {"applied":false,"said":"Rename area /tmp/cui-v-5KsR3v/src/sub/u1.ts is read-only Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file's text changed (0 ms): {"applied":false,"said":"Rename area src/u2.ts has changed since the language server read it. Wait a moment and try again. Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file's text changed (2000 ms): {"applied":false,"said":"Rename area The project changed while you were looking. Nothing was renamed. This is the new list. 5 edits in 3 files. Nothing has been changed yet. src/m.ts open 1 src/sub/u1.ts 2 src/u2.ts 2 1 open file will be edited but not saved. 2 other files will be written to disk. Files outside every loaded TypeScript project are not searched. Cancel Rename","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# open file changed on disk (0 ms): {"applied":false,"said":"Rename area The project changed while you were looking. Nothing was renamed. This is the new list. 5 edits in 3 files. Nothing has been changed yet. src/m.ts open 1 src/sub/u1.ts 2 src/u2.ts 2 1 open file will be edited but not saved. 2 other files will be written to disk. Files outside every loaded TypeScript project are not searched. Cancel Rename","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+✖ disk changes between the list and Rename, pressed at once and two seconds later (79357.408871ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-OF1Q2I/src/z/f000.ts could not be written: Permission denied (os error 13). Every file was put back as it was. Cancel Show changes
+# files: {"old":1200,"renamed":0,"other":[]}
+# leftovers: 600
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: a later folder made unwritable after the first file was replaced (9159.627747ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-1qJISL/src/z/f599.ts could not be written: it has just changed. Every file was put back as it was. Cancel Show changes
+# files: {"old":1199,"renamed":0,"other":["src/z/f599.ts"]}
+# leftovers: 0
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: a later file changed after the first file was replaced (9127.045334ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-cvGdc8/src/z/f599.ts has changed. No file was written. Cancel Show changes
+# files: {"old":1199,"renamed":0,"other":["src/z/f599.ts"]}
+# leftovers: 0
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: a file changed while new contents were being prepared (9011.491397ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-HVlUnU/src/z/f000.ts cannot be written: Permission denied (os error 13). No file was changed. Cancel Show changes
+# files: {"old":1200,"renamed":0,"other":[]}
+# leftovers: 0
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: a folder made unwritable while new contents were being prepared (9083.82499ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-LRBFRo/src/z/f599.ts could not be written: it has just changed. These could not be put back and need checking: /tmp/cui-v-LRBFRo/src/a/f000.ts Cancel Show changes
+# files: {"old":1198,"renamed":0,"other":["src/a/f000.ts","src/z/f599.ts"]}
+# leftovers: 0
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: a replaced file and a later one both changed (9078.330405ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-pzROU0/src/a/f015.ts could not be written: Permission denied (os error 13). These could not be put back and need checking: /tmp/cui-v-pzROU0/src/a/f000.ts, /tmp/cui-v-pzROU0/src/a/f001.ts, /tmp/cui-v-pzROU0/src/a/f002.ts, /tmp/cui-v-pzROU0/src/a/f003.ts, /tmp/cui-v-pzROU0/src/a/f004.ts, /tmp/cui-v-pzROU0/src/a/f005.ts, /tmp/cui-v-pzROU0/src/a/f006.ts, /tmp/cui-v-pzROU0/src/a/f007.ts, /tmp/cui-v-pzROU0/src/a/f008.ts, /tmp/cui-v-pzROU0/src/a/f009.ts, /tmp/cui-v-pzROU0/src/a/f010.ts, /tmp/cui-v-pzROU0/src/a/f011.ts, /tmp/cui-v-pzROU0/src/a/f012.ts, /tmp/cui-v-pzROU0/src/a/f013.ts, /tmp/cui-v-pzROU0/src/a/f014.ts Cancel Show changes
+# files: {"old":1184,"renamed":15,"other":["src/z/f599.ts"]}
+# leftovers: 585
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: the folder of replaced files made unwritable and a later file changed (9105.531518ms)
+# after rename: {"old":0,"renamed":1200,"other":[]}
+# fault: fired
+# said: Renamed area to zone: 2401 edits in 1201 files. 1 open file not saved yet. Undo works in each one separately. 1200 files written to disk. Undo does not cover them; Revert does. /tmp/cui-v-OW6kr4/src/z/f000.ts could not be written: Permission denied (os error 13). Every file was put back as it was. Revert rename Dismiss
+# files: {"old":0,"renamed":1200,"other":[]}
+# leftovers: 600
+# open tab: {"tabs":["m.ts [Unsaved changes] *"],"text":"export function zone(size: number) { return size; }\n"}
+# second try says: (panel gone)
+# files after second try: {"old":1200,"renamed":0,"other":[]}
+✔ Revert that fails partway (9512.605425ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 7
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 143484.75915
+
+✖ failing tests:
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/writes.test.mjs:26:1
+✖ disk changes between the list and Rename, pressed at once and two seconds later (79357.408871ms)
+  Error: Timed out: rename answer for zone. Last: {"done":false,"value":""}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lib/harness.mjs:141:13)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/writes.test.mjs:35:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)

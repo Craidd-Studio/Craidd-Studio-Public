@@ -1,0 +1,20 @@
+# said: Renamed area to zone: 7 edits in 4 files.
+# lf2 first order: ["lf2.ts","lf.ts","crlf.ts"]
+# lf2 first after: {"lf.ts":"has mark","crlf.ts":"has mark","lf2.ts":"NO MARK"}
+✔ rename and save, lf2 first (15644.871644ms)
+# said: Renamed area to zone: 7 edits in 4 files.
+# crlf first order: ["crlf.ts","lf.ts","lf2.ts"]
+# crlf first after: {"lf.ts":"has mark","crlf.ts":"NO MARK","lf2.ts":"has mark"}
+✔ rename and save, crlf first (15766.978869ms)
+# said: Renamed area to zone: 7 edits in 4 files.
+# m.ts first order: ["m.ts","lf.ts","lf2.ts","crlf.ts"]
+# m.ts first after: {"lf.ts":"has mark","crlf.ts":"has mark","lf2.ts":"has mark"}
+✔ rename and save, m.ts first (16583.91129ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 48033.562405

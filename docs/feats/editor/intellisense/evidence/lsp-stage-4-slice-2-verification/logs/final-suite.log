@@ -1,0 +1,53 @@
+✔ TypeScript 7: the five features in one.ts and two.tsx, from one source (14322.28644ms)
+✔ TypeScript 7: the five features in three.js and four.jsx, from one source (14316.190249ms)
+✔ quick fixes stay in the file and undo in one step; a fix for another file is not offered (S4-7b) (13108.950116ms)
+✔ without a usable server Monaco answers and the chip says what is missing; a crash falls back and Restart recovers (S4-6) (9301.927265ms)
+✔ a TypeScript that is too old is named, with what to do, and Monaco still helps (S4-1, S4-6) (6961.687375ms)
+✔ an auto-import adds its import with the name, undone in one step; missing packages are provisional until installed (6599.597051ms)
+✔ two windows on one solution share no server, and closing one leaves the other working (V-T2, V-T4) (12423.404494ms)
+✔ a file changed while its window was hidden: the server has the text on screen (19062.493188ms)
+✔ a file open before hiding and not clicked since follows the disk (23255.238671ms)
+✔ a quick fix after hiding and showing lands in the class, not in the lines above (22919.134939ms)
+✔ Rust: a file changed while its window was hidden (19527.042349ms)
+✔ C++: a file changed while its window was hidden (14864.174015ms)
+✔ rename: checked name, list first, open files in the editor and the rest on disk, Undo and Revert (S4-7c) (14774.288883ms)
+✔ rename: a write that fails puts everything back, and a change behind the list is shown before anything is written (6741.0469ms)
+✔ rename: refused by name when a file is read-only, unsaved in another window or outside; a hidden window starts afresh (36737.001815ms)
+✔ rename: without a server it says why; Rust and C++ have none (17112.097148ms)
+﹣ rename across a real project, with a type check before and after (0.131631ms) # set CRAIDD_TS_RENAME to a disposable .cln
+▶ a tsc inside the solution is never run, and one outside is still found (S4-4)
+  ✔ only inside: refused with the reason (4412.44249ms)
+  ✔ found before the solution opened, then not used (5438.071104ms)
+✔ a tsc inside the solution is never run, and one outside is still found (S4-4) (9853.09982ms)
+✔ baseUrl is explained before the project's TypeScript is installed, and again after (5107.758934ms)
+✔ a missing `reference types` package is an error only from a server (8191.494634ms)
+# Git switch shown after 716 ms
+✔ a Git switch in Craidd's own terminal reaches the server while the window keeps focus (V-T4) (7316.857458ms)
+✔ a project over the folder limit says so and checks after a terminal command (V-T4) (7927.20497ms)
+# Rust and C++ servers stopped after 118 ms
+✔ Rust and C++ still work beside it, and stop cleanly (V-T5) (18159.669439ms)
+﹣ a real project: time to the first result and memory (V-T1) (0.13031ms) # set CRAIDD_TS_PROJECT
+﹣ Ctrl+Shift+V pastes the clipboard (0.468252ms) # needs tests/ui/headless-desktop.sh
+﹣ middle click pastes the PRIMARY selection (0.084001ms) # needs tests/ui/headless-desktop.sh
+✖ interactive Linux terminal (12329.2295ms)
+✔ terminal host reaps jobs on close and survives shell crashes (4574.39375ms)
+✔ explorer terminal, Unicode, ANSI, job control and hidden panel (3737.022884ms)
+✔ terminal theme, prompt and controls preserve the shell (3122.05072ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 27
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 4
+ℹ todo 0
+ℹ duration_ms 332467.346783
+
+✖ failing tests:
+
+test at tests/ui/terminal.test.mjs:14:1
+✖ interactive Linux terminal (12329.2295ms)
+  Error: Timed out: /true/. Last: {"done":false,"value":"nt up to mount point /)\nStopping at filesystem boundary (GIT_DIS\nCOVERY_ACROSS_FILESYSTEM not set).\nCSharpConsole$  "}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lib/harness.mjs:141:13)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/terminal.test.mjs:41:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)

@@ -1,0 +1,14 @@
+# chip: language server unavailable · limited to open files
+# F2 says: Rename is not available |  | Renaming needs the TypeScript language server, to find every use in the project. TypeScript 7 or later was not found. Install it with "npm install -g typescript" and press Rescan in File → Preferences → Toolchain, or choose its tsc there. |  | Close
+✔ no TypeScript 7 installed (8170.817314ms)
+# answer: Rename area |  |  | /tmp/cui-v-kinBLb/dist/u.ts is in dist, which holds installed or generated files |  | Cancel | Show changes
+# disk: []
+✔ a use inside a generated folder (7579.928935ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15794.517396
