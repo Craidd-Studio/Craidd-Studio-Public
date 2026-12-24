@@ -1,0 +1,30 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.717781ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.09451ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.0654ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.056621ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.06695ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.0587ms) # SKIP
+﹣ linked: two Craidd windows on the same app (0.07334ms) # SKIP
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.06818ms) # SKIP
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.07026ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.13993ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (0.07406ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.078651ms) # SKIP
+﹣ order1: both paused, Rust continues first (0.03992ms) # SKIP
+# running: app: {"pid":2821663,"state":"S","ppid":2821638,"parent":"/usr/bin/lldb-server gdbserver --native-regs --setsid --fd=1","tracer":"2821638","cmd":"/tmp/claude-1000/s/450038227313/scratchpad/target/debug/app "}
+# running: debugger processes: {"dap":[2821586],"server":[2821638]}
+# running: 8 s after: {"session":"terminated","app":{"pid":2821663,"state":"S","ppid":4500,"parent":"/usr/lib/systemd/systemd --user ","tracer":"0","cmd":"/tmp/claude-1000/s/450038227313/scratchpad/target/debug/app "},"listening":[{"address":"127.0.0.1:39461","pid":2821663},{"address":"127.0.0.1:45499","pid":2821663}],"output":"ure your X server supports DRI3 to get accelerated rendering | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:45499). | Native execution observed. Application readiness is separate from debugger startup. | Debugger transport failed: Broken pipe (os error 32) | "}
+# running: the orphan's port answers: ["/socket/1/1/WebPage"]
+# paused in the window: app: {"pid":2824231,"state":"S","ppid":2824212,"parent":"/usr/bin/lldb-server gdbserver --native-regs --setsid --fd=1","tracer":"2824212","cmd":"/tmp/claude-1000/s/450038227313/scratchpad/target/debug/app "}
+# paused in the window: debugger processes: {"dap":[2824171],"server":[2824212]}
+# paused in the window: 8 s after: {"session":"terminated","app":{"pid":2824231,"state":"S","ppid":4500,"parent":"/usr/lib/systemd/systemd --user ","tracer":"0","cmd":"/tmp/claude-1000/s/450038227313/scratchpad/target/debug/app "},"listening":[{"address":"127.0.0.1:42689","pid":2824231},{"address":"127.0.0.1:42715","pid":2824231}],"output":"s TypeScript too, through a port only this computer can reach (127.0.0.1:42689). | Reloading the window once, so breakpoints in code that runs as it loads can stop. | Native execution observed. Application readiness is separate from debugger startup. | Debugger transport failed: Broken pipe (os error 32) | "}
+# paused in the window: the orphan's port answers: ["/socket/1/1/WebPage"]
+✔ lldbdies: lldb-dap is killed under the app (30278.130502ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 13
+ℹ todo 0
+ℹ duration_ms 30331.957349

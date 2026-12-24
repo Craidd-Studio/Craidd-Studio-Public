@@ -1,0 +1,31 @@
+# load stop: {"at":"paused main.tsx:5 breakpoint","stack":"CALL STACK | module codemain.tsx:5"}
+# condition stop: {"stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15","variables":"VARIABLES | value | 2 | total | 3 | ▸ | values | Array [1, 2, 3] | factor | 3"}
+# watch: WATCH | total + ':' + value + ':' + factor + ':' + values.length | "3:2:3:3" | × | 
+# hover: total : number | 3
+# threads while window paused: ["Tauri window, ID 1125899906842625, paused ran for 2.7s, inspect","app, ID 2726174, unknown observed for 9.0s, pause to inspect"]
+# step out: paused main.tsx:11 step
+# step over: paused main.tsx:12 step
+# step over again: running
+# window step called Rust: {"at":"paused lib.rs:8 breakpoint","stack":"CALL STACK | app_lib::echolib.rs:8 | app_lib::run::{closure#1}::{closure#0}lib.rs:6 | app_lib::run::{closure#1}lib.rs:6 | <alloc::boxed::Box<dyn core::ops::function::Fn<(tauri::ipc::Invoke,), Output =","variables":"VARIABLES | value | 48"}
+# Rust step over: paused lib.rs:8 breakpoint
+# Rust continued, window step finishes: {"at":"paused lib.rs:10 step","variables":"VARIABLES | value | 48"}
+# continue: running
+# Pause button with both running: paused exception
+# continue after pause: running
+# after Stop while running: nothing left (221 ms), session: terminated
+✔ flow: load code, a second file, condition, values, steps, and a step that calls Rust (70755.644616ms)
+﹣ both: Rust stops while the window is paused, continued in either order (0.15534ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.02825ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.01965ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.0184ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.01633ms) # SKIP
+﹣ linked: two Craidd windows on the same app (0.0191ms) # SKIP
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.039911ms) # SKIP
+ℹ tests 8
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 7
+ℹ todo 0
+ℹ duration_ms 70809.850053

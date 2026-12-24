@@ -1,0 +1,27 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.463171ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.06518ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.03911ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.03613ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.04346ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.04834ms) # SKIP
+﹣ linked: two Craidd windows on the same app (0.04838ms) # SKIP
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.03278ms) # SKIP
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.046591ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.487951ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (3.222437ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.05681ms) # SKIP
+﹣ order1: both paused, Rust continues first (0.022111ms) # SKIP
+﹣ lldbdies: lldb-dap is killed under the app (0.02811ms) # SKIP
+# app before: {"pid":2829637,"state":"S","ppid":2829618,"parent":"/usr/bin/lldb-server gdbserver --native-regs --setsid --fd=2","tracer":"2829618","cmd":"/tmp/claude-1000/s/450038227313/scratchpad/target/debug/app "}
+# 8 s after: {"session":"terminated","app":{"pid":2829637,"state":"S","ppid":4500,"parent":"/usr/lib/systemd/systemd --user ","tracer":"0","cmd":"/tmp/claude-1000/s/450038227313/scratchpad/target/debug/app "},"listening":[]}
+✔ lldbdies-off: the same with the window switched off, which starts lldb-dap as before this work (18456.231265ms)
+﹣ reload: the app navigates its window while it is paused (0.19782ms) # SKIP
+﹣ closeshown: the app closes the window that is paused and shown (0.02661ms) # SKIP
+ℹ tests 17
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 16
+ℹ todo 0
+ℹ duration_ms 18507.562016

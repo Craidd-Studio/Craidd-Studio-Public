@@ -1,0 +1,41 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+use tauri::Manager;
+
+static PULSE: AtomicU64 = AtomicU64::new(0);
+
+#[tauri::command]
+fn echo(value: i64) -> String {
+    let text = format!("echo {value}");
+    text
+}
+
+fn pulse() {
+    let beat = PULSE.fetch_add(1, Ordering::SeqCst);
+    std::hint::black_box(beat);
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                pulse();
+                // Lets a test end the app, or close a window, from outside.
+                let flags = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+                if flags.join("exit-now").exists() { let _ = std::fs::remove_file(flags.join("exit-now")); handle.exit(7); }
+                if flags.join("close-side").exists() {
+                    let _ = std::fs::remove_file(flags.join("close-side"));
+                    if let Some(window) = handle.get_webview_window("side") { let _ = window.destroy(); }
+                }
+                if flags.join("reload").exists() {
+                    let _ = std::fs::remove_file(flags.join("reload"));
+                    if let Some(mut window) = handle.get_webview_window("main") { if let Ok(url) = window.url() { let _ = window.navigate(url); } }
+                }
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![echo])
+        .run(tauri::generate_context!())
+        .expect("error while running the application");
+}

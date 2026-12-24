@@ -1,0 +1,41 @@
+# condition stop stack: CALL STACK | addstore.ts:6 | (anonymous)app.ts:7 | runnode:internal/modules/esm/module_job:561
+# condition stop variables: VARIABLES | ▸ | line | {sku: "b-2", units: 7} | ▸ | this | Basket | ▸ | Basket | class Basket { | ▸ | later | async function later(value ) {
+# watch map: WATCH | line.sku + ':' + this.lines.length | "b-2:1" | × | 
+# step out of add: {"reason":"step","where":"app.ts:6","status":"paused"}
+# step over await: VARIABLES | units | 12 | tripled | 36 | ▸ | basket | Basket {lines: Array(3)} | ▸ | Basket | class Basket { | ▸ | later | async function later(value ) {
+# hover: units : number | 12
+# end: {"reason":null,"where":null,"status":"terminated"}
+# output: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node src/app.ts | Starting the program with Node… | units 12 tripled 36 | to stderr none | The program exited with code 3. | 
+✔ ts: run directly, a second module, steps across await, condition, values, output, exit code (9307.079641ms)
+﹣ compiled: tsc with source maps, stops in .ts; a source newer than its build is said (0.166441ms) # SKIP
+﹣ js: plain JavaScript, and another real Node named in the command (0.03463ms) # SKIP
+﹣ crash: sync (0.02286ms) # SKIP
+﹣ crash: rejection (0.03428ms) # SKIP
+﹣ crash: esmtop (0.02152ms) # SKIP
+﹣ crash: syntax (0.01929ms) # SKIP
+﹣ crash: nofile (0.01952ms) # SKIP
+# listening before Debug: [{"address":"127.0.0.1:37681","pid":2702281},{"address":"127.0.0.1:43905","pid":2702274},{"address":"127.0.0.1:45645","pid":2702275}]
+# ports: {"program":["127.0.0.1:37077"],"all":[{"address":"127.0.0.1:37681","pid":2702281},{"address":"127.0.0.1:37077","pid":2702812},{"address":"127.0.0.1:43905","pid":2702274},{"address":"127.0.0.1:45645","pid":2702275}]}
+# json/list: 404 
+# browser: RESULT fetch refused ; / refused ; /json refused
+# handshake no id: HTTP/1.0 400 Bad Request
+# forged host: 404
+# still debugging: {"reason":null,"where":null,"status":"running"}
+# after Stop while running: {"listening":[],"connects":false}
+# after Stop while paused: {"listening":[],"connects":false}
+# after four quick F5 / Shift+F5: {"session":{"reason":null,"where":null,"status":"terminated"},"programs":[]}
+# after program killed: {"listening":[],"connects":false}
+# after adapter killed: {"listening":[],"connects":false}
+# after IDE window closed: {"listening":[],"connects":false}
+# after Craidd killed: {"listening":[],"alive":false}
+✔ port: address, browser, forged origin and host, and closed after every kind of end (16685.228696ms)
+﹣ linked: two windows, different programs, Stop and breakpoints stay their own (0.18767ms) # SKIP
+﹣ nonode: missing, too old, not a Node (0.03301ms) # SKIP
+ℹ tests 11
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 9
+ℹ todo 0
+ℹ duration_ms 41588.588801

@@ -1,0 +1,36 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.475761ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.0646ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.04112ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.04436ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.04516ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.04966ms) # SKIP
+﹣ linked: two Craidd windows on the same app (0.05191ms) # SKIP
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.03459ms) # SKIP
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.073701ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.10982ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (0.0531ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.02895ms) # SKIP
+﹣ order1: both paused, Rust continues first (0.02888ms) # SKIP
+﹣ lldbdies: lldb-dap is killed under the app (0.02164ms) # SKIP
+﹣ lldbdies-off: the same with the window switched off, which starts lldb-dap as before this work (0.017491ms) # SKIP
+﹣ reload: the app navigates its window while it is paused (0.03369ms) # SKIP
+﹣ closeshown: the app closes the window that is paused and shown (0.02377ms) # SKIP
+# picked: <button type="button" class="w-full px-3 py-1.5 text-left text-zinc-200 hover:bg
+# release profile: app: /tmp/claude-1000/s/450038227313/scratchpad/target/release/app 
+# release profile: inspector variable: ["WEBKIT_INSPECTOR_SERVER=127.0.0.1:48587"]
+# release profile: listening: []
+# release profile: session: {"at":"running","toolbar":"Profile | release | ▾ | ▶","output":"    Finished `release` profile [optimized] target(s) in 10.48s / Executable binary set to '/tmp/claude-1000/s/450038227313/scratchpad/target/release/app' (x86_64-pc-linux-gnu)."}
+✔ release: Debug with the release profile (21410.554387ms)
+# release in the command: app: /tmp/claude-1000/s/450038227313/scratchpad/target/release/app 
+# release in the command: inspector variable: ["WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:36667","WEBKIT_INSPECTOR_SERVER=127.0.0.1:45071"]
+# release in the command: listening: [{"address":"127.0.0.1:36667","pid":2895818},{"address":"127.0.0.1:37279","pid":2895818}]
+# release in the command: session: {"at":"running","toolbar":"Profile | debug | ▾ | ▶ | ⏹","output":"    Finished `release` profile [optimized] target(s) in 10.52s / Executable binary set to '/tmp/claude-1000/s/450038227313/scratchpad/target/release/app' (x86_64-pc-linux-gnu). / Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:36667)."}
+✔ release: Debug with the release in the command (20555.624103ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 17
+ℹ todo 0
+ℹ duration_ms 42014.532724
