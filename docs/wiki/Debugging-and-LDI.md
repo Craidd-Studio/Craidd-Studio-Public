@@ -57,6 +57,13 @@ does not report assertions turned off through `RUSTFLAGS`, so such a build still
 opens the port. To debug Rust alone and open no port, set
 `CRAIDD_DEBUG_WINDOW=0` in the build profile's environment.
 
+WebKit pauses its threads with a signal when it collects garbage. So that LLDB does
+not stop there, Debug on a Tauri project has WebKit use signal 63 in place of
+`SIGUSR1`. If you attach to a running app, or debug another program that uses
+WebKitGTK, it can still stop on `SIGUSR1`. Continue goes on. For a program you start,
+`JSC_SIGNAL_FOR_GC=63` in the build profile's environment avoids it.
+WebKit then prints "invalid option" for that setting, and follows it all the same.
+
 ## Threads
 
 The Threads control selects an inspection/step target. It does not guarantee

@@ -988,6 +988,27 @@ const TAURI_ADAPTER: &str = include_str!("tauri_debug_adapter.mjs");
 const SHARED_ADAPTER: &str = include_str!("debug_adapter_shared.mjs");
 /// Set to 0 in Craidd's or the build profile's environment to debug Rust alone, with no inspector port.
 const WINDOW_SWITCH: &str = "CRAIDD_DEBUG_WINDOW";
+/// WebKit's garbage collector runs in a Tauri app's own process and sends its threads a signal to
+/// hold them still. That is SIGUSR1 unless this names another, and LLDB stops on SIGUSR1.
+const COLLECTOR_SIGNAL: &str = "JSC_SIGNAL_FOR_GC";
+
+/// Give the collector a real-time signal, which LLDB passes on without stopping. SIGUSR1 is left to
+/// the program, and still stops it. The last but one, since programs count from either end.
+fn separate_collector_signal(language: &str, cwd: &Path, env: &mut BTreeMap<String, String>) {
+    if language != "rust" || std::env::var_os(COLLECTOR_SIGNAL).is_some() || !super::tauri_dev::is_tauri_backend(cwd) { return; }
+    env.entry(COLLECTOR_SIGNAL.into()).or_insert_with(|| (libc::SIGRTMAX() - 1).to_string());
+}
+
+/// WebKit obeys that setting, but another part of it takes every `JSC_` variable for an option and
+/// prints an error. The line would look like a fault in the user's program.
+fn without_collector_complaint(text: &str) -> Option<String> {
+    let complaint = |line: &str| line.trim_end().strip_prefix("ERROR: invalid option: ")
+        .and_then(|option| option.strip_prefix(COLLECTOR_SIGNAL)).is_some_and(|rest| rest.starts_with('='));
+    if !text.contains(COLLECTOR_SIGNAL) { return Some(text.into()); }
+    let kept: String = text.split_inclusive('\n').filter(|line| !complaint(line)).collect();
+    (!kept.is_empty()).then_some(kept)
+}
+
 fn window_switched_off(env: &BTreeMap<String, String>) -> bool {
     env.get(WINDOW_SWITCH).cloned().or_else(|| std::env::var(WINDOW_SWITCH).ok()).is_some_and(|value| value == "0")
 }
@@ -1395,6 +1416,7 @@ fn start_prepared(
 ) -> Result<(), String> {
     if let Some(target)=&attached { super::processes::verify(target)?; }
     if attached.is_none() {
+        separate_collector_signal(language, &cwd, &mut env);
         match super::profiling::ensure_bridge(&app) {
             Ok(path)=>{env.insert("CRAIDD_PROFILE_SOCKET".into(),path);},
             Err(error)=>emit(&app,&label,json!({"status":"output","text":format!("Gold source provider unavailable: {error}. Debugging can continue without it.")})),
@@ -1590,6 +1612,8 @@ fn start_prepared(
         // A private driver stop after native return must not be presented as
         // user source. Defer B's pause until its frame is verified.
         let mut pending_native_stop: Option<(u64, Value)> = None;
+        // LLDB calls every signal an "exception"; this says which one it was.
+        let mut stop_detail = Value::Null;
         let mut hidden_driver_frames: Option<Value> = None;
         // What LLDB started for this session. LLDB ends it on Stop, but not when LLDB itself dies.
         let mut program: Option<super::processes::ProcessIdentity> = None;
@@ -1702,6 +1726,7 @@ fn start_prepared(
                         session.exclusive_step_in_flight.store(false, Ordering::Release);
                         stop_generation += 1;
                         stop_reason = message["body"]["reason"].as_str().unwrap_or("").into();
+                        stop_detail = if uses_lldb(language) && stop_reason == "exception" { message["body"]["description"].clone() } else { Value::Null };
                         super::native_debug::stopping(&app_reader, &label_reader, pgid, stop_generation);
                         let thread_id = message["body"]["threadId"].as_i64().unwrap_or(0);
                         super::ldi::on_stop(&app_reader, &label_reader, pgid, thread_id);
@@ -1725,7 +1750,7 @@ fn start_prepared(
                             pending_native_stop = Some((stop_generation, message["body"]["reason"].clone()));
                         } else {
                             pending_native_stop = None;
-                            emit(&app_reader, &label_reader, json!({"status":"paused", "reason":message["body"]["reason"], "threadId":thread_id}));
+                            emit(&app_reader, &label_reader, json!({"status":"paused", "reason":message["body"]["reason"], "detail":stop_detail, "threadId":thread_id}));
                         }
                         hidden_driver_frames = None;
                         if thread_id > 0 {
@@ -1794,8 +1819,9 @@ fn start_prepared(
                         super::native_debug::module(&app_reader, &label_reader, pgid, &message["body"]);
                     },
                     "output" => {
-                        if !native_receipt_output(&message["body"]) {
-                            emit(&app_reader, &label_reader, json!({"status":"output", "text":message["body"]["output"]}));
+                        let text = message["body"]["output"].as_str().map_or(Some(Value::Null), |text| without_collector_complaint(text).map(Value::from));
+                        if let Some(text) = text.filter(|_| !native_receipt_output(&message["body"])) {
+                            emit(&app_reader, &label_reader, json!({"status":"output", "text":text}));
                         }
                     }
                     "exited" => {
@@ -2251,7 +2277,7 @@ fn start_prepared(
                                 "threadId":session.thread_id.load(Ordering::Acquire)}));
                         }
                         emit(&app_reader, &label_reader, json!({"status":"paused", "frames":frames,
-                            "nativeRouted":native_routed,
+                            "nativeRouted":native_routed, "detail":stop_detail,
                             "file":first.filter(|frame| debug_frame_has_source(frame))
                                 .and_then(|frame| frame["source"]["path"].as_str()),
                             "line":first.filter(|frame| debug_frame_has_source(frame))
@@ -3251,6 +3277,33 @@ mod tests {
         assert!(!built(Value::Null), "unknown opens nothing");
         assert!(cargo_executable(&line("lib", Value::Null, json!({}))).is_none());
         assert!(cargo_executable(&json!({"reason":"build-finished", "success":true})).is_none());
+    }
+
+    #[test]
+    fn only_a_tauri_apps_garbage_collector_gets_a_signal_of_its_own() {
+        let root = std::env::temp_dir().join(format!("craidd-collector-{}", std::process::id()));
+        let (tauri, plain) = (root.join("app/src-tauri"), root.join("plain"));
+        for folder in [&tauri, &plain] { std::fs::create_dir_all(folder).unwrap(); }
+        std::fs::write(tauri.join("tauri.conf.json"), "{}").unwrap();
+        let given = |language: &str, cwd: &Path, own: Option<&str>| {
+            let mut env: BTreeMap<String, String> = own.map(|value| (COLLECTOR_SIGNAL.to_string(), value.to_string())).into_iter().collect();
+            separate_collector_signal(language, cwd, &mut env);
+            env.remove(COLLECTOR_SIGNAL)
+        };
+        assert_eq!(given("rust", &tauri, None).as_deref(), Some("63"));
+        assert_eq!(given("rust", &tauri, Some("40")).as_deref(), Some("40"), "the user's own choice");
+        assert_eq!(given("rust", &plain, None), None);
+        assert_eq!(given("cpp", &tauri, None), None);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn webkits_complaint_about_the_collectors_signal_is_left_out() {
+        assert_eq!(without_collector_complaint("ERROR: invalid option: JSC_SIGNAL_FOR_GC=63\r\n"), None);
+        assert_eq!(without_collector_complaint("one\nERROR: invalid option: JSC_SIGNAL_FOR_GC=63\ntwo").as_deref(), Some("one\ntwo"));
+        for kept in ["", "ERROR: invalid option: JSC_other=1\n", "my JSC_SIGNAL_FOR_GC=63\n"] {
+            assert_eq!(without_collector_complaint(kept).as_deref(), Some(kept));
+        }
     }
 
     #[test]

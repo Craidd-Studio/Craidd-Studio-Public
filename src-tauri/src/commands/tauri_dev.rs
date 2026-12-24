@@ -67,6 +67,11 @@ pub struct DebugPrerequisite {
     url: String,
 }
 
+/// `cwd` is the Rust half of a Tauri project.
+pub fn is_tauri_backend(cwd: &Path) -> bool {
+    locate_tauri_config(cwd).is_some_and(|(config, _)| config.parent() == Some(cwd))
+}
+
 fn debug_prerequisite(cwd: &Path) -> Result<Option<DebugPrerequisite>, String> {
     let Some((config, root)) = locate_tauri_config(cwd) else { return Ok(None); };
     if config.parent() != Some(cwd) { return Ok(None); }

@@ -19,6 +19,8 @@ interface DebugEvent {
     | "nativeStepRejected" | "nativeHoldsReleased" | "nativeReleaseFailed" | "exclusiveStepRejected" | "exclusiveReleaseResult";
   text?: string;
   reason?: string;
+  /** What LLDB says about an "exception", such as the signal. */
+  detail?: string | null;
   file?: string;
   line?: number;
   frames?: DebugFrame[];
@@ -53,6 +55,7 @@ interface DebugState {
   /** See claimOutput. */
   outputTurn: number;
   reason: string | null;
+  detail: string | null;
   file: string | null;
   line: number | null;
   frames: DebugFrame[];
@@ -108,7 +111,7 @@ export const useDebug = create<DebugState>((set, get) => ({
       const reported=get().modules;set({modules:paths.map(path=>reported.find(m=>m.path===path)??{id:path,path,name:path.split("/").pop(),symbolStatus:"Mapped module · symbols not verified"})});
     } catch(e){set({output:appendOutput(get().output,`Modules: ${String(e)}`)});}
   },
-  status: "idle", output: "", outputTurn: 0, reason: null, file: null, line: null, frames: [], variables: [],
+  status: "idle", output: "", outputTurn: 0, reason: null, detail: null, file: null, line: null, frames: [], variables: [],
   threads: [], completedThreads: [], threadsStale: false, allThreadsStopped: false, threadSessionKey: null, nativeSingleStepSessionKey: null,
   nativeStepTarget: null, nativeStepOutcome: null, nativeReleaseFailed: false, nativeCanRetryRelease: false,
   selectedThreadId: null, selectionEpoch: 0, inspectionError: null,
@@ -335,6 +338,7 @@ export async function listenToDebug(): Promise<() => void> {
     useDebug.setState((state) => ({
       status: message.status as DebugStatus,
       reason: active ? message.nativeRouted ? "Paused in native code · inspect the paired Native window" : message.reason ?? state.reason : null,
+      detail: !active ? null : message.detail === undefined ? state.detail : message.detail,
       file: active ? message.file ?? state.file : null,
       line: active ? message.line ?? state.line : null,
       frames: active ? message.frames ?? state.frames : [],
