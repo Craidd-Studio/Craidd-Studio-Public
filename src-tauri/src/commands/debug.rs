@@ -32,6 +32,9 @@ pub struct DebugRequest {
     pub order: Option<super::build_order::OrderRequest>,
     #[serde(default)]
     pub breakpoints: Vec<Breakpoint>,
+    /// The command's first word. Only `node` uses it: a path there is the Node to debug with.
+    #[serde(default)]
+    pub program: Option<String>,
     #[serde(skip)]
     pub ldi_token: Option<u64>,
 }
@@ -967,7 +970,16 @@ const MISSING_NODE: &str = "Node.js was not found. Debugging TypeScript and Java
 const NODE_ADAPTER: &str = include_str!("node_debug_adapter.mjs");
 /// Passes the adapter without a file on disk or a page of code in process lists.
 const NODE_ADAPTER_VARIABLE: &str = "CRAIDD_NODE_DEBUG_ADAPTER";
-const NODE_ADAPTER_START: &str = "const code = process.env.CRAIDD_NODE_DEBUG_ADAPTER; delete process.env.CRAIDD_NODE_DEBUG_ADAPTER; await import('data:text/javascript,' + encodeURIComponent(code));";
+const SHARED_ADAPTER_VARIABLE: &str = "CRAIDD_NODE_DEBUG_SHARED";
+const NODE_ADAPTER_START: &str = "const at = (name) => { const code = process.env[name]; delete process.env[name]; return code; }, url = (code) => 'data:text/javascript,' + encodeURIComponent(code); \
+    const shared = url(at('CRAIDD_NODE_DEBUG_SHARED')); await import(url(at('CRAIDD_NODE_DEBUG_ADAPTER').replace('./debug_adapter_shared.mjs', () => shared)));";
+/// Stands in front of lldb-dap for a Tauri app, and adds the app's windows to the Rust session.
+const TAURI_ADAPTER: &str = include_str!("tauri_debug_adapter.mjs");
+const SHARED_ADAPTER: &str = include_str!("debug_adapter_shared.mjs");
+/// Set to 0 in Craidd's or the build profile's environment to debug Rust alone, with no inspector port.
+const WINDOW_SWITCH: &str = "CRAIDD_DEBUG_WINDOW";
+/// The Tauri adapter numbers windows from here, above every Linux thread.
+const WINDOW_THREADS: i64 = 1 << 50;
 
 /// `--inspect-wait`, which holds a program until its breakpoints are set, came with Node 22.2.
 fn usable_node(version: &str) -> Result<(), String> {
@@ -979,10 +991,11 @@ fn usable_node(version: &str) -> Result<(), String> {
     }
 }
 
-fn node_command(node: &Path) -> Command {
+fn node_command(node: &Path, adapter: &str) -> Command {
     let mut command = Command::new(node);
     // The user's NODE_OPTIONS are for the program, which gets them with its launch request.
-    command.args(["--input-type=module", "-e", NODE_ADAPTER_START]).env(NODE_ADAPTER_VARIABLE, NODE_ADAPTER).env_remove("NODE_OPTIONS");
+    command.args(["--input-type=module", "-e", NODE_ADAPTER_START]).env(NODE_ADAPTER_VARIABLE, adapter)
+        .env(SHARED_ADAPTER_VARIABLE, SHARED_ADAPTER).env_remove("NODE_OPTIONS");
     command
 }
 
@@ -1260,7 +1273,7 @@ pub async fn start_debug_for_label(app: AppHandle, label: String, request_spec: 
     if app.state::<DebugBuildManager>().0.lock().map_err(|e| e.to_string())?.contains_key(&label) {
         return Err("This IDE window is already building a debug session".into());
     }
-    let DebugRequest { cwd: request_cwd, solution_path, method, profile, command_args, env, order, breakpoints, ldi_token } = request_spec;
+    let DebugRequest { cwd: request_cwd, solution_path, method, profile, command_args, env, order, breakpoints, program, ldi_token } = request_spec;
     let solution_path = PathBuf::from(solution_path).canonicalize().map_err(|e| e.to_string())?
         .to_string_lossy().into_owned();
     let cwd = PathBuf::from(&request_cwd).canonicalize().map_err(|e| e.to_string())?;
@@ -1272,7 +1285,13 @@ pub async fn start_debug_for_label(app: AppHandle, label: String, request_spec: 
         "node" => "typescript",
         _ => return Err(format!("Debugging is not supported for the {method} method")),
     };
-    adapter_path(language)?;
+    // A configuration that names one particular Node is debugged with that one.
+    let named_node = program.filter(|program| method == "node" && program.contains('/')).map(|program| cwd.join(program));
+    match &named_node {
+        Some(node) if !node.is_file() => return Err(format!("The configuration's command names {}, which is not there.", node.display())),
+        Some(_) => {}
+        None => { adapter_path(language)?; }
+    }
     if language == "cpp" { super::native_debug::check_cmake_build(&app, &cwd)?; }
     let native_snapshot = if language == "rust" { Some(super::native_debug::prepare_queries(&app, &label)?) } else { None };
     let (build_args, args) = split_debug_args(&method, command_args);
@@ -1299,7 +1318,7 @@ pub async fn start_debug_for_label(app: AppHandle, label: String, request_spec: 
             "cargo" => executable_from_cargo(&app, &label, &cwd, profile.eq_ignore_ascii_case("release"), &build_args),
             "dotnet" => prepared.map(Ok).unwrap_or_else(|| executable_from_dotnet(&app, &label, &cwd, &profile, &build_args)),
             "cmake" => executable_from_cmake(&app, &label, &cwd, &profile, &build_args),
-            "node" => adapter_path("typescript").and_then(|node| { usable_node(&super::toolchain::version_line(&node)?)?; Ok(node) }),
+            "node" => named_node.map_or_else(|| adapter_path("typescript"), Ok).and_then(|node| { usable_node(&super::toolchain::version_line(&node)?)?; Ok(node) }),
             _ => unreachable!(),
         }
     }).await.map_err(|e| e.to_string())?;
@@ -1324,7 +1343,11 @@ pub async fn start_debug_for_label(app: AppHandle, label: String, request_spec: 
             return Err("Debug build cancelled".into());
         }
         match frontend {
-            Ok(lease) => lease,
+            Ok(mut lease) => {
+                // A release build shows the files built into it, not Vite's, and offers no debugger.
+                if let Some(lease) = lease.as_mut().filter(|_| profile.eq_ignore_ascii_case("release")) { lease.window = None; }
+                lease
+            }
             Err(error) => {
                 emit(&app, &label, json!({"status":"error", "text":error}));
                 return Err(error);
@@ -1365,7 +1388,11 @@ fn start_prepared(
         super::ldi::validate_origin_program(&app, &label, &executable)?;
         super::ldi::configure_origin_launch_env(&app, &label, &executable, &mut env)?;
     }
-    let adapter = match &unity { Some(unity) => unity.adapter.clone(), None => adapter_path(language)? };
+    let adapter = match &unity {
+        Some(unity) => unity.adapter.clone(),
+        None if language == "typescript" => executable.clone(),
+        None => adapter_path(language)?,
+    };
     if language == "csharp" {
         emit(&app, &label, json!({"status":"output",
             "text":format!("C# debugger adapter: {}", adapter.display())}));
@@ -1380,6 +1407,21 @@ fn start_prepared(
         super::native_debug::prepare(&app, &label, &solution_path, &cwd, native_snapshot.unwrap_or_default())?
     } else { vec![] };
     let live_native = !native_bindings.is_empty();
+    let window = match dev_lease.as_ref().and_then(|lease| lease.window.clone()).filter(|_| language == "rust") {
+        None => None,
+        Some(_) if env.get(WINDOW_SWITCH).cloned().or_else(|| std::env::var(WINDOW_SWITCH).ok()).is_some_and(|value| value == "0") => None,
+        Some(source) => {
+            let node = if live_native { Err("a linked Native window is using this session".into()) }
+                else { adapter_path("typescript").and_then(|node| { usable_node(&super::toolchain::version_line(&node)?)?; Ok(node) }) };
+            match node {
+                Ok(node) => Some((node, source)),
+                Err(error) => {
+                    emit(&app, &label, json!({"status":"output", "text":format!("Debugging Rust only, not the window's TypeScript: {error}")}));
+                    None
+                }
+            }
+        }
+    };
     // A breakpoint scoped to one linked instance must never activate in a
     // sibling that merely shares the solution or source file. A Rust
     // live-native Native view is a view of this same LLDB session, so its
@@ -1404,7 +1446,14 @@ fn start_prepared(
     } else if language == "typescript" { "Starting the program with Node…" } else { "Starting the executable under its debugger…" }}));
     let mut command = match &unity {
         Some(unity) => { let mut command = Command::new(&unity.dotnet); command.arg(&unity.adapter); command }
-        None if language == "typescript" => node_command(&executable),
+        None if language == "typescript" => node_command(&executable, NODE_ADAPTER),
+        None if window.is_some() => {
+            let (node, _) = window.as_ref().unwrap();
+            let mut command = node_command(node, TAURI_ADAPTER);
+            command.env("CRAIDD_LLDB_DAP", &adapter);
+            if let Ok(options) = std::env::var("NODE_OPTIONS") { command.env("CRAIDD_NODE_OPTIONS", options); }
+            command
+        }
         None => Command::new(&adapter),
     };
     if language == "csharp" && unity.is_none() { command.arg("--interpreter=vscode"); }
@@ -1505,6 +1554,7 @@ fn start_prepared(
     let sustained_reader = sustained.clone();
     let watchdog_alive = session.alive.clone();
     let watchdog_session = session.clone();
+    let window_source = window.map(|(_, source)| source);
     thread::spawn(move || {
         let _dev_lease = dev_lease;
         let mut reader = BufReader::new(stdout);
@@ -1548,8 +1598,10 @@ fn start_prepared(
             if let Ok(options) = std::env::var("NODE_OPTIONS") { env.entry("NODE_OPTIONS".into()).or_insert(options); }
             json!({"cwd": cwd, "args": args, "env": env})
         } else {
-            json!({"program": executable, "cwd": cwd, "args": args, "env": env, "stopOnEntry": false,
-                "initCommands":native_symbol_commands(download_symbols)})
+            let mut launch = json!({"program": executable, "cwd": cwd, "args": args, "env": env, "stopOnEntry": false,
+                "initCommands":native_symbol_commands(download_symbols)});
+            if let Some(source) = &window_source { launch["craiddWindow"] = json!(source); }
+            launch
         };
         loop {
             let message = match read_message(&mut reader) {
@@ -2225,9 +2277,9 @@ fn start_prepared(
         session.alive.store(false, Ordering::Release);
         if let Ok(id)=session.profile_id.lock(){if let Some(id)=id.as_ref(){super::profiling::stop_session(&app_reader,&label_reader,id,"Debug session ended");}}
         super::ldi::on_adapter_end(&app_reader, &label_reader, pgid);
-        // LLDB and netcoredbg take the program down with them. A Node program is a process
-        // of its own, whose debug port must not outlive an adapter that failed.
-        if language == "typescript" {
+        // LLDB and netcoredbg take the program down with them. What runs under Craidd's own
+        // adapter is a process of its own, whose debug port must not outlive an adapter that failed.
+        if language == "typescript" || window_source.is_some() {
             if let Some(cancel) = crate::process_supervisor::capture_cancel_tree(pgid, birth) { thread::spawn(cancel); }
         }
         if session.attached.is_none() || session.disconnect_ack.load(Ordering::Acquire) {
@@ -2353,6 +2405,7 @@ pub async fn debug_step_thread_only(
         if !session.alive.load(Ordering::Acquire) || session.stopping.load(Ordering::Acquire) {
             return Err("Debugger session is ending".into());
         }
+        if thread_id > WINDOW_THREADS { return Err("A window has one thread; use the ordinary Step".into()); }
         let mode = session.exclusive_next_mode.load(Ordering::Acquire);
         if mode == 0 {
             return Err("This debugger session does not support Step This Thread Only".into());
@@ -2450,6 +2503,7 @@ pub(crate) fn step_native_thread_only_by_label(
         if !session.alive.load(Ordering::Acquire) || session.stopping.load(Ordering::Acquire) {
             return Err("Debugger session is ending".into());
         }
+        if thread_id > WINDOW_THREADS { return Err("A window has one thread; use the ordinary Step".into()); }
         if !session.native_single_step.load(Ordering::Acquire) {
             return Err("This LLDB-DAP session has not qualified for experimental one-thread Step".into());
         }
@@ -3150,7 +3204,10 @@ mod tests {
         assert_eq!(split_debug_args("node", args.clone()), (vec![], args));
         assert_eq!(normalize_debug_method("/opt/node/bin/node"), Some("node"));
         assert_eq!(normalize_debug_method("npm"), None);
-        assert!(NODE_ADAPTER.len() < 120_000, "one environment variable holds at most 128 KiB");
+        for script in [NODE_ADAPTER, TAURI_ADAPTER, SHARED_ADAPTER] {
+            assert!(script.len() < 120_000, "one environment variable holds at most 128 KiB");
+            assert!(script == SHARED_ADAPTER || script.contains("./debug_adapter_shared.mjs"));
+        }
     }
 
     /// The real adapter through the real start command. Every behaviour is tested in tests/nodeDebugAdapter.test.mjs.
@@ -3160,7 +3217,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("craidd node debug {}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("app.mjs"), "const left = Object.keys(process.env).filter((name) => name.startsWith('CRAIDD_NODE'));\nconsole.log('left', left.length, process.env.NODE_OPTIONS);\n").unwrap();
-        let mut child = node_command(&node).current_dir(&dir).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let mut child = node_command(&node, NODE_ADAPTER).current_dir(&dir).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let mut input = child.stdin.take().unwrap();
         let mut reader = BufReader::new(child.stdout.take().unwrap());
         let mut send = |command: &str, arguments: Value| {

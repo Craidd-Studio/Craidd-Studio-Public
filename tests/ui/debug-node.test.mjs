@@ -2,30 +2,18 @@
 // The adapter's own behaviour is tested without the IDE in tests/nodeDebugAdapter.test.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { chmod, cp, mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
-import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { launch, openSolution, switchToLabel } from "./lib/harness.mjs";
-import { editorOf, ownProcesses, sleep } from "./lib/editor.mjs";
+import { openSolution, switchToLabel } from "./lib/harness.mjs";
+import { ownProcesses, sleep } from "./lib/editor.mjs";
+import { connects, start as startIde } from "./lib/debugger.mjs";
 import { WebDriver } from "./lib/webdriver.mjs";
 
 const options = { timeout: 150_000, skip: process.env.CRAIDD_TEST_NODE_DEBUG ? false : "set CRAIDD_TEST_NODE_DEBUG=1" };
 const { F5, F9, F10, F11, SHIFT, ENTER } = WebDriver.KEYS;
 const PROGRAM = /node --inspect-wait/;
-
-const SESSION = `
-  const label = [...document.querySelectorAll("div")].find((el) => el.textContent.trim() === "Session");
-  const lines = label ? [...label.parentElement.children].slice(1).map((el) => el.textContent.trim()) : [];
-  return { status: lines[0] ?? null, where: lines[1] ?? null, reason: lines[2] ?? null };`;
-const SECTION = `
-  const label = [...document.querySelectorAll("div")].find((el) => el.textContent.trim() === arguments[0]);
-  return label ? label.parentElement.innerText : "";`;
-const OUTPUT = `
-  const tab = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Output"); tab?.click();
-  return tab ? tab.closest(".flex-col").innerText : "";`;
 
 const FILES = {
   "add.ts": `export function add(left: number, right: number): number {\n  const sum: number = left + right;\n  return sum;\n}\n`,
@@ -47,42 +35,7 @@ async function project(t, command, extra = {}) {
   return { root, cln: join(root, "lab.cln") };
 }
 
-async function start(t, name, environment = {}) {
-  const app = await launch(`debug-node-${name}`, { environment });
-  t.after(() => app.close());
-  const ed = editorOf(app);
-  const ide = {
-    app, ed,
-    session: () => app.wd.execute(SESSION),
-    section: (title) => app.wd.execute(SECTION, [title]),
-    output: () => app.wd.execute(OUTPUT),
-    async breakpoint(file, line) {
-      await ed.open(...file.split("/"));
-      await ed.goTo(line);
-      await app.wd.keys(F9);
-      await app.waitFor(`${file}:${line} listed`, async () => ({ done: (await app.wd.execute("return document.body.innerText;")).includes(`${file.split("/").at(-1)}:${line}`) }), 10_000, 50);
-    },
-    async key(...keys) { await ed.focus(); await app.wd.keys(...keys); },
-    async at(where, ms = 20_000) {
-      return app.waitFor(`paused at ${where}`, async () => { const value = await ide.session(); return { done: value.status === "paused" && value.where === where, value: { ...value, output: value.status === "paused" ? "" : (await ide.output()).slice(-600) } }; }, ms, 50);
-    },
-    async ended(ms = 15_000) {
-      return app.waitFor("session over", async () => { const value = await ide.session(); return { done: !["paused", "running", "starting", "building"].includes(value.status), value }; }, ms, 50);
-    },
-    said: (pattern, ms = 10_000) => app.waitFor(`output ${pattern}`, async () => { const value = await ide.output(); return { done: pattern.test(value), value }; }, ms, 50),
-    /** Programs this IDE is debugging, with the addresses each listens on. */
-    async programs() {
-      const listening = execFileSync("ss", ["-ltnpH"], { encoding: "utf8" }).split("\n");
-      return (await ownProcesses(app, PROGRAM)).map((pid) => ({ pid, ports: listening.filter((line) => line.includes(`pid=${pid},`)).map((line) => line.trim().split(/\s+/)[3]) }));
-    },
-  };
-  return ide;
-}
-
-const connects = (host, port) => new Promise((resolve) => {
-  const socket = connect({ host, port, timeout: 1000 });
-  for (const [name, answer] of [["connect", true], ["error", false], ["timeout", false]]) socket.once(name, () => { socket.destroy(); resolve(answer); });
-});
+const start = (t, name, environment) => startIde(t, `debug-node-${name}`, PROGRAM, environment);
 
 test("a .ts program: breakpoint, values, Watch, hover, steps, output, and its end", options, async (t) => {
   const lab = await project(t, "node main.ts one two");

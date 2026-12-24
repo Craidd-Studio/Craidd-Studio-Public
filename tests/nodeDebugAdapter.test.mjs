@@ -362,6 +362,17 @@ test("options that would open the port or start a second program are left out, a
   assert.match(d.output, /^Left out while debugging: --inspect=0\.0\.0\.0:0 --watch --watch-path src\n--watch --inspect \| --no-warnings test\n/);
 });
 
+test("a debugger option with a separate value goes with its value, and an over-long expression says so", options, async (t) => {
+  const at = await project(t, { "app.mjs": `const one = 1;\nconsole.log(process.env.NODE_OPTIONS);\n` });
+  const d = await debug(t, at, ["--inspect_port", "0.0.0.0:0", "app.mjs"], { "app.mjs": [{ line: 1, condition: `one === "${"x".repeat(70_000)}"` }, 2] },
+    { env: { NODE_OPTIONS: "--inspect-port 0.0.0.0:9229 --no-warnings --debug-port 1" } });
+  assert.equal(await d.stop(), "app.mjs:2", "the other breakpoint still works");
+  assert.match(d.output, /app\.mjs:1: this breakpoint's condition can't be used: it is too long to send to the program \(over 60,000 characters\)/);
+  await assert.rejects(d.evaluate(`"${"x".repeat(70_000)}"`), /too long to send/);
+  assert.equal(await d.go("continue"), "exit 0");
+  assert.match(d.output, /\n--no-warnings\n/);
+});
+
 test("large values stay small on the way to the IDE", options, async (t) => {
   const at = await project(t, { "app.mjs": `const list = Array.from({ length: 200000 }, (_, i) => i);\nconst text = "x".repeat(9_000_000);\nconst map = new Map([["k", { deep: true }]]);\nclass Point { x = 1; get y() { return 2; } }\nconst point = new Point();\nconst nothing = null, missing = undefined, big = 10n, when = new Date(0);\nconsole.log(1);\n` });
   const d = await debug(t, at, ["app.mjs"], { "app.mjs": [7] });

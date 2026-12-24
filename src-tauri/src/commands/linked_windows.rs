@@ -1189,6 +1189,7 @@ async fn launch_parked(app: AppHandle, label: String, participant: Participant, 
             command_args: spec.args, env: spec.env, solution_path: participant.solution_path.clone(),
             order: spec.order,
             breakpoints: super::breakpoints::load_breakpoints(participant.solution_path)?,
+            program: Some(spec.program),
             ldi_token: None,
         };
         super::debug::start_debug_for_label(app, label, request).await

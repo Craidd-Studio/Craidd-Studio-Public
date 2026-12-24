@@ -851,7 +851,7 @@ pub(crate) fn prepare_pairs(
         // debugs the applications; library windows wait for the next setup.
         return Ok(super::debug::DebugRequest { cwd: a.spec.cwd, solution_path: a.solution,
             method: "dotnet".into(), profile: "Debug".into(), command_args: a.spec.args,
-            env: a.spec.env, order: a.spec.order, breakpoints: vec![], ldi_token: None });
+            env: a.spec.env, order: a.spec.order, breakpoints: vec![], program: None, ldi_token: None });
     }
     let typed_imports = bindings.iter().filter(|binding| binding.call.kind == CallKind::Utf8Bytes)
         .map(|binding| (binding.call.library.clone(), binding.call.method.clone(),
@@ -896,6 +896,7 @@ pub(crate) fn prepare_pairs(
         env: a.spec.env,
         order: a.spec.order,
         breakpoints: vec![],
+        program: None,
         ldi_token: Some(token),
     })
 }

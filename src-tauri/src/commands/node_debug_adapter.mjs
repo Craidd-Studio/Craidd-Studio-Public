@@ -4,41 +4,20 @@
 // Design: docs/feats/debugging/design-typescript-debugging.md
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { constants } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { emit, event, firstLine, generatedOf, inlineMap, MAX_CHILDREN, onMessages, originalOf, readMap, say, show } from "./debug_adapter_shared.mjs";
 
 const THREAD = 1;
-const MAX_CHILDREN = 1000;
-const MAX_TEXT = 1000;
 const MAX_SAME_LINE_STEPS = 50;
 const MAX_STEPS_IN_NODE = 3000;
 
-// ── DAP transport ─────────────────────────────────────────
-let sequence = 0;
-function emit(message) {
-  const body = Buffer.from(JSON.stringify({ seq: ++sequence, ...message }));
-  process.stdout.write(Buffer.concat([Buffer.from(`Content-Length: ${body.length}\r\n\r\n`), body]));
-}
-const event = (name, body = {}) => emit({ type: "event", event: name, body });
-const say = (text) => event("output", { category: "console", output: `${text}\n` });
-
-let input = Buffer.alloc(0);
-process.stdin.on("data", (data) => {
-  input = Buffer.concat([input, data]);
-  for (;;) {
-    const end = input.indexOf("\r\n\r\n");
-    if (end < 0) return;
-    const length = Number(/Content-Length: (\d+)/i.exec(input.subarray(0, end))[1]);
-    if (input.length < end + 4 + length) return;
-    const message = JSON.parse(input.subarray(end + 4, end + 4 + length));
-    input = input.subarray(end + 4 + length);
-    void answer(message);
-  }
-});
+// ── Requests in ───────────────────────────────────────────
+onMessages(process.stdin, (text) => void answer(JSON.parse(text)));
 process.stdin.on("end", () => void endProgram().then(() => process.exit(0)));
 
 async function answer({ seq, command, arguments: args }) {
@@ -74,7 +53,7 @@ function readArguments(args) {
   const dropped = [];
   let index = 0;
   for (; index < args.length && args[index].startsWith("-") && args[index] !== "--" && args[index] !== "-"; index++) {
-    const [name] = args[index].split("=");
+    const name = args[index].split("=")[0].replaceAll("_", "-");
     const taken = VALUE_FLAGS.has(name) && !args[index].includes("=") && index + 1 < args.length ? [args[index], args[++index]] : [args[index]];
     (/^--(inspect|debug-port|watch)/.test(name) ? dropped : options).push(...taken);
   }
@@ -110,6 +89,11 @@ function lines(stream, category, keep = () => true) {
   return flush;
 }
 
+/** Some of these options take their value as the next word, which must go with them. */
+const withoutDebugOptions = (text) => text
+  .replace(/(^|\s)--(inspect[-_]port|debug[-_]port|inspect[-_]publish[-_]uid)\s+[^\s-]\S*/g, " ")
+  .replace(/(^|\s)--(inspect|debug[-_]port)\S*/g, " ").trim();
+
 async function launch({ cwd, args = [], env = {} }) {
   const { options, dropped, rest, program } = readArguments(args);
   if (!rest.length && !options.length) throw new Error("The configuration names no program. Its command needs to look like: node src/main.ts");
@@ -117,7 +101,7 @@ async function launch({ cwd, args = [], env = {} }) {
   if (why) throw new Error(why);
   if (dropped.length) say(`Left out while debugging: ${dropped.join(" ")}`);
   const environment = { ...process.env, ...env };
-  if (environment.NODE_OPTIONS) environment.NODE_OPTIONS = environment.NODE_OPTIONS.replace(/(^|\s)--(inspect|debug-port)\S*/g, " ").trim();
+  if (environment.NODE_OPTIONS) environment.NODE_OPTIONS = withoutDebugOptions(environment.NODE_OPTIONS);
 
   // Port 0 is a random free port on this machine only. The address also holds a random
   // identifier; publishing it to stderr alone keeps it off the port's own HTTP listing.
@@ -211,7 +195,7 @@ function openInspector(url, onMessage, onClose) {
   const send = (text) => {
     const parts = room ? [] : [open()];
     const body = Buffer.from(text);
-    if (body.length > room) throw new Error("the request is too long");
+    if (body.length > room) throw new Error(`it is too long to send to the program (over ${FRAME.toLocaleString("en-GB")} characters)`);
     parts.push(body, Buffer.alloc(room - body.length, " "));
     room = 0;
     socket.write(Buffer.concat(parts));
@@ -331,8 +315,7 @@ async function loadMap(script, url) {
   let base = path.dirname(script.file);
   let text;
   if (url.startsWith("data:")) {
-    const comma = url.indexOf(",");
-    text = /;base64/.test(url.slice(0, comma)) ? Buffer.from(url.slice(comma + 1), "base64").toString() : decodeURIComponent(url.slice(comma + 1));
+    text = inlineMap(url);
   } else if (/^[a-z][a-z\d+.-]+:/i.test(url) && !url.startsWith("file:")) {
     return;
   } else {
@@ -346,65 +329,6 @@ async function loadMap(script, url) {
   const built = statSync(script.file).mtimeMs;
   const newer = [...map.sources.keys()].filter((file) => file !== script.file && statSync(file).mtimeMs > built);
   if (newer.length) say(`${newer.map((file) => path.basename(file)).join(", ")} changed after ${path.basename(script.file)} was built. Build again, or stops can show the wrong lines.`);
-}
-
-const DIGITS = new Map([..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"].map((letter, value) => [letter, value]));
-
-/** `entries` are [line, column, file, source line, source column], in generated order and zero-based.
- *  Sources that aren't on disk are left out, so their code is shown as JavaScript. */
-function readMap(raw, base) {
-  const entries = [];
-  const sources = new Map();
-  for (const { offset, map } of raw.sections ?? [{ offset: { line: 0, column: 0 }, map: raw }]) {
-    const files = map.sources.map((source) => {
-      const name = (map.sourceRoot ? `${map.sourceRoot.replace(/\/$/, "")}/` : "") + (source ?? "");
-      if (/^[a-z][a-z\d+.-]+:/i.test(name) && !name.startsWith("file:")) return null;
-      const file = name.startsWith("file:") ? fileURLToPath(name) : path.resolve(base, name);
-      return source && existsSync(file) ? file : null;
-    });
-    let source = 0, sourceLine = 0, sourceColumn = 0;
-    map.mappings.split(";").forEach((row, index) => {
-      let column = index === 0 ? offset.column : 0;
-      for (const segment of row ? row.split(",") : []) {
-        const values = [];
-        let value = 0, shift = 0;
-        for (const letter of segment) {
-          const digit = DIGITS.get(letter);
-          value |= (digit & 31) << shift;
-          if (digit & 32) { shift += 5; continue; }
-          values.push(value & 1 ? -(value >>> 1) : value >>> 1);
-          value = shift = 0;
-        }
-        column += values[0];
-        if (values.length > 3) { source += values[1]; sourceLine += values[2]; sourceColumn += values[3]; }
-        const file = values.length > 3 ? files[source] : null;
-        const entry = [index + offset.line, column, file, sourceLine, sourceColumn];
-        entries.push(entry);
-        if (file) sources.has(file) ? sources.get(file).push(entry) : sources.set(file, [entry]);
-      }
-    });
-  }
-  return { entries, sources };
-}
-
-/** The source position a generated one came from, or null. */
-function originalOf({ entries }, line, column) {
-  let low = 0, high = entries.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (entries[middle][0] < line || (entries[middle][0] === line && entries[middle][1] <= column)) low = middle + 1; else high = middle;
-  }
-  const entry = entries[low - 1];
-  return entry?.[2] ? { file: entry[2], line: entry[3] + 1, column: entry[4] + 1 } : null;
-}
-
-/** Where a source line starts in the generated code, moving down to the next line that has any. */
-function generatedOf({ sources }, file, line) {
-  let best = null;
-  for (const entry of sources.get(file) ?? []) {
-    if (entry[3] >= line - 1 && (!best || entry[3] < best[3])) best = entry;
-  }
-  return best && { lineNumber: best[0], columnNumber: best[1] };
 }
 
 // ── Breakpoints ───────────────────────────────────────────
@@ -457,7 +381,8 @@ async function setBreakpoints({ source, breakpoints = [] }) {
   const points = breakpoints.map(({ line, condition }) => ({ id: ++pointId, line, condition, remotes: new Map(), locations: [], bound: false, mapped: false }));
   wanted.set(file, { given: source.path, points });
   for (const point of points.filter((item) => item.condition)) {
-    const { exceptionDetails } = await rpc("Runtime.compileScript", { expression: `(${point.condition}\n)`, sourceURL: "", persistScript: false });
+    const { exceptionDetails } = await rpc("Runtime.compileScript", { expression: `(${point.condition}\n)`, sourceURL: "", persistScript: false })
+      .catch((error) => { say(`${path.basename(source.path)}:${point.line}: this breakpoint's condition can't be used: ${error.message}. It never stops.`); point.condition = "false"; return {}; });
     if (exceptionDetails) say(`${path.basename(source.path)}:${point.line}: the condition "${point.condition}" is not valid JavaScript, so this breakpoint never stops. ${firstLine(exceptionDetails.exception?.description)}`);
   }
   const loaded = [...scripts.values()];
@@ -585,27 +510,6 @@ function frameOf(id) {
 const references = new Map();
 let referenceId = 0;
 const refer = (value) => { references.set(++referenceId, value); return referenceId; };
-const firstLine = (text = "") => String(text).split("\n")[0];
-const clip = (text) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text);
-
-function preview({ subtype, overflow, properties, entries, description }) {
-  const text = ({ type, subtype: kind, value }) => (type === "string" ? JSON.stringify(value) : type === "function" ? "ƒ" : kind === "null" ? "null" : value);
-  if (entries) return `${description} {${entries.map(({ key, value }) => (key ? `${key.type === "string" ? JSON.stringify(key.description) : key.description} => ` : "") + value.description).join(", ")}${overflow ? ", …" : ""}}`;
-  const list = properties.map((item) => (subtype === "array" ? text(item) : `${item.name}: ${text(item)}`)).join(", ") + (overflow ? ", …" : "");
-  if (subtype === "array") return `${description} [${list}]`;
-  return `${description === "Object" ? "" : `${description} `}{${list}}`;
-}
-
-function show(value) {
-  if (!value) return "undefined";
-  if (value.type === "string") return clip(JSON.stringify(value.value));
-  if (value.type === "function") return clip(firstLine(value.description));
-  if (value.type === "object" && value.subtype !== "null") {
-    return clip(["array", undefined, "map", "set"].includes(value.subtype) && value.preview ? preview(value.preview) : firstLine(value.description ?? value.className));
-  }
-  return clip(String(value.unserializableValue ?? value.value ?? value.description ?? value.subtype ?? value.type));
-}
-
 const variable = (name, value) => ({ name, value: show(value), type: value?.subtype ?? value?.type ?? "undefined",
   variablesReference: value?.objectId ? refer([value]) : 0 });
 

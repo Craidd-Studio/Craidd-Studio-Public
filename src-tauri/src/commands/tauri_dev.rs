@@ -50,7 +50,13 @@ pub struct DevLease {
     app: AppHandle,
     key: String,
     reused: bool,
+    /// What a debugger needs to show the window's own source; None leaves the window alone.
+    pub window: Option<WindowSource>,
 }
+
+/// Where Vite serves the window's code, and the folder it serves it from.
+#[derive(Clone, serde::Serialize)]
+pub struct WindowSource { root: String, url: String }
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -262,7 +268,7 @@ fn acquire_frontend(app: AppHandle, config_path: &Path, project_root: &Path,
         }
     }
 
-    Ok(DevLease { app, key, reused })
+    Ok(DevLease { app, key, reused, window: None })
 }
 
 /// Native Tauri Debug needs the same frontend prerequisite as tauri dev.
@@ -274,10 +280,11 @@ pub async fn prepare_debug(app: AppHandle, cwd: PathBuf, env: BTreeMap<String, S
         super::debug::emit(&app, &label, serde_json::json!({"status":"output", "text":format!(
             "Automatic frontend prerequisite from {}: {} (in {}). Start/reuse and wait for HTTP success at {}.",
             prerequisite.config_path, prerequisite.command, prerequisite.cwd, prerequisite.url)}));
-        let lease = acquire_frontend(app.clone(), Path::new(&prerequisite.config_path), Path::new(&prerequisite.cwd), &env, Some(&cancelled))?;
+        let mut lease = acquire_frontend(app.clone(), Path::new(&prerequisite.config_path), Path::new(&prerequisite.cwd), &env, Some(&cancelled))?;
         super::debug::emit(&app, &label, serde_json::json!({"status":"output", "text":format!(
             "{} frontend; HTTP success at {}. The frontend is shared until the last client stops.",
             if lease.reused { "Reusing" } else { "Started" }, prerequisite.url)}));
+        lease.window = Some(WindowSource { root: prerequisite.cwd, url: prerequisite.url });
         Ok(Some(lease))
     }).await.map_err(|error| error.to_string())?
 }

@@ -427,6 +427,7 @@ export const useBuild = create<BuildState>((set, get) => ({
         spec.args,
         spec.env,
         spec.order,
+        spec.program,
       );
       return;
     }
