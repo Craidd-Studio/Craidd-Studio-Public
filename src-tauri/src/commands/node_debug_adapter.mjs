@@ -128,8 +128,9 @@ async function launch({ cwd, args = [], env = {} }) {
 
   let found;
   const address = new Promise((resolve) => { found = resolve; });
-  // Node's own four notices about the debugger, each once. The program's output is never dropped.
-  const notices = [/^Debugger listening on (ws:\/\/\S+)$/, /^For help, see: https:\/\/nodejs\.org\//, /^Debugger attached\.$/, /^Waiting for the debugger to disconnect\.\.\.$/];
+  // Node's own notices about the debugger, each once; it says it is ending, with its help line again, only at times.
+  const help = /^For help, see: https:\/\/nodejs\.org\//;
+  const notices = [/^Debugger listening on (ws:\/\/\S+)$/, help, /^Debugger attached\.$/, /^Waiting for the debugger to disconnect\.\.\.$/, /^Debugger ending on ws:\/\/\S+$/, help];
   const flushes = [lines(child.stdout, "stdout"), lines(child.stderr, "stderr", (line) => {
     const index = notices.findIndex((notice) => notice.test(line));
     if (index < 0) return true;

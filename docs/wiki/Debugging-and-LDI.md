@@ -11,6 +11,24 @@ Watch expressions. Source hover values require an appropriate stopped context.
 Start with [the C#/Rust/C++ MT lab](https://github.com/Craidd-Studio/Craidd-Studio-Public/blob/master/workspaces/mt-lab/README.md).
 Select a basic console case before adding GUI or linked-native complexity.
 
+## Node programs in TypeScript and JavaScript
+
+Add a Debug configuration with the method `node` and a command such as
+`node src/main.ts`. If the project's `dev` or `start` script is a plain `node`
+command, Craidd offers the configuration itself. Debugging needs Node 22.2 or
+later, and 22.18 or later to run `.ts` files directly. For compiled TypeScript,
+build with `"sourceMap": true` and run the compiled file: breakpoints and
+stepping stay in the `.ts` files.
+
+While a program is being debugged, Node opens a port that only this computer can
+reach, at a random number and with a secret address. It closes when the session
+ends. A program running as your user could find that address and run code in the
+debugged program, so don't debug beside software you do not trust. A normal Run
+opens no port.
+
+Child processes and workers run but are not debugged. An error thrown at the top
+level of an ES module ends the program without pausing first.
+
 ## Threads
 
 The Threads control selects an inspection/step target. It does not guarantee
@@ -45,5 +63,5 @@ qualified. Unity managed attach is a separate experiment, not Unity LDI support.
 
 ---
 
-*Last updated: 17 November 2026. Author(s): ShinkuKira21.*
+*Last updated: 24 December 2026. Author(s): ShinkuKira21.*
 *This document is a record.*

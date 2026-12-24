@@ -104,6 +104,14 @@ the default is Wayland. It needs `mutter`, `dbus-run-session` and, for
 `terminal-clipboard.test.mjs`, Python with GTK 3. It is not a full desktop
 session: input methods, portals and settings daemons are missing.
 
+## Node debugging
+
+`debug-node.test.mjs` debugs disposable TypeScript and JavaScript programs in the
+real IDE. It is opt-in: set `CRAIDD_TEST_NODE_DEBUG=1`. It needs Node 22.18 or
+later and `ss`, and an X11 display for the same reason as the language servers
+below. `node --test tests/nodeDebugAdapter.test.mjs` tests the adapter alone and
+needs no display.
+
 ## Language servers
 
 `lsp-typescript.test.mjs` opens disposable projects in the real IDE and reads

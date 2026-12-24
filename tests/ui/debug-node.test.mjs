@@ -189,6 +189,25 @@ test("Pause, Stop and start again; the port is this machine's only and closes wi
   }
 });
 
+test("if Craidd's adapter dies, the program and its port go too, and Debug works again", options, async (t) => {
+  const lab = await project(t, "node server.ts");
+  const ide = await start(t, "adapter-dies");
+  await openSolution(ide.app, lab.cln, "lab");
+  await ide.ed.open("server.ts");
+  await ide.key(F5);
+  await ide.said(/serving \d+/);
+  const [{ ports }] = await ide.programs();
+  const adapters = await ownProcesses(ide.app, /CRAIDD_NODE_DEBUG_ADAPTER/);
+  assert.equal(adapters.length, 1);
+  process.kill(adapters[0], "SIGKILL");
+  await ide.ended();
+  await ide.app.waitFor("program gone", async () => ({ done: (await ide.programs()).length === 0 }), 5_000, 50);
+  assert.equal(await connects("127.0.0.1", Number(ports[0].split(":").pop())), false);
+  await ide.key(F5);
+  await ide.said(/serving \d+/);
+  assert.equal((await ide.programs()).length, 1);
+});
+
 test("two linked windows debug the same program; stopping one leaves the other stepping", options, async (t) => {
   const lab = await project(t, "node server.ts");
   const ide = await start(t, "linked");
