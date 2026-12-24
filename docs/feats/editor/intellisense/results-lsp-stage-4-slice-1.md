@@ -89,7 +89,7 @@ About 0.8 s of each figure is the test opening the file, and up to 1.5 s is Crai
 
 ## Found and fixed while testing
 
-- **Monaco's worker started beside the server** when you jumped to a file and left before it had attached. Only a file open solely in the side editor now counts as having no server.
+- **Monaco's worker started beside the server** when you jumped to a file and left before it had attached. At the time, only a file open solely in the side editor counted as having no server; see [Known limits](#known-limits).
 - **An install could be reported twice** by the watcher. A watcher test had failed once without a captured reason. This is the likely cause, and it has not failed since.
 
 ## Not done
@@ -102,7 +102,7 @@ About 0.8 s of each figure is the test opening the file, and up to 1.5 s is Crai
 ## Known limits
 
 - An open tab keeps its text when its file changes on disk, until Craidd's window next gets the focus. The server follows the tab. This is how every window already worked.
-- A file opened only in the side editor never gets a server, in any language. TypeScript files there use Monaco.
+- ~~A file opened only in the side editor never gets a server, in any language. TypeScript files there use Monaco.~~ Fixed on 24 December 2026: it gets its server as in the main editor, so its errors are in Problems and the status bar. When the side view closes, a file that was never in the main view leaves its server, unless it has unsaved changes.
 - Code generated inside `node_modules`, for example by Prisma, can still need ↻ Restart.
 - If a file changes between offering a quick fix and choosing it, Monaco refuses the fix.
 

@@ -787,18 +787,56 @@ const scheduleIdle = (fire: (reason: "idle" | "timeout") => void) => {
 };
 
 const gate = new LaunchGate(scheduleIdle, (reason) => void attachActive(reason), DOCUMENT_EXTENSIONS);
+/** The side view's own gate: the two views show different files, and neither attach may replace the other. */
+const sideGate = new LaunchGate(scheduleIdle, (reason) => {
+  const { sideFileId } = useSplit.getState();
+  if (sideFileId) void attach(sideFileId, reason);
+}, DOCUMENT_EXTENSIONS);
+/** Files the main view has shown. They stay with their server until their tab closes; the others leave with the side view. */
+const shownInMain = new Set<string>();
+
+function gateContext(fileId: string) {
+  const binding = tracker.binding(fileId);
+  return {
+    enabled: useLsp.getState().enabled,
+    boundToLiveSession: Boolean(binding && !isTerminal(lastStatus.get(binding.session)?.phase ?? "exited")),
+    notRouted: useLsp.getState().docs[fileId]?.kind === "notRouted",
+  };
+}
+
+/** The side view shows a file the main view does not: it needs its server just the same. */
+function onSide(): void {
+  const { sideFileId } = useSplit.getState();
+  const { activeFileId, tabs } = useSolution.getState();
+  if (!sideFileId || sideFileId === activeFileId || isNavigationOnly(tabs.filter(isFileTab), sideFileId)) return;
+  if (sideGate.onActive(sideFileId, gateContext(sideFileId)) === "activate") void activateBound(sideFileId);
+}
+
+/** The side view let go of a file the main view never showed: close it on its server, unless it holds unsaved work. */
+function leaveSide(fileId: string): void {
+  const tab = useSolution.getState().tabs.filter(isFileTab).find((t) => t.fileId === fileId);
+  if (!tab || tab.dirty || shownInMain.has(fileId) || isNavigationOnly([tab], fileId)) return;
+  void tracker.close(fileId);
+  forgetDocs([fileId]);
+}
+
+function forgetDocs(fileIds: string[]): void {
+  useLsp.setState((lsp) => {
+    if (!fileIds.some((fileId) => fileId in lsp.docs)) return lsp;
+    const docs = { ...lsp.docs };
+    for (const fileId of fileIds) delete docs[fileId];
+    return { docs };
+  });
+}
 
 /** The visible, active document changed (or startup finished): bound documents activate; others schedule the deferred launch. */
 function onActive(): void {
   const fileId = useSolution.getState().activeFileId;
+  if (fileId) shownInMain.add(fileId);
   // A read-only navigation tab is bound only by navigation from a live session (decision 51), never by routing.
   if (fileId && isNavigationOnly(useSolution.getState().tabs.filter(isFileTab), fileId)) return;
   const binding = fileId ? tracker.binding(fileId) : null;
-  const outcome = gate.onActive(fileId, {
-    enabled: useLsp.getState().enabled,
-    boundToLiveSession: Boolean(binding && !isTerminal(lastStatus.get(binding.session)?.phase ?? "exited")),
-    notRouted: fileId !== null && useLsp.getState().docs[fileId]?.kind === "notRouted",
-  });
+  const outcome = fileId ? gate.onActive(fileId, gateContext(fileId)) : "none";
   if (outcome === "activate" && fileId) void activateBound(fileId);
   if (outcome === "activate" && binding && stale.has(binding.session)) revalidateActive();
 }
@@ -806,11 +844,19 @@ function onActive(): void {
 const bindingOf = (reply: AttachRouted): Binding => ({ session: reply.session, uri: reply.uri, canonical: reply.canonical, languageId: reply.languageId,
   projectId: reply.projectId, projectName: reply.projectName, syncKind: "incremental" });
 
-/** Revalidate, then route and get-or-start. A failed revalidation is silent: simply no launch. */
 async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<void> {
-  const { activeFileId: fileId, solution } = useSolution.getState();
+  const fileId = useSolution.getState().activeFileId;
+  if (!fileId) return;
+  await attach(fileId, reason);
+  // The user moved on while this attached: re-run for the new active document.
+  if (useSolution.getState().activeFileId !== fileId) onActive();
+}
+
+/** Revalidate, then route and get-or-start. A failed revalidation is silent: simply no launch. */
+async function attach(fileId: string, reason: "idle" | "timeout" | "revalidate"): Promise<void> {
+  const { solution } = useSolution.getState();
   const tabs = useSolution.getState().tabs.filter(isFileTab);
-  if (!gate.startupDone || !fileId || !solution || !tabs.some((t) => t.fileId === fileId)) return;
+  if (!gate.startupDone || !solution || !tabs.some((t) => t.fileId === fileId)) return;
   // A read-only navigation tab is bound only by navigation from a live session (decision 51). Routing it would answer
   // "not routed" and overwrite its `ended` note, so an attach (for example after a restart) leaves it alone.
   if (isNavigationOnly(tabs, fileId)) return;
@@ -827,6 +873,8 @@ async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<
   }
   // Revalidate after the await: same solution, tab still open.
   if (key !== solutionKey || !useSolution.getState().tabs.filter(isFileTab).some((t) => t.fileId === fileId)) return;
+  // It was only in the side view, which closed meanwhile.
+  if (!shownInMain.has(fileId) && !activeFiles().includes(fileId)) { forgetDocs([fileId]); return; }
   if (reply.kind === "disabled") return;
   if (reply.kind !== "routed") {
     const info = reply.kind === "skipped" ? { kind: "none" as const } : { kind: reply.kind, reason: reply.reason };
@@ -855,8 +903,6 @@ async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<
   moveProject(binding, reply.superseded ?? []);
   if (!lastStatus.has(reply.session)) onStatus(reply.session, reply.status);
   else void activateBound(fileId);
-  // The user moved on while this attached: re-run for the new active document.
-  if (useSolution.getState().activeFileId !== fileId) onActive();
 }
 
 /**
@@ -903,6 +949,8 @@ function clearSessionMarkers(generation: number): void {
 
 function closeSolution(): void {
   gate.cancel();
+  sideGate.cancel();
+  shownInMain.clear();
   for (const scheduler of schedulers.values()) scheduler.stop();
   schedulers.clear();
   awaitingReady.clear();
@@ -919,10 +967,10 @@ function closeSolution(): void {
 // ---- Monaco's own TypeScript support, where there is no server ----
 
 export function monacoAnswersFor(monaco: Pick<Monaco, "Uri">, model: { uri: { toString(): string } }): boolean {
-  const { tabs, activeFileId, solution } = useSolution.getState();
+  const { tabs, solution } = useSolution.getState();
   const key = model.uri.toString();
   const tab = tabs.filter(isFileTab).find((t) => monaco.Uri.parse(t.fileId).toString() === key);
-  return monacoAnswers(useLsp.getState(), tab ? { fileId: tab.fileId, besideOnly: tab.fileId !== activeFileId && tab.fileId === useSplit.getState().sideFileId } : null, Boolean(solution));
+  return monacoAnswers(useLsp.getState(), tab?.fileId ?? null, Boolean(solution));
 }
 
 export function onMonacoAnswersChange(listener: () => void): void {
@@ -930,7 +978,6 @@ export function onMonacoAnswersChange(listener: () => void): void {
     if (state.docs !== previous.docs || state.sessions !== previous.sessions || state.enabled !== previous.enabled || state.decided !== previous.decided) listener();
   });
   useSolution.subscribe((state, previous) => { if (state.activeFileId !== previous.activeFileId || state.solution !== previous.solution) listener(); });
-  useSplit.subscribe((state, previous) => { if (state.sideFileId !== previous.sideFileId) listener(); });
 }
 
 /** Where Craidd cannot watch every folder, the moments something may have changed files stand in for it. */
@@ -986,16 +1033,16 @@ export async function startupComplete(): Promise<void> {
     if (state.tabs !== previous.tabs) {
       const open = new Set(state.tabs.filter(isFileTab).map((t) => t.fileId));
       const gone = previous.tabs.filter(isFileTab).map((t) => t.fileId).filter((fileId) => !open.has(fileId));
-      for (const fileId of gone) void tracker.close(fileId);
+      for (const fileId of gone) { void tracker.close(fileId); shownInMain.delete(fileId); }
       // IDE run N8: a closed, renamed or Saved As path leaves the docs bookkeeping too, not only the tracker.
-      if (gone.length > 0) useLsp.setState((lsp) => {
-        if (!gone.some((fileId) => fileId in lsp.docs)) return lsp;
-        const docs = { ...lsp.docs };
-        for (const fileId of gone) delete docs[fileId];
-        return { docs };
-      });
+      if (gone.length > 0) forgetDocs(gone);
     }
-    if (state.activeFileId !== previous.activeFileId) onActive();
+    if (state.activeFileId !== previous.activeFileId) {
+      onActive();
+      // The main view moved off the side view's file before that file had attached.
+      const { sideFileId } = useSplit.getState();
+      if (sideFileId && !useLsp.getState().docs[sideFileId]) onSide();
+    }
   });
   // IDE run N9: a configuration switch or a build can change a project's server identity; re-check the active document.
   useBuild.subscribe((state, previous) => {
@@ -1003,7 +1050,11 @@ export async function startupComplete(): Promise<void> {
       || (state.status === "success" && previous.status !== "success")) revalidateActive();
     if (previous.status === "running" && state.status !== "running") checkFiles();
   });
-  useSplit.subscribe((state, previous) => { if (state.sideFileId !== previous.sideFileId && state.sideFileId) void activateBound(state.sideFileId); });
+  useSplit.subscribe((state, previous) => {
+    if (state.sideFileId === previous.sideFileId) return;
+    if (previous.sideFileId) leaveSide(previous.sideFileId);
+    onSide();
+  });
   window.addEventListener("craidd:file-saved", (event) => { void tracker.saved((event as CustomEvent<string>).detail); });
   window.addEventListener("focus", () => { for (const scheduler of schedulers.values()) scheduler.focused(); checkFiles(); });
   window.addEventListener("craidd:terminal-quiet", checkFiles);
@@ -1023,6 +1074,8 @@ export async function startupComplete(): Promise<void> {
       }
     }
   });
+  sideGate.complete();
+  onSide();
   // Wiring is complete: launches may now be scheduled. With CRAIDD_LSP=0 this is never reached.
   gate.complete();
   onActive();
@@ -1043,6 +1096,7 @@ function afterRestart(generation: number): void {
     return { docs: { ...docs, ...endedDocs(affected, useSolution.getState().tabs.filter(isFileTab), generation) } };
   });
   gate.scheduleLaunch();
+  onSide();
 }
 
 export function showLspOutput(): void { window.dispatchEvent(new CustomEvent("craidd:show-output", { detail: "lsp" })); }
