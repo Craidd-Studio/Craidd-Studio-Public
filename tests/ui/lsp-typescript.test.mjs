@@ -750,6 +750,27 @@ test("a missing `reference types` package is an error only from a server", optio
   assert.equal(await ed.squiggles(), 0, "no false error without a server");
 });
 
+test("Problems follows a change that affects an open file behind another tab, both ways", options, async (t) => {
+  const lab = await project(t, RENAME_FILES, TS_PROJECT);
+  const { app, ed } = await start(t, "ts-hidden-tab");
+  await openSolution(app, lab.cln, "lab");
+  await ed.open("src", "use.ts");
+  await ed.waitChip(/^typescript$/);
+  await ed.waitProblems((text) => /No problems/.test(text), "nothing wrong yet");
+  await ed.open("src", "area.ts");
+  await sleep(1500);
+  // Only area.ts is typed in. use.ts stays behind it the whole time.
+  await ed.goTo("1:17"); await app.wd.keys("x");
+  const broke = Date.now();
+  await ed.waitProblems((text) => /no exported member[^]*use\.ts:1:10/.test(text), "the error in the tab behind", 8_000);
+  const shownAfterMs = Date.now() - broke;
+  await ed.goTo("1:17"); await app.wd.keys("\uE017"); // Delete
+  const mended = Date.now();
+  await ed.waitProblems((text) => /No problems/.test(text), "and gone again", 8_000);
+  console.log(`# ${JSON.stringify({ shownAfterMs, goneAfterMs: Date.now() - mended })}`);
+  assert.match(await ed.uri(), /area\.ts$/, "use.ts was never brought to the front");
+});
+
 test("a Git switch in Craidd's own terminal reaches the server while the window keeps focus (V-T4)", options, async (t) => {
   const lab = await project(t, { ...TS_FILES, "src/one.ts": `import { addNumbers } from "./util";\nexport const total: number = addNumbers(1, 2);\n` }, TS_PROJECT);
   const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-C", lab.root, ...args]);

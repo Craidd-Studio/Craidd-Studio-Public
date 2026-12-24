@@ -134,6 +134,33 @@ test("cross-document seeds follow a changed document's settled pull, bounded by 
   assert.equal(noCross.sent.length, 1, "interFileDependencies false adds no cross-document seeds");
 });
 
+test("decision 19: a change reaches open files that are not on screen, visible first; they start no further round", async () => {
+  const h = harness({ open: ["a", "b", "c", "d"], visible: ["a", "d"], limits: { concurrency: 1 } });
+  h.versions.set("a", 2);
+  h.scheduler.edited("a");
+  await h.c.advance(300);
+  await h.c.advance(250);
+  assert.deepEqual(h.sent.map(([f]) => f), ["a", "d", "c", "b"], "their stored errors may depend on the changed file");
+  assert.deepEqual(h.scheduler.flagged(), []);
+  await h.c.advance(10_000);
+  assert.equal(h.sent.length, 4);
+});
+
+test("an answer from before another file changed is asked for again once that change settles", async () => {
+  // Revert rename: b's answer is right for the old a, a changes, and b's tab is hidden by then.
+  const h = harness({ open: ["a", "b"], visible: ["a"] });
+  h.versions.set("b", 2);
+  h.scheduler.edited("b");
+  await h.c.advance(299);
+  h.scheduler.edited("a");
+  h.versions.set("a", 2);
+  await h.c.advance(1);
+  assert.deepEqual(h.sent.map(([f]) => f), ["b"]);
+  for (let i = 0; i < 4; i += 1) await h.c.advance(300);
+  const asked = h.sent.map(([f]) => f);
+  assert.ok(asked.lastIndexOf("b") > asked.indexOf("a"), `b is asked after a: ${asked}`);
+});
+
 test("no wave runs without an event", async () => {
   const h = harness();
   await h.c.advance(60_000);

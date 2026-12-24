@@ -136,11 +136,11 @@ export class PullScheduler {
   }
 
   /** Visible open documents join a wave; the rest are flagged pull-needed. */
-  private seedVisible(trigger: Trigger, except?: string, cross = false): void {
+  private seedVisible(trigger: Trigger): void {
     const visible = new Set(this.host.visible());
-    const open = this.host.openDocs().filter((f) => f !== except);
+    const open = this.host.openDocs();
     for (const fileId of open) if (!visible.has(fileId) && !this.pending.has(fileId)) { this.pullNeeded.add(fileId); this.stats.flagged++; }
-    this.seed(open.filter((f) => visible.has(f)), trigger, cross);
+    this.seed(open.filter((f) => visible.has(f)), trigger);
   }
 
   opened(fileId: string): void { this.seed([fileId], "open"); }
@@ -260,7 +260,8 @@ export class PullScheduler {
         if (reply.report.kind === "full") this.stats.full++; else this.stats.unchanged++;
         this.host.degraded(null);
         this.host.accept(fileId, reply.report);
-        if (seed.cross && this.interFile) this.seedVisible("cross", fileId);
+        // Every Open document, on screen or not: Problems lists them all, and their stored sets may depend on this change.
+        if (seed.cross && this.interFile) this.seed(this.host.openDocs().filter((f) => f !== fileId), "cross");
         return;
       }
       case "retrigger": {
