@@ -85,7 +85,7 @@ async function fresh() {
     "../../store/solutionStore": solution, "../../store/preferencesStore": prefs, "../../store/buildStore": ownBuild,
     "../../store/lspStore": store, "../../lib/lsp/bridge": bridge, "./ChipBoundary": boundary,
   });
-  return { bridge: await import(bridge), lsp: await import(store), StatusBar: (await import(statusBar)).default, build: await import(ownBuild), split: await import(split) };
+  return { bridge: await import(bridge), rename: await import(renameStore), lsp: await import(store), StatusBar: (await import(statusBar)).default, build: await import(ownBuild), split: await import(split) };
 }
 
 const status = (phase, revision) => ({ generation: 1, phase, terminalReason: null, caps: null, resync: [], refresh: 0, writerRoom: 0,
@@ -590,4 +590,93 @@ test("a file only in the side view attaches too, and leaves its server when the 
     await wait();
     assert.equal(side in docs(), false);
   } finally { useSolution.setState({ tabs: original, activeFileId: FILE }); }
+});
+
+// F2 before the idle attach: the launch is held here until the user, or the test, wants it.
+async function heldFile(t) {
+  const idle = window.requestIdleCallback;
+  const held = [];
+  window.requestIdleCallback = (run) => { held.push(run); return held.length; };
+  t.after(() => { window.requestIdleCallback = idle; });
+  const { useSolution } = await import(solution);
+  useSolution.setState((state) => ({ clnPath: "/lab/fx/fx.cln", activeFileId: FILE, tabs: [{ ...state.tabs[0], kind: "file", id: FILE, fileId: FILE, name: "main.rs", readOnly: false, content: "fn main() {}" }] }));
+  const env = await fresh();
+  const calls = [];
+  let answer = null;
+  g.invoke = async (command, args) => {
+    calls.push(command);
+    if (command === "lsp_enabled") return true;
+    if (command === "lsp_attach") { calls.push(args.reason); return new Promise((resolve) => { answer = resolve; }); }
+    if (command === "lsp_open") return { state: "synced", epoch: 1, version: 1 };
+    if (command === "lsp_prepare_rename") return { kind: "result", epoch: 1, uri: `file://${FILE}`, value: { placeholder: "main" } };
+    return null;
+  };
+  const noop = () => ({ dispose() {} });
+  let action = null;
+  const model = { uri: { toString: () => FILE }, isDisposed: () => false, onDidChangeContent: noop, onWillDispose: noop,
+    getValue: () => "fn main() {}", getEOL: () => "\n", getVersionId: () => 1, getLanguageId: () => "rust" };
+  await env.bridge.startupComplete();
+  env.bridge.attachMonaco({
+    editor: { getModels: () => [model], getModel: () => model, onDidCreateModel: noop, registerEditorOpener: noop, addEditorAction: (a) => { action = a; }, registerCommand: noop, getEditors: () => [], onDidCreateEditor: noop, setModelMarkers() {} },
+    languages: new Proxy({}, { get: () => noop }), Uri: { parse: (text) => ({ toString: () => text }) }, KeyCode: {},
+  });
+  return { ...env, calls, press: () => action.run({ getModel: () => model, getPosition: () => ({ lineNumber: 1, column: 5 }) }),
+    dialog: () => env.rename.useRename.getState().dialog, attach: (value) => answer(value), deliver: (event) => g.channel.onmessage(event) };
+}
+const renames = { ...status("ready", 5), workspaceReady: true, caps: { sync: "incremental", rename: true, completion: null, signatureHelp: null } };
+
+test("F2 before the idle attach: attached at once, waited for, then the rename dialog", async (t) => {
+  const env = await heldFile(t);
+  await settle();
+  assert.ok(!env.calls.includes("lsp_attach"), "opening a file still waits for idle time");
+  const pressed = env.press();
+  await settle();
+  assert.deepEqual(env.calls.filter((c) => c === "lsp_attach" || c === "asked"), ["lsp_attach", "asked"]);
+  assert.deepEqual(env.dialog(), { waiting: true });
+  env.attach(reply(status("initializing", 1)));
+  await settle();
+  assert.deepEqual(env.dialog(), { waiting: true }, "still waiting while the server starts");
+  env.deliver(batch(renames));
+  await pressed;
+  assert.equal(env.dialog().target?.old, "main", JSON.stringify(env.dialog()));
+  await env.press();
+  assert.equal(env.calls.filter((c) => c === "lsp_attach").length, 1, "attached once");
+});
+
+test("F2 while waiting: leaving the dialog gives up, and a file with no server says why at once", async (t) => {
+  const env = await heldFile(t);
+  const pressed = env.press();
+  await settle();
+  env.rename.useRename.getState().close();
+  await pressed;
+  env.attach(reply(renames));
+  await settle();
+  assert.equal(env.dialog(), null, "nothing opens later");
+  assert.ok(!env.calls.includes("lsp_prepare_rename"));
+
+  const none = await heldFile(t);
+  const second = none.press();
+  await settle();
+  none.attach({ kind: "unavailable", reason: "TypeScript 7 or later was not found." });
+  await second;
+  assert.match(none.dialog().reason, /TypeScript 7 or later was not found/);
+});
+
+test("F2 with a server that does not get ready: the wait ends, and the reason matches the status bar", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const tick = async () => { for (let i = 0; i < 50; i += 1) await Promise.resolve(); };
+  for (const [phase, why] of [["initializing", /still starting/], ["ready", /has not finished reading this file/]]) {
+    const env = await heldFile(t);
+    const open = g.invoke;
+    g.invoke = (command, args) => (command === "lsp_open" ? new Promise(() => {}) : open(command, args));
+    const pressed = env.press();
+    await tick();
+    env.attach(reply(phase === "ready" ? renames : status(phase, 1)));
+    await tick();
+    t.mock.timers.tick(4900); await tick();
+    assert.deepEqual(env.dialog(), { waiting: true }, phase);
+    t.mock.timers.tick(200);
+    if (phase === "initializing") { await pressed; assert.match(env.dialog().reason, why); }
+    else { await tick(); assert.match(env.dialog().reason ?? JSON.stringify(env.dialog()), why); }
+  }
 });

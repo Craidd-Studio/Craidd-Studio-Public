@@ -554,6 +554,55 @@ test("rename: refused by name when a file is read-only, unsaved in another windo
   assert.equal(await readFile(join(outside, "far.ts"), "utf8"), `export function far() { return 1; }\n`);
 });
 
+test("rename: F2 just after opening a file waits for its server instead of refusing", options, async (t) => {
+  const lab = await project(t, RENAME_FILES, TS_PROJECT);
+  const { app, ed } = await start(t, "ts-rename-early");
+  await openSolution(app, lab.cln, "lab");
+  // The first file starts the server; the next ones find it running. Craidd leaves each alone for 1.5 s first.
+  const waits = {};
+  for (const [name, at] of [["area.ts", "1:17"], ["use.ts", "2:20"], ["view.tsx", "2:20"]]) {
+    await ed.open("src", name);
+    const opened = Date.now();
+    await ed.goTo(at);
+    await app.wd.keys(F2);
+    const pressed = Date.now() - opened;
+    const said = await ed.waitRename(/^Rename (area|is not available)/);
+    if (name === "area.ts") await app.screenshot("first");
+    waits[name] = { pressedAfterMs: pressed, answeredAfterMs: Date.now() - opened };
+    assert.match(said, /^Rename area/, `${name}: ${said}`);
+    assert.ok(pressed < 1400, `the key came before Craidd would have attached the file by itself: ${pressed} ms`);
+    await ed.escape();
+    await app.waitFor("the dialog closed", async () => ({ done: (await ed.renaming()) === "" }), 3_000, 30);
+  }
+  console.log(`# ${JSON.stringify(waits)}`);
+  // It is the ordinary dialog: the rename works from here.
+  await ed.rename("2:20", "zone");
+});
+
+test("rename: F2 with a slow server says it is waiting; typing changes nothing and Escape gives up", options, async (t) => {
+  const lab = await project(t, RENAME_FILES, TS_PROJECT);
+  const slow = await mkdtemp(join(tmpdir(), "cui-slow-"));
+  t.after(() => rm(slow, { recursive: true, force: true }));
+  await writeFile(join(slow, "tsc"), `#!/bin/sh\n[ "$1" = --lsp ] && sleep 4\nexec '${join(TS7, "tsc")}' "$@"\n`);
+  await chmod(join(slow, "tsc"), 0o755);
+  const { app, ed } = await start(t, "ts-rename-slow", { path: [slow] });
+  await openSolution(app, lab.cln, "lab");
+  await ed.open("src", "area.ts");
+  await ed.goTo("1:17");
+  await app.wd.keys(F2);
+  await ed.waitRename(/^Rename\n+Waiting for the language server to read this file/, 2_000);
+  await app.wd.keys(..."zone"); await app.wd.keys(WebDriver.KEYS.ENTER);
+  assert.match(await ed.renaming(), /Waiting for the language server/, "a name typed too soon does not close it");
+  await app.screenshot("waiting");
+  await ed.escape();
+  await app.waitFor("the dialog closed", async () => ({ done: (await ed.renaming()) === "" }), 3_000, 30);
+  await ed.waitChip(/^typescript$/);
+  await sleep(1000);
+  assert.equal(await ed.renaming(), "", "nothing opens later");
+  assert.equal(await ed.text(), RENAME_FILES["src/area.ts"], "and nothing was typed into the file");
+  await ed.rename("1:17", "zone");
+});
+
 test("rename: without a server it says why; Rust and C++ have none", options, async (t) => {
   const lab = await project(t, { ...RENAME_FILES, "zrs/Cargo.toml": `[package]\nname = "crate_one"\nversion = "0.1.0"\nedition = "2021"\n`, "zrs/src/main.rs": `fn area() {}\nfn main() { area(); }\n`,
     "cc/compile_flags.txt": "-std=c++20\n", "cc/main.cpp": `static void area() {}\nint main() { area(); }\n` }, { "zrs/Crate.craidd": "rust", "cc/Native.craidd": "cpp", ...TS_PROJECT });

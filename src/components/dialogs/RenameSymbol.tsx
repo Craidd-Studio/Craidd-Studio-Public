@@ -12,7 +12,7 @@ export default function RenameSymbol() {
   const dialog = useRename((s) => s.dialog);
   const applied = useRename((s) => s.applied);
   return <>
-    {dialog && ("reason" in dialog ? <Reason reason={dialog.reason} /> : <Rename key={JSON.stringify(dialog.target)} target={dialog.target} />)}
+    {dialog && ("waiting" in dialog ? <Waiting /> : "reason" in dialog ? <Reason reason={dialog.reason} /> : <Rename key={JSON.stringify(dialog.target)} target={dialog.target} />)}
     {applied && !dialog && <Done />}
   </>;
 }
@@ -33,6 +33,16 @@ function Reason({ reason }: { reason: string }) {
   return <Frame title="Rename is not available" onEscape={close}>
     <p className="px-4 py-4 leading-5">{reason}</p>
     <div className="px-4 py-3 border-t border-zinc-800 flex justify-end"><button autoFocus className={primary} onClick={close}>Close</button></div>
+  </Frame>;
+}
+
+/** The dialog itself has the focus, not Cancel: a name typed at once must not press it. */
+function Waiting() {
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => { body.current?.focus(); }, []);
+  return <Frame title="Rename" onEscape={close}>
+    <div ref={body} tabIndex={-1} className="px-4 py-4 leading-5 outline-none"><p role="status">Waiting for the language server to read this file…</p></div>
+    <div className="px-4 py-3 border-t border-zinc-800 flex justify-end"><button className={plain} onClick={close}>Cancel</button></div>
   </Frame>;
 }
 

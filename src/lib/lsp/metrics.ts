@@ -53,7 +53,7 @@ export function createMetrics(dev: boolean, hostFactory: () => MetricsHost = bro
     /** Clock time of the latest diagnostics reaching the store queue, per route. */
     lastArrivalMs: { push: 0, pull: 0 },
     reports: { full: 0, unchanged: 0 },
-    launches: { idle: 0, timeout: 0 },
+    launches: { idle: 0, timeout: 0, asked: 0 },
     launchScheduledMs: 0,
     /** Provider requests (Stage 1c, decision 53): outcomes per kind; `busy` is the backend's typed server-busy reply. */
     providers: {} as Record<string, { sent: number; applied: number; stale: number; busy: number; empty: number; cancelled: number }>,
@@ -92,7 +92,7 @@ export function createMetrics(dev: boolean, hostFactory: () => MetricsHost = bro
     stored(push: number, pull: number): void { if (dev) state.stored = { push, pull }; },
     pullReport(kind: "full" | "unchanged"): void { if (dev) state.reports[kind]++; },
     launchScheduled(): void { if (dev) state.launchScheduledMs = Math.round(now()); },
-    launched(reason: "idle" | "timeout"): void {
+    launched(reason: "idle" | "timeout" | "asked"): void {
       if (!dev) return;
       state.launches[reason]++;
       emit?.(`[lsp:metrics] ${JSON.stringify({ event: "launch", reason, schedulingDelayMs: Math.round(now()) - state.launchScheduledMs })}`);
