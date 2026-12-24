@@ -51,6 +51,15 @@ fn array_at<'a>(values: &'a serde_json::Value, key: &str) -> Option<&'a Vec<serd
     values.get(key).and_then(|v| v.as_array())
 }
 
+/// The command a package script runs, when it is plainly one Node program:
+/// `node src/main.ts`. Anything a shell would have to read is left alone.
+fn node_script(manifest: &Manifest) -> Option<String> {
+    let scripts = obj_at(&manifest.values, "scripts")?;
+    ["dev", "start"].iter().filter_map(|name| scripts.get(*name)?.as_str()).map(str::trim)
+        .find(|script| script.starts_with("node ") && !script.contains(['&', '|', ';', '<', '>', '$', '`', '*', '(', '\\', '\n']))
+        .map(String::from)
+}
+
 /// Return the ConfigEntries inferred from a solution's projects.
 ///
 /// Tier 1 — Solution Default:
@@ -63,6 +72,7 @@ fn array_at<'a>(values: &'a serde_json::Value, key: &str) -> Option<&'a Vec<serd
 ///   Entries for projects with an unambiguous manifest.
 ///     * cargo manifest with a `bin` → "cargo build" and "cargo run"
 ///     * npm manifest with `scripts.dev` → "npm run dev"
+///     * npm manifest whose `dev` or `start` script is one Node program → debug it
 ///     * runnable csproj → "dotnet build" and "dotnet run"
 ///     * CMakeLists.txt → "cmake --build build"
 #[tauri::command]
@@ -129,6 +139,20 @@ pub fn infer_configs(solution: CraiddSolution) -> Result<Vec<ConfigEntry>, Strin
                 }
             }
             out.push(entry);
+        }
+        for manifest in project.manifests.iter().filter(|manifest| manifest.kind == "npm") {
+            let Some(command) = node_script(manifest) else { continue; };
+            let entry = |kind: &str, method: &str, command: String| ConfigEntry { embedded_mono_jit_map:false,
+                name: format!("{}: {}", project.name, if kind == "debug" { "node debug".into() } else { command.clone() }),
+                best_fit: false, related_projects: vec![], slots: None, kind: kind.into(), target: project.path.clone(),
+                method: Some(method.into()), command: Some(command), cwd: cwd_for_manifest(&solution, manifest),
+                origin: "inferred".into(), profiles: vec![], default_profile: None, linked: None, order: None };
+            // With no `dev` script nothing above offered a way to run it.
+            if obj_at(&manifest.values, "scripts").is_some_and(|scripts| !scripts.contains_key("dev")) {
+                out.push(entry("run", "npm", format!("{} run start", package_manager(manifest))));
+            }
+            out.push(entry("debug", "node", command));
+            break;
         }
     }
 
@@ -466,6 +490,22 @@ mod tests {
             path: format!("/tmp/{kind}"),
             folder: "/tmp".into(),
             values,
+        }
+    }
+
+    #[test]
+    fn a_script_that_is_one_node_program_can_be_run_and_debugged() {
+        let infer = |scripts: serde_json::Value| infer_configs(CraiddSolution { name: "api".into(), root: "/tmp".into(),
+            projects: vec![mk_project("api", "typescript", "api/api.craidd", vec![mk_manifest("npm", serde_json::json!({ "scripts": scripts }))])],
+            build: vec![], run_default: None, debug_default: None, autostart: vec![], default_project: None, default_build: None,
+            configs: vec![], default_config: None, inferred_configs: vec![] }).unwrap().into_iter()
+            .map(|entry| (entry.kind, entry.method.unwrap(), entry.command.unwrap())).collect::<Vec<_>>();
+        let entry = |kind: &str, method: &str, command: &str| (kind.to_string(), method.to_string(), command.to_string());
+        assert_eq!(infer(serde_json::json!({ "start": "node src/main.ts --port 80" })), [entry("run", "npm", "npm run start"), entry("debug", "node", "node src/main.ts --port 80")]);
+        assert_eq!(infer(serde_json::json!({ "dev": "node --watch src/main.ts", "start": "node dist/main.js" })), [entry("run", "npm", "npm run dev"), entry("debug", "node", "node --watch src/main.ts")]);
+        assert_eq!(infer(serde_json::json!({ "dev": "vite", "start": "node server.js" })), [entry("run", "npm", "npm run dev"), entry("debug", "node", "node server.js")]);
+        for unclear in ["tsc && node dist/main.js", "node $FILE", "nodemon src/main.ts", "NODE_ENV=x node a.js", "node"] {
+            assert_eq!(infer(serde_json::json!({ "start": unclear })), [], "{unclear}");
         }
     }
 

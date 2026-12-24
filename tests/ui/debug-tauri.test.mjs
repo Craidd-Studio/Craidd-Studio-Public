@@ -1,0 +1,200 @@
+// Debugging a Tauri app's Rust and its window together, in the real IDE.
+// Opt-in: CRAIDD_TEST_TAURI_APP=<disposable copy of a wizard "Tauri + React" project with its node_modules,
+// whose src/main.tsx is docs/feats/debugging/evidence/2026-12-23-typescript/prototype/main.tsx>.
+// CRAIDD_TEST_TAURI_RELEASE=<that app's release build> also checks that it opens nothing.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { networkInterfaces, tmpdir } from "node:os";
+import { join } from "node:path";
+import { openSolution, switchToLabel } from "./lib/harness.mjs";
+import { sleep } from "./lib/editor.mjs";
+import { connects, start as startIde } from "./lib/debugger.mjs";
+import { WebDriver } from "./lib/webdriver.mjs";
+
+const ROOT = process.env.CRAIDD_TEST_TAURI_APP;
+const RELEASE = process.env.CRAIDD_TEST_TAURI_RELEASE;
+const options = { timeout: 170_000, skip: ROOT ? false : "set CRAIDD_TEST_TAURI_APP" };
+const { F5, F9, F10, SHIFT, ENTER } = WebDriver.KEYS;
+const APP = /\/debug\/app( |$)/;
+const SCRIPT = ROOT && join(ROOT, "src/main.tsx");
+const portOf = (address) => Number(address.split(":").pop());
+
+async function lab(t, command = "cargo build", kind = "debug", method = "cargo") {
+  const original = await readFile(SCRIPT, "utf8");
+  t.after(() => writeFile(SCRIPT, original));
+  await writeFile(join(ROOT, "src-tauri/src-tauri.craidd"), `[project]\nname = "src-tauri"\nlanguage = "rust"\nroot = "."\nkind = "application"\n`);
+  const cln = join(ROOT, "lab.cln");
+  await writeFile(cln, `[solution]\nname = "lab"\nversion = "1.0"\nprojects = ["src-tauri/src-tauri.craidd"]\n\n[[config]]\nname = "App"\nkind = "${kind}"\ntarget = "src-tauri/src-tauri.craidd"\nmethod = "${method}"\ncommand = "${command}"\n`);
+  return { cln, original };
+}
+const start = (t, name, environment) => startIde(t, `debug-tauri-${name}`, APP, environment);
+const gone = (ide) => ide.app.waitFor("the app has ended", async () => { const value = await ide.programs(); return { done: value.length === 0, value }; }, 10_000, 50);
+
+test("Rust and the window in one session: breakpoints, values, steps, an edit, and Stop ends both", options, async (t) => {
+  const { cln, original } = await lab(t);
+  const ide = await start(t, "both");
+  await openSolution(ide.app, cln, "lab");
+  await ide.breakpoint("src/main.tsx", 31); // Runs once, as the page loads.
+  await ide.key(F5);
+  await ide.at("main.tsx:31", 90_000);
+  const said = await ide.output();
+  assert.match(said, /only this computer can reach \(127\.0\.0\.1:\d+\)/);
+  await ide.breakpoint("src/main.tsx", 11);
+  await ide.key(F5);
+  await ide.at("main.tsx:11");
+  assert.match(await ide.section("Call stack"), /total[\s\S]*main\.tsx:11[\s\S]*main\.tsx:22/);
+  assert.match(await ide.section("Variables"), /item[\s\S]*name: "a", qty: 2/);
+  await ide.app.wd.sendKeys(await ide.app.wd.find("//input[@placeholder='Add expression']"), "item.qty * 100" + ENTER);
+  await ide.app.waitFor("watch", async () => { const value = await ide.section("Watch"); return { done: /200/.test(value), value }; }, 5_000, 50);
+  await ide.ed.goTo("11:14");
+  assert.match(await ide.ed.hover(), /item/);
+  await ide.app.wd.keys(WebDriver.KEYS.ESCAPE);
+  await ide.app.screenshot("window-paused");
+  await ide.key(F10);
+  await ide.at("main.tsx:10");
+
+  // Rust, while the window is paused: it stops once the window calls it, and neither stays stuck.
+  await ide.ed.open("src-tauri", "src", "lib.rs");
+  await ide.ed.goTo("2"); await ide.app.wd.keys(F9);
+  await ide.ed.open("src", "main.tsx");
+  await ide.ed.goTo("11"); await ide.app.wd.keys(F9); // Off again.
+  await ide.key(F5);
+  await ide.at("lib.rs:2");
+  assert.match(await ide.section("Call stack"), /greet/);
+  await ide.app.screenshot("rust-paused");
+  await ide.ed.open("src-tauri", "src", "lib.rs");
+  await ide.ed.goTo("2"); await ide.app.wd.keys(F9);
+  await ide.breakpoint("src/main.tsx", 24);
+  await ide.key(F5);
+  await ide.at("main.tsx:24");
+  await ide.ed.goTo("24"); await ide.app.wd.keys(F9);
+  await ide.key(F5);
+
+  // Another program edits the file; the breakpoint moves with the reloaded code.
+  await writeFile(SCRIPT, `// one\n// two\n${original}`);
+  await sleep(2500);
+  await ide.breakpoint("src/main.tsx", 13);
+  await ide.at("main.tsx:13");
+  assert.match(await ide.section("Variables"), /sum/);
+
+  const [{ ports }] = await ide.programs();
+  assert.equal(ports.length, 2, "the inspector and WebKit's own hub behind it");
+  const outside = Object.values(networkInterfaces()).flat().filter((item) => item.family === "IPv4" && !item.internal).map((item) => item.address);
+  for (const address of ports) {
+    assert.match(address, /^127\.0\.0\.1:\d+$/);
+    for (const host of outside) assert.equal(await connects(host, portOf(address)), false);
+  }
+  await ide.key([SHIFT, F5]);
+  await ide.ended();
+  await gone(ide);
+  for (const address of ports) assert.equal(await connects("127.0.0.1", portOf(address)), false, "closed with the session");
+
+  // And again: the window paused by itself, then stopped while everything runs.
+  await ide.ed.goTo("13"); await ide.app.wd.keys(F9);
+  await ide.ed.open("src", "main.tsx");
+  await ide.key(F5);
+  await ide.app.waitFor("running again", async () => { const [program] = await ide.programs(); return { done: (await ide.session()).status === "running" && program?.ports.length === 2, value: program }; }, 60_000, 100);
+  await ide.app.wd.click(await ide.app.wd.find("//button[@aria-haspopup='dialog' and contains(@aria-label,'hreads')]"));
+  await ide.app.wd.click(await ide.app.wd.find("//button[contains(@aria-label,'pause this window')]"));
+  await ide.app.waitFor("the window pauses", async () => { const value = await ide.session(); return { done: value.status === "paused" && /^main\.tsx:/.test(value.where) && value.reason === "pause", value }; }, 10_000, 50);
+  await ide.app.screenshot("window-paused-by-hand");
+  await ide.app.wd.keys(WebDriver.KEYS.ESCAPE);
+  await ide.app.wd.execute("document.querySelector('.fixed.inset-0.z-40')?.click();");
+  await ide.key(F5);
+  await ide.app.waitFor("running", async () => { const value = await ide.session(); return { done: value.status === "running", value }; }, 10_000, 50);
+  await ide.key([SHIFT, F5]);
+  await gone(ide);
+});
+
+test("two Craidd windows debug the app at once; Stop in one leaves the other stepping", options, async (t) => {
+  const { cln } = await lab(t);
+  const ide = await start(t, "linked");
+  const labels = [];
+  for (let n = 0; n < 2; n += 1) { labels.push(await openSolution(ide.app, cln, "lab")); await ide.ed.open("src", "main.tsx"); }
+  for (const label of labels) {
+    await switchToLabel(ide.app, label);
+    await ide.key(F5);
+    await ide.said(/only this computer can reach/, 90_000);
+  }
+  const both = await ide.programs();
+  assert.equal(new Set(both.flatMap(({ ports }) => ports)).size, 4, "ports of their own");
+  await ide.breakpoint("src/main.tsx", 11); // Belongs to the second window.
+  await ide.at("main.tsx:11");
+  await switchToLabel(ide.app, labels[0]);
+  assert.equal((await ide.session()).status, "running");
+  await ide.key([SHIFT, F5]);
+  await ide.app.waitFor("one app left", async () => { const value = await ide.programs(); return { done: value.length === 1, value }; }, 10_000, 50);
+  await switchToLabel(ide.app, labels[1]);
+  await ide.key(F10);
+  await ide.at("main.tsx:10");
+  await ide.app.screenshot("two-windows");
+  await switchToLabel(ide.app, labels[0]);
+  await ide.app.invoke("close_linked_window", { targetLabel: labels[1] });
+  await gone(ide);
+});
+
+test("the app ending on its own ends the session and closes the port", options, async (t) => {
+  const { cln } = await lab(t);
+  const ide = await start(t, "ends");
+  await openSolution(ide.app, cln, "lab");
+  await ide.ed.open("src", "main.tsx");
+  await ide.key(F5);
+  await ide.said(/only this computer can reach/, 90_000);
+  const [{ pid, ports }] = await ide.programs();
+  process.kill(pid, "SIGKILL"); // Started by this test.
+  await ide.ended();
+  await gone(ide);
+  for (const address of ports) assert.equal(await connects("127.0.0.1", portOf(address)), false);
+});
+
+test("without a usable Node, Rust is still debugged and the reason is shown", options, async (t) => {
+  const { cln } = await lab(t);
+  const folder = await mkdtemp(join(tmpdir(), "old-node-"));
+  await writeFile(join(folder, "node"), "#!/bin/sh\necho v20.19.1\n");
+  await chmod(join(folder, "node"), 0o755);
+  const ide = await start(t, "old-node");
+  await openSolution(ide.app, cln, "lab");
+  await ide.app.invoke("set_tool_default", { language: "typescript", role: "runtime", path: join(folder, "node") });
+  await ide.ed.open("src-tauri", "src", "lib.rs");
+  await ide.ed.goTo("2"); await ide.app.wd.keys(F9);
+  await ide.key(F5);
+  await ide.at("lib.rs:2", 90_000);
+  assert.match(await ide.output(), /Debugging Rust only, not the window's TypeScript: .*20\.19/);
+  await ide.key([SHIFT, F5]);
+  await gone(ide);
+});
+
+test("a normal Run opens nothing", options, async (t) => {
+  const { cln } = await lab(t, "npm run tauri dev", "run", "npm");
+  const ide = await start(t, "run");
+  await openSolution(ide.app, cln, "lab");
+  await ide.ed.open("src", "main.tsx");
+  await ide.app.wd.click(await ide.app.wd.find("//button[starts-with(@title,'Run') or starts-with(@aria-label,'Run')]"));
+  await ide.app.waitFor("the app runs", async () => { const value = await ide.programs(); return { done: value.length > 0, value }; }, 90_000, 100);
+  await sleep(4000);
+  assert.deepEqual((await ide.programs()).flatMap(({ ports }) => ports), []);
+  await ide.app.screenshot("run");
+});
+
+test("Debug told to leave the window alone opens nothing, and still debugs Rust", options, async (t) => {
+  const { cln } = await lab(t);
+  const ide = await start(t, "rust-only", { CRAIDD_DEBUG_WINDOW: "0" });
+  await openSolution(ide.app, cln, "lab");
+  await ide.ed.open("src-tauri", "src", "lib.rs");
+  await ide.ed.goTo("2"); await ide.app.wd.keys(F9);
+  await ide.key(F5);
+  await ide.at("lib.rs:2", 90_000);
+  assert.deepEqual((await ide.programs()).flatMap(({ ports }) => ports), []);
+  await ide.key([SHIFT, F5]);
+  await gone(ide);
+});
+
+test("a release build opens nothing", { ...options, skip: options.skip || (RELEASE ? false : "set CRAIDD_TEST_TAURI_RELEASE") }, async (t) => {
+  const child = spawn(RELEASE, [], { stdio: "ignore" });
+  t.after(() => child.kill("SIGKILL"));
+  await sleep(4000);
+  assert.equal(child.exitCode, null, "it runs");
+  assert.doesNotMatch(execFileSync("ss", ["-ltnpH"], { encoding: "utf8" }), new RegExp(`pid=${child.pid},`));
+});

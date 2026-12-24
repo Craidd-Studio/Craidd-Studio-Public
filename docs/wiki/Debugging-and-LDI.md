@@ -11,6 +11,48 @@ Watch expressions. Source hover values require an appropriate stopped context.
 Start with [the C#/Rust/C++ MT lab](https://github.com/Craidd-Studio/Craidd-Studio-Public/blob/master/workspaces/mt-lab/README.md).
 Select a basic console case before adding GUI or linked-native complexity.
 
+## Node programs in TypeScript and JavaScript
+
+Add a Debug configuration with the method `node` and a command such as
+`node src/main.ts`. If the project's `dev` or `start` script is a plain `node`
+command, Craidd offers the configuration itself. Debugging needs Node 22.2 or
+later, and 22.18 or later to run `.ts` files directly. For compiled TypeScript,
+build with `"sourceMap": true` and run the compiled file: breakpoints and
+stepping stay in the `.ts` files.
+
+While a program is being debugged, Node opens a port that only this computer can
+reach, at a random number and with a secret address. It closes when the session
+ends. A program running as your user could find that address and run code in the
+debugged program, so don't debug beside software you do not trust. A normal Run
+opens no port.
+
+Child processes and workers run but are not debugged. An error thrown at the top
+level of an ES module ends the program without pausing first.
+
+A command that names one particular Node, such as `/opt/other/node main.ts`, is
+debugged with that one. Otherwise Craidd uses the Node chosen in Preferences.
+
+## The window of a Tauri app
+
+Debug on a Tauri project covers its Rust and its window in one session. Set
+breakpoints in the `.ts` and `.tsx` files as well. The window appears in the
+Threads list as "Tauri window". Click it there while it runs to pause it. Stop
+ends both. It needs Node 22.2 or later; without it, only Rust is debugged and the
+output says why.
+
+If there are breakpoints in the window's files when you start, Craidd reloads the
+window once, so that code which runs as the page loads can stop. While Rust is
+paused the window stands still too, and its values can't be read until Rust
+continues.
+
+While the app is being debugged, WebKitGTK opens a port that only this computer
+can reach, at a random number. It has no password: any program on this computer,
+including one run by another user, could connect to it and control the app's
+window. Web pages can't. Don't debug on a computer you share with people or
+software you do not trust. The port closes when the session ends, and a normal
+Run or a release build opens none. To debug Rust alone and open no port, set
+`CRAIDD_DEBUG_WINDOW=0` in the build profile's environment.
+
 ## Threads
 
 The Threads control selects an inspection/step target. It does not guarantee
@@ -45,5 +87,5 @@ qualified. Unity managed attach is a separate experiment, not Unity LDI support.
 
 ---
 
-*Last updated: 17 November 2026. Author(s): ShinkuKira21.*
+*Last updated: 24 December 2026. Author(s): ShinkuKira21.*
 *This document is a record.*

@@ -15,7 +15,7 @@ interface Props {
 
 const inputClass = "w-full min-w-0 rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-blue-500 disabled:border-zinc-800 disabled:text-zinc-500";
 const kinds: ConfigKind[] = ["run", "build", "debug", "test"];
-const methods = ["cargo", "npm", "shell", "dotnet", "cmake", "python", "plan"];
+const methods = ["cargo", "npm", "node", "shell", "dotnet", "cmake", "python", "plan"];
 
 interface DebugPrerequisite { configPath: string; command: string; cwd: string; url: string }
 
@@ -76,7 +76,7 @@ export default function ConfigurationForm({ config, projects, allConfigs, soluti
             <Field label="Project"><select className={inputClass} value={config.target} disabled={!editable} onChange={(e) => set({ target: e.target.value })}><option value=".">Whole solution</option>{projects.map((project) => <option key={project.path} value={project.path}>{project.name}</option>)}</select></Field>
             <Field label="Method"><select className={inputClass} value={config.method ?? ""} disabled={!editable} onChange={(e) => set(e.target.value === "plan" ? { method: "plan", kind: "build", target: ".", order: { steps: [] }, command: undefined } : { method: e.target.value || undefined })}><option value="">Automatic</option>{methods.map((method) => <option key={method} value={method}>{method === "plan" ? "Build order" : method}</option>)}</select></Field>
             {config.method === "plan" ? <BuildOrderEditor config={config} configs={allConfigs} editable={editable} onChange={onChange} /> : <>
-            <Field label="Command"><input className={inputClass + " font-mono"} value={config.command ?? ""} disabled={!editable} placeholder="Derived from method when empty" onChange={(e) => set({ command: e.target.value || undefined })} /></Field>
+            <Field label="Command"><input className={inputClass + " font-mono"} value={config.command ?? ""} disabled={!editable} placeholder={config.method === "node" ? "node src/main.ts" : "Derived from method when empty"} onChange={(e) => set({ command: e.target.value || undefined })} /></Field>
             <Field label="Working directory"><input className={inputClass + " font-mono"} value={config.cwd ?? ""} disabled={!editable} placeholder="Project folder when empty" onChange={(e) => set({ cwd: e.target.value || undefined })} /></Field>
             <Field label="Before this action"><select className={inputClass} disabled={!editable} value={config.order?.before ?? ""}
               onChange={(event) => set({ order: event.target.value ? { before: event.target.value, steps: [] } : undefined })}>

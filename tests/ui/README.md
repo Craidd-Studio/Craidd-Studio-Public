@@ -104,6 +104,26 @@ the default is Wayland. It needs `mutter`, `dbus-run-session` and, for
 `terminal-clipboard.test.mjs`, Python with GTK 3. It is not a full desktop
 session: input methods, portals and settings daemons are missing.
 
+## Node debugging
+
+`debug-node.test.mjs` debugs disposable TypeScript and JavaScript programs in the
+real IDE. It is opt-in: set `CRAIDD_TEST_NODE_DEBUG=1`. It needs Node 22.18 or
+later and `ss`, and an X11 display for the same reason as the language servers
+below. `node --test tests/nodeDebugAdapter.test.mjs` tests the adapter alone and
+needs no display.
+
+## Tauri debugging
+
+`debug-tauri.test.mjs` debugs a Tauri app's Rust and its window together. It is
+opt-in: set `CRAIDD_TEST_TAURI_APP` to a disposable copy of a wizard "Tauri +
+React" project with its `node_modules`, whose `src/main.tsx` is replaced by
+[the prototype's](../../docs/feats/debugging/evidence/2026-12-23-typescript/prototype/main.tsx)
+and whose `greet` command is on line 2 of `lib.rs`. The tests edit and restore
+that file. `CRAIDD_TEST_TAURI_RELEASE` may name the app's release build, to check
+that it opens nothing. It needs `lldb-dap`, WebKitGTK, `ss` and an X11 display.
+`node --test tests/tauriDebugAdapter.test.mjs` tests the adapter with stand-ins
+and needs none of them.
+
 ## Language servers
 
 `lsp-typescript.test.mjs` opens disposable projects in the real IDE and reads

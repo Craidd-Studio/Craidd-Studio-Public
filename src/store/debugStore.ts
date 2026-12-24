@@ -75,8 +75,10 @@ interface DebugState {
   threadLanguage: string | null;
   exclusiveStepTarget: ExclusiveStepTarget | null;
   exclusiveStepOutcome: string | null;
-  start: (method: "cargo" | "dotnet" | "cmake", cwd: string, profile: string, commandArgs?: string[], env?: Record<string, string>, order?: OrderRequest) => Promise<void>;
+  start: (method: "cargo" | "dotnet" | "cmake" | "node", cwd: string, profile: string, commandArgs?: string[], env?: Record<string, string>, order?: OrderRequest, program?: string) => Promise<void>;
   control: (action: "continue" | "pause" | "stepOver" | "stepInto" | "stepOut" | "stop") => Promise<void>;
+  /** Pause one window of a Tauri app, leaving Rust running. */
+  pauseWindow: (threadId: number) => Promise<void>;
   selectThread: (threadId: number) => Promise<void>;
   refreshThreads: () => Promise<void>;
   stepNativeThreadOnly: () => Promise<void>;
@@ -111,10 +113,11 @@ export const useDebug = create<DebugState>((set, get) => ({
   nativeStepTarget: null, nativeStepOutcome: null, nativeReleaseFailed: false, nativeCanRetryRelease: false,
   selectedThreadId: null, selectionEpoch: 0, inspectionError: null,
   exclusiveNextSessionKey: null, exclusiveMethod: null, threadLanguage: null, exclusiveStepTarget: null, exclusiveStepOutcome: null,
-  start: async (method, cwd, profile, commandArgs = [], env = {}, order) => {
+  start: async (method, cwd, profile, commandArgs = [], env = {}, order, program) => {
     if (["building", "starting", "running", "paused"].includes(get().status)) return;
     const language = method === "cargo" ? "Rust" : method === "dotnet" ? "C#" : "C++";
-    set({ target: null, attached: false, modules: [], status: "building", output: `Building a debuggable ${language} executable…\n`, frames: [], variables: [], file: null, line: null,
+    const opening = method === "node" ? `$ ${program ?? "node"} ${commandArgs.join(" ")}\n` : `Building a debuggable ${language} executable…\n`;
+    set({ target: null, attached: false, modules: [], status: "building", output: opening, frames: [], variables: [], file: null, line: null,
       threads: [], completedThreads: [], threadsStale: false, allThreadsStopped: false, threadSessionKey: null,
       nativeSingleStepSessionKey: null, nativeStepTarget: null, nativeStepOutcome: null, nativeReleaseFailed: false, nativeCanRetryRelease: false,
       selectedThreadId: null, selectionEpoch: 0, inspectionError: null,
@@ -123,7 +126,7 @@ export const useDebug = create<DebugState>((set, get) => ({
       const { invoke } = await import("@tauri-apps/api/core");
       const solutionPath = useSolution.getState().clnPath;
       if (!solutionPath) throw new Error("Open a solution before starting the debugger");
-      await invoke("start_debug", { requestSpec: { cwd, method, profile, solutionPath, commandArgs, env, order,
+      await invoke("start_debug", { requestSpec: { cwd, method, profile, solutionPath, commandArgs, env, order, program,
         breakpoints: useBreakpoints.getState().points } });
     } catch (error) {
       const cancelled = String(error).includes("Debug build cancelled") || String(error).includes("Build order cancelled");
@@ -135,6 +138,10 @@ export const useDebug = create<DebugState>((set, get) => ({
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("debug_control", { action });
     } catch (error) { set({ output: get().output + `Debug ${action} failed: ${String(error)}\n` }); }
+  },
+  pauseWindow: async (threadId) => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("debug_pause_window", { threadId });
   },
   selectThread: async (threadId) => {
     const { invoke } = await import("@tauri-apps/api/core");
