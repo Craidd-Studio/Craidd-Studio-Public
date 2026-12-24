@@ -99,21 +99,42 @@ test("a report for an older versionId is stale and dropped", async () => {
   assert.equal(h.scheduler.stats.stale, 1);
 });
 
-test("refresh seeds visible documents first, flags the rest, and a burst of refreshes coalesces", async () => {
-  const h = harness({ open: ["a", "b", "c", "d"], visible: ["c"] });
+// Until 24 December 2026 a refresh asked about visible documents only; the user changed that rule (CJB f9f39748).
+test("refresh seeds every open document, visible first, and a burst of refreshes coalesces", async () => {
+  const h = harness({ open: ["a", "b", "c", "d"], visible: ["c"], limits: { concurrency: 1 } });
   // V23: refresh arrives in bursts. The first starts a wave; the rest merge into one next wave.
   for (let i = 0; i < 10; i++) h.scheduler.refresh();
   await settle();
-  assert.deepEqual(h.sent.map(([f]) => f), ["c"]);
-  assert.deepEqual(h.scheduler.flagged().sort(), ["a", "b", "d"]);
+  assert.deepEqual(h.sent.map(([f]) => f), ["c", "d", "b", "a"]);
   await h.c.advance(250);
-  assert.deepEqual(h.sent.map(([f]) => f), ["c", "c"], "ten refreshes cost two pulls, not ten");
+  assert.equal(h.sent.length, 8, "ten refreshes cost two rounds, not ten");
   assert.equal(h.scheduler.stats.waves, 2);
-  h.scheduler.activated("b");
-  await h.c.advance(250);
-  assert.deepEqual(h.sent.map(([f]) => f), ["c", "c", "b"], "a flagged document pulls once when it becomes visible");
+  assert.deepEqual(h.scheduler.flagged(), []);
   await h.c.advance(10_000);
-  assert.equal(h.sent.length, 3);
+  assert.equal(h.sent.length, 8);
+});
+
+test("refreshes with more open documents than a round holds: twelve asked, the rest when shown", async () => {
+  const open = Array.from({ length: 20 }, (_, i) => `f${i}`);
+  const h = harness({ open, visible: ["f0"] });
+  h.scheduler.refresh();
+  await settle();
+  assert.equal(h.sent.length, 12);
+  assert.equal(h.sent[0][0], "f0", "the visible one first");
+  assert.equal(h.scheduler.flagged().length, 8);
+  await h.c.advance(10_000);
+  assert.equal(h.sent.length, 12, "no further round by itself");
+  h.scheduler.activated("f1");
+  await settle();
+  assert.equal(h.sent.at(-1)[0], "f1", "a flagged document is asked about when it becomes visible");
+});
+
+test("focus asks about visible documents only and flags the rest", async () => {
+  const h = harness({ open: ["a", "b", "c"], visible: ["b"] });
+  h.scheduler.focused();
+  await settle();
+  assert.deepEqual(h.sent.map(([f]) => f), ["b"]);
+  assert.deepEqual(h.scheduler.flagged().sort(), ["a", "c"]);
 });
 
 test("cross-document seeds follow a changed document's settled pull, bounded by concurrency and the per-wave maximum", async () => {
