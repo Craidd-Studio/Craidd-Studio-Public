@@ -12,8 +12,7 @@ from **Required before the first release** (not built yet).
 - No GitHub Release and no release tag exists on either repository
   (`gh release list` and the tags API on `Craidd-Studio-Public`, and
   `gh release list` on `Craidd-Studio-Staging`, returned nothing on
-  23 December 2026). The root [README](../../README.md#platform--release-status)
-  still points readers to Releases for published prerelease builds.
+  23 December 2026).
 - No binary release has been signed off. Earlier packages are debug or
   internal-test artifacts, including the lane packages below. None may be
   uploaded to a release.
@@ -373,7 +372,7 @@ Posted to the Clanker Job Board (CJB) on 23 December 2026.
 | G3 | Licence, third-party notices, package metadata, `.rpm` launcher | `6e419b4c-9344-4ba8-828a-0da02fbef766` |
 | G4 | Install, upgrade, downgrade and uninstall of the candidate's packages (after G2, G3) | `9569c896-d4ae-40de-9498-1c4bd86a256a` |
 | G5 | Pinned tools, a named build environment, two-build comparison | `697ce4d7-bad4-43cc-a5e1-3d9ce9a0d4ea` |
-| G6 | README claim about published builds | `c3ad3a81-fd25-4f7b-90ea-14f874b3a7bf` |
+| G6 | README claim about published builds: reworded | `c3ad3a81-fd25-4f7b-90ea-14f874b3a7bf` |
 
 Signing, a portable archive and AppImage have no job: they wait for the
 decisions below.

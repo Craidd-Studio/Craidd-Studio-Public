@@ -83,9 +83,12 @@ current integrated build has not been requalified there. Windows and macOS are
 not supported alpha targets.
 
 Craidd Studio is publicly available to try from source as an early alpha using
-the commands above. See [Releases](https://github.com/Craidd-Studio/Craidd-Studio-Public/releases)
-for published prerelease builds, availability and build-specific notes. The local
-debug package used for internal integration checks is a separate testing artifact.
+the commands above. **No binary release has been published:** as of
+24 December 2026 there is no GitHub Release or tag, so run it from source.
+Published builds will appear under
+[Releases](https://github.com/Craidd-Studio/Craidd-Studio-Public/releases). The
+local debug package used for internal integration checks is a separate testing
+artifact and is not a release.
 
 Rust language intelligence and the profiling, Unity and thread-control experiments
 retain documented limits. Human acceptance, optimized performance and clean-machine
