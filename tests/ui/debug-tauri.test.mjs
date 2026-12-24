@@ -309,18 +309,17 @@ for (const action of ["reload", "close", "continue"]) {
 
 test("one paused window reloads or closes, by itself and with Rust paused as well", { ...options, timeout: 240_000 }, async (t) => {
   const { ide, threads, tell, windows, session } = await twoWindows(t, "one-paused");
-  const beat = 4;
   for (const action of ["reload", "close"]) for (const rustToo of [false, true]) {
-    if (!(await threads()).some((label) => /: side,/.test(label))) await tell("open");
+    if (action === "close" || !rustToo) await tell("open"); // Does nothing if it is open.
     await windows("both windows", bothNamed);
     await threads("Tauri window: side,"); // Pauses it, as it runs.
     await session("side paused", ({ status, reason }) => status === "paused" && reason === "pause");
     if (rustToo) {
-      await ide.breakpoint("src-tauri/src/lib.rs", beat);
+      await ide.breakpoint("src-tauri/src/lib.rs", 4);
       await sleep(1500); // LLDB sets it in a running program in its own time.
       await tell("beat");
-      await ide.at(`lib.rs:${beat}`);
-      await ide.ed.goTo(String(beat)); await ide.app.wd.keys(F9);
+      await ide.at("lib.rs:4");
+      await ide.ed.goTo("4"); await ide.app.wd.keys(F9);
       await threads("Tauri window: main,");
       await ide.key(F5);
       await ide.said(/this window is not paused, Rust is: choose ".+ #\d+" in Threads to continue it/);
