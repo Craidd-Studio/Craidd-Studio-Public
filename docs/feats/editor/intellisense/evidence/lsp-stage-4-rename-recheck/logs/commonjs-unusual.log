@@ -1,0 +1,21 @@
+# exported object: from a use: {"result":"OK","before":"6","after":"6","types":"clean","texts":{"src/common.cjs":"function thrice(n) { return n * 3; }\nconst api = { triple: thrice };\nmodule.exports = api;\n","src/main.cjs":"const api = require(\"./common.cjs\");\nconsole.log(api.triple(2));\n"}}
+# exports["name"]: from a use: {"result":"SCRIPT ERROR","error":"Timed out: rename answer for four. Last: {\"done\":false,\"value\":\"\"}"}
+# exports["name"]: from the definition: {"result":"SCRIPT ERROR","error":"Timed out: rename answer for four. Last: {\"done\":false,\"value\":\"\"}"}
+# exports split over two lines: from the definition: {"result":"BROKEN","before":"8\n4","after":"THROWS TypeError: lib.quad is not a function","types":"src/main.cjs(2,17): error TS2339: Property 'quad' does not exist on type 'typeof src/common\")'.\nsrc/main.cjs(3,9): error TS2305: Module '\"./common.cjs\"' has no exported member 'quad'.","texts":{"src/common.cjs":"exports\n  .four = (n) => n * 4;\n"}}
+# exports.name used in its own file: from that use: {"result":"REFUSED","why":"Rename quad \"quad\" is exported with \"exports.quad = …\" in common.cjs. The language server does not find its uses in other files, so renaming it could break them. Nothing was changed. Cancel Show changes","changed":[],"before":"8\n4"}
+# chained exports: from the definition: {"result":"REFUSED","why":"Rename quad \"quad\" is exported with \"exports.quad = …\" in common.cjs. The language server does not find its uses in other files, so renaming it could break them. Nothing was changed. Cancel Show changes","changed":[],"before":"8\n4"}
+# a comment before the equals sign: {"result":"BROKEN","before":"8\n4","after":"THROWS TypeError: lib.quad is not a function","types":"src/main.cjs(2,17): error TS2339: Property 'quad' does not exist on type 'typeof src/common\")'.\nsrc/main.cjs(3,9): error TS2305: Module '\"./common.cjs\"' has no exported member 'quad'.","texts":{"src/common.cjs":"exports.four /* the main one */ = (n) => n * 4;\n"}}
+# value on the next line after exports.name: {"result":"BROKEN","before":"8\n4","after":"THROWS TypeError: lib.quad is not a function","types":"src/main.cjs(2,17): error TS2339: Property 'quad' does not exist on type 'typeof src/common\")'.\nsrc/main.cjs(3,9): error TS2305: Module '\"./common.cjs\"' has no exported member 'quad'.","texts":{"src/common.cjs":"exports.four\n  = (n) => n * 4;\n"}}
+# Object.assign onto module.exports: from a use: {"result":"SCRIPT ERROR","error":"Timed out: rename answer for four. Last: {\"done\":false,\"value\":\"\"}"}
+# module.exports = { name: function }: from a use: {"result":"OK","before":"8\n4","after":"8\n4","types":"clean","texts":{"src/common.cjs":"module.exports = { four: function (n) { return n * 4; } };\n","src/main.cjs":"const lib = require(\"./common.cjs\");\nconsole.log(lib.four(2));\nconst { four: quad } = require(\"./common.cjs\");\nconsole.log(quad(1));\n"}}
+# two shorthands, one renamed: {"result":"OK","before":"8\n4","after":"8\n4","types":"clean","texts":{"src/common.cjs":"function quad(n) { return n * 4; }\nfunction other() {}\nmodule.exports = { four: quad, other };\n","src/main.cjs":"const lib = require(\"./common.cjs\");\nconsole.log(lib.four(2));\nconst { four: quad } = require(\"./common.cjs\");\nconsole.log(quad(1));\n"}}
+# layout next line: from a use: {"result":"REFUSED","why":"Rename quad The language server would rename \"quad\" where it is declared but not here, which would break this use. It does this for names exported with \"exports.quad = …\". Cancel Show changes","changed":[],"before":"8\n4"}
+✔ CommonJS renames (183685.974429ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 183729.475541

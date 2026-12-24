@@ -1,0 +1,89 @@
+# listed file deleted (0 ms): {"applied":false,"said":"Rename area /tmp/cui-v-7xnlNg/src/u2.ts cannot be read: No such file or directory (os error 2) Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file deleted (2000 ms): {"applied":false,"said":"Rename area The project changed while you were looking. Nothing was renamed. This is the new list. 3 edits in 2 files. Nothing has been changed yet. src/m.ts open 1 src/sub/u1.ts 2 1 open file will be edited but not saved. 1 other file will be written to disk. Files outside every loaded TypeScript project are not searched. Cancel Rename","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file made read-only (0 ms): {"applied":false,"said":"Rename area /tmp/cui-v-7xnlNg/src/u2.ts is read-only Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file made read-only (2000 ms): {"applied":false,"said":"Rename area /tmp/cui-v-7xnlNg/src/u2.ts is read-only Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file's folder made unwritable (0 ms): {"applied":false,"said":"Rename area /tmp/cui-v-7xnlNg/src/sub/u1.ts is read-only Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file's folder made unwritable (2000 ms): {"applied":false,"said":"Rename area /tmp/cui-v-7xnlNg/src/sub/u1.ts is read-only Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file's text changed (0 ms): {"applied":false,"said":"Rename area src/u2.ts has changed since the language server read it. Wait a moment and try again. Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file's text changed (2000 ms): {"applied":false,"said":"Rename area The project changed while you were looking. Nothing was renamed. This is the new list. 5 edits in 3 files. Nothing has been changed yet. src/m.ts open 1 src/sub/u1.ts 2 src/u2.ts 2 1 open file will be edited but not saved. 2 other files will be written to disk. Files outside every loaded TypeScript project are not searched. Cancel Rename","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# open file changed on disk (0 ms): {"applied":false,"said":"Rename area m.ts has changed, and \"area\" is no longer where you pressed F2. Close this and press F2 on it again. Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# open file changed on disk (2000 ms) no dialog: {"tabs":["m.ts *"],"text":"// theirs\nexport function area(size: number) { return size; }\n","chip":"typescript","again":"Timed out: rename answer for zone. Last: {\"done\":false,\"value\":\"\"}"}
+✖ disk changes between the list and Rename, pressed at once and two seconds later (141635.007438ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-9B9FpY/src/z/f000.ts could not be written: Permission denied (os error 13). Every file was put back as it was. Craidd could not remove its temporary files, 600 named .craidd-save-…, from /tmp/cui-v-9B9FpY/src/z. You can delete them. Cancel Show changes
+# files: {"old":1200,"renamed":0,"other":[]}
+# leftovers: 600
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: a later folder made unwritable after the first file was replaced (9165.748215ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-2Ed7oZ/src/z/f599.ts could not be written: it has just changed. Every file was put back as it was. Cancel Show changes
+# files: {"old":1199,"renamed":0,"other":["src/z/f599.ts"]}
+# leftovers: 0
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: a later file changed after the first file was replaced (8972.502549ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-bwToCD/src/z/f599.ts has changed. No file was written. Cancel Show changes
+# files: {"old":1199,"renamed":0,"other":["src/z/f599.ts"]}
+# leftovers: 0
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: a file changed while new contents were being prepared (9075.886618ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-pmaHeW/src/z/f000.ts cannot be written: Permission denied (os error 13). No file was changed. Cancel Show changes
+# files: {"old":1200,"renamed":0,"other":[]}
+# leftovers: 0
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: a folder made unwritable while new contents were being prepared (8939.350062ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-f47FOq/src/z/f599.ts could not be written: it has just changed. These could not be put back and need checking: /tmp/cui-v-f47FOq/src/a/f000.ts Cancel Show changes
+# files: {"old":1198,"renamed":0,"other":["src/a/f000.ts","src/z/f599.ts"]}
+# leftovers: 0
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: a replaced file and a later one both changed (9113.211816ms)
+# list: Rename area 2401 edits in 1201 files. Nothing has been changed yet.
+# fault: fired
+# said: Rename area /tmp/cui-v-yaTnrb/src/a/f013.ts could not be written: Permission denied (os error 13). These could not be put back and need checking: /tmp/cui-v-yaTnrb/src/a/f000.ts, /tmp/cui-v-yaTnrb/src/a/f001.ts, /tmp/cui-v-yaTnrb/src/a/f002.ts, /tmp/cui-v-yaTnrb/src/a/f003.ts, /tmp/cui-v-yaTnrb/src/a/f004.ts, /tmp/cui-v-yaTnrb/src/a/f005.ts, /tmp/cui-v-yaTnrb/src/a/f006.ts, /tmp/cui-v-yaTnrb/src/a/f007.ts, /tmp/cui-v-yaTnrb/src/a/f008.ts, /tmp/cui-v-yaTnrb/src/a/f009.ts, /tmp/cui-v-yaTnrb/src/a/f010.ts, /tmp/cui-v-yaTnrb/src/a/f011.ts, /tmp/cui-v-yaTnrb/src/a/f012.ts Craidd could not remove its temporary files, 587 named .craidd-save-…, from /tmp/cui-v-yaTnrb/src/a. You can delete them. Canc
+# files: {"old":1186,"renamed":13,"other":["src/z/f599.ts"]}
+# leftovers: 587
+# open tab: {"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ partway: the folder of replaced files made unwritable and a later file changed (9029.781202ms)
+# after rename: {"old":0,"renamed":1200,"other":[]}
+# fault: fired
+# said: Renamed area to zone: 2401 edits in 1201 files. 1 open file not saved yet. Undo works in each one separately. Revert puts it back in the editor and does not save: save again any you have saved since. 1200 files written to disk. Undo does not cover them; Revert does. /tmp/cui-v-lDgDBM/src/z/f000.ts could not be written: Permission denied (os error 13). Every file was put back as it was. Craidd could not remove its temporary files, 600 named .craidd-save-…, from /tmp/cui-v-lDgDBM/src/z. You can delete them. Revert rename Dismiss
+# files: {"old":0,"renamed":1200,"other":[]}
+# leftovers: 600
+# open tab: {"tabs":["m.ts [Unsaved changes] *"],"text":"export function zone(size: number) { return size; }\n"}
+# second try says: (panel gone)
+# files after second try: {"old":1200,"renamed":0,"other":[]}
+✔ Revert that fails partway (9498.554926ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 7
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 205476.37372
+
+✖ failing tests:
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/writes.test.mjs:26:1
+✖ disk changes between the list and Rename, pressed at once and two seconds later (141635.007438ms)
+  Error: Timed out: rename answer for zone. Last: {"done":false,"value":""}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/writes.test.mjs:35:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)

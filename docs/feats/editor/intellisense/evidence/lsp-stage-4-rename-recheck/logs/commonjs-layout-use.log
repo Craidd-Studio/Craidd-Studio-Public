@@ -1,0 +1,12 @@
+# layout split: from a use: {"result":"REFUSED","why":"Rename quad The language server would rename \"quad\" where it is declared but not here, which would break this use. It does this for names exported with \"exports.quad = …\". Cancel Show changes","changed":[],"before":"8\n4"}
+# layout comment: from a use: {"result":"REFUSED","why":"Rename quad The language server would rename \"quad\" where it is declared but not here, which would break this use. It does this for names exported with \"exports.quad = …\". Cancel Show changes","changed":[],"before":"8\n4"}
+# layout next line: from a use: {"result":"REFUSED","why":"Rename quad The language server would rename \"quad\" where it is declared but not here, which would break this use. It does this for names exported with \"exports.quad = …\". Cancel Show changes","changed":[],"before":"8\n4"}
+✔ CommonJS renames (20954.716427ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20988.817817

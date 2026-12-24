@@ -1,0 +1,59 @@
+# background list: Rename area |  |  | 7 edits in 4 files. Nothing has been changed yet. |  | src/m.ts | open | 1 | src/u1.ts | open | 2 | src/u2.ts | open | 2 | src/u3.ts | open | 2 |  | 4 open files will be edited but not saved. Files outside every loaded TypeScript project are not searched. |  | Cancel | Rename
+# background said: Renamed area to zone: 7 edits in 4 files. |  | 4 open files not saved yet. Undo works in each one separately. Revert puts them back in the editor and does not save: save again any you have saved since. |  | Revert rename | Dismiss
+# tabs after rename: ["u1.ts [Unsaved changes]","u2.ts [Unsaved changes]","u3.ts [Unsaved changes]","m.ts [Unsaved changes] *"]
+# close u2 asks: ["Unsaved changes Save changes to u2.ts before closing? Cancel Don't Save Save"]
+# tabs: ["u1.ts [Unsaved changes]","u2.ts [Unsaved changes]","u3.ts [Unsaved changes]","m.ts [Unsaved changes] *"]
+# u1 text: import { zone } from "./m"; | export const v1 = zone(1); | 
+# u1 after one Undo: {"text":"import { area } from \"./m\";\nexport const v1 = area(1);\n","tabs":["u1.ts *","u2.ts [Unsaved changes]","u3.ts [Unsaved changes]","m.ts [Unsaved changes]"]}
+# changed after saving: ["src/m.ts","src/u1.ts","src/u2.ts","src/u3.ts"]
+# type check: clean
+# revert says: (panel gone)
+# tabs after Revert: ["u1.ts [Unsaved changes]","u2.ts [Unsaved changes]","u3.ts [Unsaved changes] *","m.ts [Unsaved changes]"]
+# differs on disk before saving: ["src/m.ts","src/u1.ts","src/u2.ts","src/u3.ts"]
+# differs after saving: []
+✔ three background tabs: dots, close warning, Undo, Save, Revert (23791.385949ms)
+# restored tabs: ["u1.ts","u2.ts","u3.ts","m.ts *"]
+# restored list: Rename area |  |  | 7 edits in 4 files. Nothing has been changed yet. |  | src/m.ts | open | 1 | src/u1.ts | open | 2 | src/u2.ts | open | 2 | src/u3.ts | open | 2 |  | 4 open files will be edited but not saved. Files outside every loaded TypeScript project are not searched. |  | Cancel | Rename
+# restored said: Renamed area to zone: 7 edits in 4 files. |  | 4 open files not saved yet. Undo works in each one separately. Revert puts them back in the editor and does not save: save again any you have saved since. |  | Revert rename | Dismiss
+# tabs after rename: ["u1.ts [Unsaved changes]","u2.ts [Unsaved changes]","u3.ts [Unsaved changes]","m.ts [Unsaved changes] *"]
+# changed after saving: ["src/m.ts","src/u1.ts","src/u2.ts","src/u3.ts"]
+# type check: clean
+✔ tabs restored by hide and show, never clicked in the new page (23970.051352ms)
+# eol list: Rename area |  |  | 9 edits in 5 files. Nothing has been changed yet. |  | src/bom.ts | open | 2 | src/both.ts | open | 2 | src/crlf.ts | open | 2 | src/m.ts | open | 1 | src/mixed.ts | open | 2 |  | 5 open files will be edited but not saved. Files outside every loaded TypeScript project are not searched. |  | Cancel | Rename
+# eol said: Renamed area to zone: 9 edits in 5 files. |  | 5 open files not saved yet. Undo works in each one separately. Revert puts them back in the editor and does not save: save again any you have saved since. |  | Revert rename | Dismiss
+# after rename bom.ts: "﻿import { zone } from \"./m\";\nexport const v1 = zone(1);\n"
+# after rename crlf.ts: "import { zone } from \"./m\";\r\nexport const v2 = zone(2);\r\n"
+# after rename both.ts: "﻿import { zone } from \"./m\";\r\nexport const v3 = zone(3);\r\n"
+# after rename mixed.ts: "import { zone } from \"./m\";\r\nexport const v4 = zone(4);\r\nexport const w4 = 1;\r\n"
+# revert says: (panel gone)
+# differs after Revert and Save: ["src/mixed.ts"]
+# after revert bom.ts: "﻿import { area } from \"./m\";\nexport const v1 = area(1);\n"
+# after revert crlf.ts: "import { area } from \"./m\";\r\nexport const v2 = area(2);\r\n"
+# after revert both.ts: "﻿import { area } from \"./m\";\r\nexport const v3 = area(3);\r\n"
+# after revert mixed.ts: "import { area } from \"./m\";\r\nexport const v4 = area(4);\r\nexport const w4 = 1;\r\n"
+✔ open files with a byte-order mark and CRLF: rename, save, Revert, save (24661.144343ms)
+# control bom.ts: "﻿import { area } from \"./m\";\nexport const v1 = area(1);\n"
+# control mixed.ts: "import { area } from \"./m\";\r\nexport const v4 = area(4);\r\nexport const w4 = 1;\r\n"
+# control sep.ts: "export const s = \"xy\";\n"
+# differs: ["src/mixed.ts","src/sep.ts"]
+✔ CONTROL: the same files typed into and saved without any rename (17518.066619ms)
+✖ the same file open under its own name and through a link (22249.445289ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 112230.812904
+
+✖ failing tests:
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/tabs.test.mjs:97:1
+✖ the same file open under its own name and through a link (22249.445289ms)
+  Error: Timed out: links/linked.ts in File Discovery. Last: {"done":false,"value":"links"}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async Object.open (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/editor.mjs:44:7)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/tabs.test.mjs:103:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

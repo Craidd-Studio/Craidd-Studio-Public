@@ -1,0 +1,32 @@
+# marked | first              | start  | kept | "[MARK]xone\ntwo\na.txt\n"
+✔ first, start (4934.498885ms)
+# marked | first              | middle | kept | "[MARK]one\ntxwo\na.txt\n"
+✔ first, middle (5090.816231ms)
+# marked | first              | end    | kept | "[MARK]one\ntwo\na.txt\nx"
+✔ first, end (5185.995642ms)
+# marked | first, shown again | start  | kept | "[MARK]xone\ntwo\na.txt\n"
+✔ first, shown again, start (6326.205759ms)
+# marked | first, shown again | middle | kept | "[MARK]one\ntxwo\na.txt\n"
+✔ first, shown again, middle (6334.363722ms)
+# marked | first, shown again | end    | kept | "[MARK]one\ntwo\na.txt\nx"
+✔ first, shown again, end (6356.46543ms)
+# marked | later              | start  | kept | "[MARK]xone\ntwo\nb.txt\n"
+✔ later, start (5719.981787ms)
+# plain  | later              | start  | none | "xone\ntwo\nb.txt\n"
+✔ later, start (5673.252618ms)
+# marked | later              | middle | kept | "[MARK]one\ntxwo\nb.txt\n"
+✔ later, middle (5723.493032ms)
+# plain  | later              | middle | none | "one\ntxwo\nb.txt\n"
+✔ later, middle (5805.608355ms)
+# marked | later              | end    | kept | "[MARK]one\ntwo\nb.txt\nx"
+✔ later, end (5790.386103ms)
+# plain  | later              | end    | none | "one\ntwo\nb.txt\nx"
+✔ later, end (5744.952991ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 68723.664757

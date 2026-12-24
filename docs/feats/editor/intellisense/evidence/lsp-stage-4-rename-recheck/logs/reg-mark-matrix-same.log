@@ -1,0 +1,32 @@
+# marked | first              | start  | kept | "[MARK]xone\ntwo\nthree\n"
+✔ first, start (4871.213024ms)
+# marked | first              | middle | kept | "[MARK]one\ntxwo\nthree\n"
+✔ first, middle (5139.652855ms)
+# marked | first              | end    | kept | "[MARK]one\ntwo\nthree\nx"
+✔ first, end (5180.015583ms)
+# marked | first, shown again | start  | kept | "[MARK]xone\ntwo\nthree\n"
+✔ first, shown again, start (6324.691461ms)
+# marked | first, shown again | middle | kept | "[MARK]one\ntxwo\nthree\n"
+✔ first, shown again, middle (6369.177965ms)
+# marked | first, shown again | end    | kept | "[MARK]one\ntwo\nthree\nx"
+✔ first, shown again, end (6370.319895ms)
+# marked | later              | start  | kept | "[MARK]xone\ntwo\nthree\n"
+✔ later, start (5664.21839ms)
+# plain  | later              | start  | none | "xone\ntwo\nthree\n"
+✔ later, start (5717.590774ms)
+# marked | later              | middle | kept | "[MARK]one\ntxwo\nthree\n"
+✔ later, middle (5719.892504ms)
+# plain  | later              | middle | none | "one\ntxwo\nthree\n"
+✔ later, middle (5780.45949ms)
+# marked | later              | end    | kept | "[MARK]one\ntwo\nthree\nx"
+✔ later, end (5643.897069ms)
+# plain  | later              | end    | none | "one\ntwo\nthree\nx"
+✔ later, end (5708.84446ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 68525.681284

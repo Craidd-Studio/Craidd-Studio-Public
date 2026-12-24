@@ -1,0 +1,23 @@
+# local in a shorthand, from its declaration: {"result":"OK","before":"2 2","after":"2 2","types":"clean","texts":{"src/main.ts":"const breadth = 2;\nconst box = { width: breadth };\nconsole.log(box.width, breadth);\nexport {};\n"}}
+# local in a shorthand, from the property read: {"result":"OK","before":"2 2","after":"2 2","types":"clean","texts":{"src/main.ts":"const width = 2;\nconst box = { breadth: width };\nconsole.log(box.breadth, width);\nexport {};\n"}}
+# local in a typed literal: {"result":"OK","before":"2 2","after":"2 2","types":"clean","texts":{"src/main.ts":"interface Box { width: number }\nconst breadth = 2;\nconst box: Box = { width: breadth };\nconsole.log(box.width, breadth);\nexport {};\n"}}
+# interface property behind a typed literal: {"result":"OK","before":"2 2","after":"2 2","types":"clean","texts":{"src/main.ts":"interface Box { breadth: number }\nconst width = 2;\nconst box: Box = { breadth: width };\nconsole.log(box.breadth, width);\nexport {};\n"}}
+# parameter returned as shorthand: {"result":"OK","before":"3","after":"3","types":"clean","texts":{"src/main.ts":"function make(breadth: number) { return { width: breadth }; }\nconsole.log(make(3).width);\nexport {};\n"}}
+# destructured local, from its use: {"result":"OK","before":"5 4","after":"5 4","types":"clean","texts":{"src/main.ts":"const box = { width: 4 };\nconst { width: breadth } = box;\nconsole.log(breadth + 1, box.width);\nexport {};\n"}}
+# destructured local, from the pattern: {"result":"OK","before":"5 4","after":"5 4","types":"clean","texts":{"src/main.ts":"const box = { breadth: 4 };\nconst { breadth: width } = box;\nconsole.log(width + 1, box.breadth);\nexport {};\n"}}
+# property behind a destructuring: {"result":"OK","before":"5 4","after":"5 4","types":"clean","texts":{"src/main.ts":"const box = { breadth: 4 };\nconst { breadth: width } = box;\nconsole.log(width + 1, box.breadth);\nexport {};\n"}}
+# destructured parameter, from its use: {"result":"OK","before":"10","after":"10","types":"clean","texts":{"src/main.ts":"interface Box { width: number }\nfunction area({ width: breadth }: Box) { return breadth * 2; }\nconsole.log(area({ width: 5 }));\nexport {};\n"}}
+# interface property of a destructured parameter: {"result":"OK","before":"10","after":"10","types":"clean","texts":{"src/main.ts":"interface Box { breadth: number }\nfunction area({ breadth: width }: Box) { return width * 2; }\nconsole.log(area({ breadth: 5 }));\nexport {};\n"}}
+# exported function held in an object: from the property: {"result":"OK","before":"3 6","after":"3 6","types":"clean","texts":{"src/b.ts":"import { thrice } from \"./a\";\nexport const api = { triple: thrice };\n","src/main.ts":"import { api } from \"./b\";\nimport { thrice } from \"./a\";\nconsole.log(api.triple(1), thrice(2));\n"}}
+# exported function held in an object: from the function: {"result":"OK","before":"3 6","after":"3 6","types":"clean","texts":{"src/a.ts":"export function triple(n: number) { return n * 3; }\n","src/b.ts":"import { triple } from \"./a\";\nexport const api = { thrice: triple };\n","src/main.ts":"import { api } from \"./b\";\nimport { triple } from \"./a\";\nconsole.log(api.thrice(1), triple(2));\n"}}
+# imported name: from a use: {"result":"OK","before":"3 6","after":"3 6","types":"clean","texts":{"src/a.ts":"export function triple(n: number) { return n * 3; }\n","src/b.ts":"import { triple } from \"./a\";\nexport const api = { thrice: triple };\n","src/main.ts":"import { api } from \"./b\";\nimport { triple } from \"./a\";\nconsole.log(api.thrice(1), triple(2));\n"}}
+# imported name: from the shorthand: {"result":"OK","before":"3 6","after":"3 6","types":"clean","texts":{"src/a.ts":"export function triple(n: number) { return n * 3; }\n","src/b.ts":"import { triple } from \"./a\";\nexport const api = { thrice: triple };\n","src/main.ts":"import { api } from \"./b\";\nimport { triple } from \"./a\";\nconsole.log(api.thrice(1), triple(2));\n"}}
+✔ TypeScript shorthand and import renames (124929.799789ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 124965.735817

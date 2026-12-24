@@ -1,0 +1,18 @@
+# listed file replaced by a link leaving the solution (0 ms): {"applied":false,"said":"Rename area /tmp/cui-v-nwh3Wk/src/u2.ts is a link to a file outside the solution Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# listed file replaced by a link leaving the solution (2000 ms): {"applied":false,"said":"Rename area /tmp/cui-v-nwh3Wk/src/u2.ts is a link to a file outside the solution Cancel Show changes","changedByCraidd":[],"leftovers":[],"check":null}
+# back to clean: []
+# a new use added to a file not in the list (0 ms): {"applied":true,"said":"Renamed area to zone: 5 edits in 3 files. 1 open file not saved yet. Undo works in each one separately. Revert puts it back in the editor and does not save: save again any you have saved since. 2 files written to disk. Undo does not cover them; Revert does. Revert rename Dismiss","changedByCraidd":["src/sub/u1.ts","src/u2.ts"],"leftovers":[],"check":"../../../../../cui-v-nwh3Wk/src/later.ts(1,10): error TS2305: Module '\"./m\"' has no exported member 'area'."}
+# back to clean: []
+# a new use added to a file not in the list: {"listRefused":"Rename zone\n\nCancel\nShow changes"}
+# a new file that uses the name: {"listRefused":"Rename zone\n\nCancel\nShow changes"}
+# a new file that uses the name: {"listRefused":"Rename zone\n\nCancel\nShow changes"}
+✔ disk changes between the list and Rename, pressed at once and two seconds later (24065.510011ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 24105.884085

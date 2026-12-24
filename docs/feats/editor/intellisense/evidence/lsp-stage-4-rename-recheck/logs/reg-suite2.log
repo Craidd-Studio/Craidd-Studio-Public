@@ -1,0 +1,298 @@
+✖ TypeScript 7: the five features in one.ts and two.tsx, from one source (15804.338339ms)
+✖ TypeScript 7: the five features in three.js and four.jsx, from one source (15977.444146ms)
+✖ quick fixes stay in the file and undo in one step; a fix for another file is not offered (S4-7b) (15952.244155ms)
+✖ without a usable server Monaco answers and the chip says what is missing; a crash falls back and Restart recovers (S4-6) (15960.04039ms)
+✖ a TypeScript that is too old is named, with what to do, and Monaco still helps (S4-1, S4-6) (15976.058942ms)
+✖ an auto-import adds its import with the name, undone in one step; missing packages are provisional until installed (15964.249778ms)
+✖ two windows on one solution share no server, and closing one leaves the other working (V-T2, V-T4) (15966.019759ms)
+✖ a file changed while its window was hidden: the server has the text on screen (15972.653521ms)
+✖ a file open before hiding and not clicked since follows the disk (15974.669877ms)
+✖ a quick fix after hiding and showing lands in the class, not in the lines above (15961.494691ms)
+✖ Rust: a file changed while its window was hidden (15973.883531ms)
+✖ C++: a file changed while its window was hidden (15956.297702ms)
+✖ rename: checked name, list first, open files in the editor and the rest on disk, Undo and Revert (S4-7c) (15960.113565ms)
+✖ rename: CommonJS exports give working code or a reason, and Revert says it does not save (15955.031455ms)
+✖ a byte-order mark survives typing, leaving the tab, rename and Revert, and line 1 keeps its columns (15949.502878ms)
+✖ rename: a write that fails puts everything back, and a change behind the list is shown before anything is written (15957.445889ms)
+✖ rename: refused by name when a file is read-only, unsaved in another window or outside; a hidden window starts afresh (15983.669339ms)
+✖ rename: without a server it says why; Rust and C++ have none (15958.175228ms)
+﹣ rename across a real project, with a type check before and after (0.269501ms) # set CRAIDD_TS_RENAME to a disposable .cln
+▶ a tsc inside the solution is never run, and one outside is still found (S4-4)
+  ✖ only inside: refused with the reason (15987.683014ms)
+  ✖ found before the solution opened, then not used (15962.239872ms)
+✖ a tsc inside the solution is never run, and one outside is still found (S4-4) (31953.091831ms)
+✖ baseUrl is explained before the project's TypeScript is installed, and again after (15971.45316ms)
+✖ a missing `reference types` package is an error only from a server (15963.191719ms)
+✖ a Git switch in Craidd's own terminal reaches the server while the window keeps focus (V-T4) (15973.659849ms)
+✖ a project over the folder limit says so and checks after a terminal command (V-T4) (16045.700913ms)
+✖ Rust and C++ still work beside it, and stop cleanly (V-T5) (15940.519964ms)
+﹣ a real project: time to the first result and memory (V-T1) (0.21746ms) # set CRAIDD_TS_PROJECT
+ℹ tests 28
+ℹ suites 0
+ℹ pass 0
+ℹ fail 26
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 399089.94177
+
+✖ failing tests:
+
+test at tests/ui/lsp-typescript.test.mjs:62:3
+✖ TypeScript 7: the five features in one.ts and two.tsx, from one source (15804.338339ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:64:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at tests/ui/lsp-typescript.test.mjs:62:3
+✖ TypeScript 7: the five features in three.js and four.jsx, from one source (15977.444146ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:64:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:80:1
+✖ quick fixes stay in the file and undo in one step; a fix for another file is not offered (S4-7b) (15952.244155ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:83:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:105:1
+✖ without a usable server Monaco answers and the chip says what is missing; a crash falls back and Restart recovers (S4-6) (15960.04039ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:108:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:132:1
+✖ a TypeScript that is too old is named, with what to do, and Monaco still helps (S4-1, S4-6) (15976.058942ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:134:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:149:1
+✖ an auto-import adds its import with the name, undone in one step; missing packages are provisional until installed (15964.249778ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:152:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:176:1
+✖ two windows on one solution share no server, and closing one leaves the other working (V-T2, V-T4) (15966.019759ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:178:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:231:1
+✖ a file changed while its window was hidden: the server has the text on screen (15972.653521ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async hideAndShow (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:211:23)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:234:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:245:1
+✖ a file open before hiding and not clicked since follows the disk (15974.669877ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async hideAndShow (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:211:23)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:248:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:260:1
+✖ a quick fix after hiding and showing lands in the class, not in the lines above (15961.494691ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async hideAndShow (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:211:23)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:263:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:280:4
+✖ Rust: a file changed while its window was hidden (15973.883531ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async hideAndShow (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:211:23)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:282:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:280:4
+✖ C++: a file changed while its window was hidden (15956.297702ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async hideAndShow (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:211:23)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:282:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:318:1
+✖ rename: checked name, list first, open files in the editor and the rest on disk, Undo and Revert (S4-7c) (15960.113565ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:320:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:385:1
+✖ rename: CommonJS exports give working code or a reason, and Revert says it does not save (15955.031455ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:390:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:415:1
+✖ a byte-order mark survives typing, leaving the tab, rename and Revert, and line 1 keeps its columns (15949.502878ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:418:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:452:1
+✖ rename: a write that fails puts everything back, and a change behind the list is shown before anything is written (15957.445889ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:454:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:482:1
+✖ rename: refused by name when a file is read-only, unsaved in another window or outside; a hidden window starts afresh (15983.669339ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:489:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:556:1
+✖ rename: without a server it says why; Rust and C++ have none (15958.175228ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:559:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:638:11
+✖ only inside: refused with the reason (15987.683014ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:639:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:638:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:650:11
+✖ found before the solution opened, then not used (15962.239872ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:651:25)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:650:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:664:1
+✖ baseUrl is explained before the project's TypeScript is installed, and again after (15971.45316ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:667:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:686:1
+✖ a missing `reference types` package is an error only from a server (15963.191719ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:688:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:703:1
+✖ a Git switch in Craidd's own terminal reaches the server while the window keeps focus (V-T4) (15973.659849ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:709:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:728:1
+✖ a project over the folder limit says so and checks after a terminal command (V-T4) (16045.700913ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:731:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:747:1
+✖ Rust and C++ still work beside it, and stop cleanly (V-T5) (15940.519964ms)
+  Error: Timed out: embedded frontend loaded (run npm run test:ui:build after cargo test). Last: {"done":false,"value":{"origin":"null","root":false,"ipc":true,"url":"about:blank","ready":"complete"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async launch (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:162:16)
+      at async start (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:27:15)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:752:23)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

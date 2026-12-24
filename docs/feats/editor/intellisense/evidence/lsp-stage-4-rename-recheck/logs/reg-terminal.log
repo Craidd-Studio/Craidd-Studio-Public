@@ -1,0 +1,14 @@
+﹣ Ctrl+Shift+V pastes the clipboard (0.373941ms) # needs tests/ui/headless-desktop.sh
+﹣ middle click pastes the PRIMARY selection (0.06918ms) # needs tests/ui/headless-desktop.sh
+✔ interactive Linux terminal (9672.668377ms)
+✔ terminal host reaps jobs on close and survives shell crashes (4390.181953ms)
+✔ explorer terminal, Unicode, ANSI, job control and hidden panel (3199.077841ms)
+✔ terminal theme, prompt and controls preserve the shell (3462.201081ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 20785.937335

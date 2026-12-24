@@ -1,0 +1,41 @@
+# Save As marked.txt: {"copy":"\"[MARK]one\\ntwo\"","original":"\"[MARK]one\\ntwo\"","tab":"none"}
+# then typed in marked-copy.txt: {"disk":"\"[MARK]xone\\ntwo\"","tab":"none"}
+# Save As plain.txt: {"copy":"\"one\\r\\ntwo\\r\\n\"","original":"\"one\\r\\ntwo\\r\\n\"","tab":"none"}
+# then typed in plain-copy.txt: {"disk":"\"xone\\r\\ntwo\\r\\n\"","tab":"none"}
+# Save As with an edit onto a plain file: {"disk":"\"[MARK]xone\\ntwo\"","original":"\"[MARK]one\\ntwo\"","tab":"none"}
+✔ Save As (20721.944853ms)
+# marked, stays marked, by focus: {"shows":"\"other\\n\"","dot":"none","saved":"\"[MARK]xother\\n\"","exact":true,"dotAfter":"none","asked":[]}
+# plain, gains a mark, by focus: {"shows":"\"one\\n\"","dot":"none","saved":"\"[MARK]xone\\n\"","exact":true,"dotAfter":"none","asked":[]}
+# marked, loses its mark, by focus: {"shows":"\"one\\n\"","dot":"none","saved":"\"xone\\n\"","exact":true,"dotAfter":"none","asked":[]}
+# marked, stays marked, by switching to the tab: {"shows":"\"otheragain\\n\"","dot":"none","saved":"\"[MARK]xotheragain\\n\"","exact":true,"dotAfter":"none","asked":[]}
+# plain, gains a mark, by switching to the tab: {"shows":"\"oneagain\\n\"","dot":"none","saved":"\"[MARK]xoneagain\\n\"","exact":true,"dotAfter":"none","asked":[]}
+# marked, loses its mark, by switching to the tab: {"shows":"\"oneagain\\n\"","dot":"none","saved":"\"xoneagain\\n\"","exact":true,"dotAfter":"none","asked":[]}
+✔ reload of a clean tab after another program writes the file (40816.647734ms)
+# same bytes rewritten under a dirty tab: {"dot":"[Unsaved changes]"}
+# Load Latest (discard mine): {"asked":"Newer version exists on disk a.txt has been modified on disk since you opened it. Your uns","disk":"\"[MARK]theirs\\n\"","dot":"none"}
+# typed after Load Latest (discard mine): {"disk":"\"[MARK]xtheirs\\n\"","dot":"none","asked":[]}
+# Overwrite: {"asked":"Newer version exists on disk b.txt has been modified on disk since you opened it. Your uns","disk":"\"[MARK]xone\\ntwo\\n\"","dot":"none"}
+# typed after Overwrite: {"disk":"\"[MARK]xxone\\ntwo\\n\"","dot":"none","asked":[]}
+✔ a dirty tab: same bytes rewritten, then another program's change, Load Latest and Overwrite (23272.637445ms)
+# restored tabs: ["a.txt","b.txt","c.txt *"]
+# saved without typing, files changed: []
+# restored a.txt typed: {"disk":"\"[MARK]xone\\n\"","dot":"none"}
+# restored b.txt typed: {"disk":"\"[MARK]xone\\n\"","dot":"none"}
+# restored c.txt typed: {"disk":"\"xone\\n\"","dot":"none"}
+✔ tabs restored by hide and show (26668.514839ms)
+# rename and Revert, identical text in the two users, use file opened first: {"renamedExact":true,"dots":[],"differsAfterRevertAndSave":[],"dotsAtEnd":[]}
+✔ rename and Revert, identical text in the two users, use file opened first (22506.976496ms)
+# rename and Revert, identical text in the two users, declaring file opened first: {"renamedExact":true,"dots":[],"differsAfterRevertAndSave":[],"dotsAtEnd":[]}
+✔ rename and Revert, identical text in the two users, declaring file opened first (23149.723565ms)
+# rename and Revert, different text in the two users, use file opened first: {"renamedExact":true,"dots":[],"differsAfterRevertAndSave":[],"dotsAtEnd":[]}
+✔ rename and Revert, different text in the two users, use file opened first (22479.179063ms)
+# rename and Revert, different text in the two users, declaring file opened first: {"renamedExact":true,"dots":[],"differsAfterRevertAndSave":[],"dotsAtEnd":[]}
+✔ rename and Revert, different text in the two users, declaring file opened first (23144.761155ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 202798.024482

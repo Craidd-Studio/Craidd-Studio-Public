@@ -1,0 +1,59 @@
+✔ TypeScript 7: the five features in one.ts and two.tsx, from one source (13879.315896ms)
+✔ TypeScript 7: the five features in three.js and four.jsx, from one source (13949.9428ms)
+✔ quick fixes stay in the file and undo in one step; a fix for another file is not offered (S4-7b) (12951.442814ms)
+✔ without a usable server Monaco answers and the chip says what is missing; a crash falls back and Restart recovers (S4-6) (8960.344318ms)
+✖ a TypeScript that is too old is named, with what to do, and Monaco still helps (S4-1, S4-6) (62888.806869ms)
+✔ an auto-import adds its import with the name, undone in one step; missing packages are provisional until installed (6553.63649ms)
+✔ two windows on one solution share no server, and closing one leaves the other working (V-T2, V-T4) (11819.079356ms)
+✔ a file changed while its window was hidden: the server has the text on screen (18688.534519ms)
+✔ a file open before hiding and not clicked since follows the disk (22937.383227ms)
+✔ a quick fix after hiding and showing lands in the class, not in the lines above (22621.697615ms)
+✔ Rust: a file changed while its window was hidden (18907.874465ms)
+✔ C++: a file changed while its window was hidden (14520.825054ms)
+✔ rename: checked name, list first, open files in the editor and the rest on disk, Undo and Revert (S4-7c) (13899.120352ms)
+✔ rename: CommonJS exports give working code or a reason, and Revert says it does not save (14263.28078ms)
+✔ a byte-order mark survives typing, leaving the tab, rename and Revert, and line 1 keeps its columns (12225.869764ms)
+✔ rename: a write that fails puts everything back, and a change behind the list is shown before anything is written (6599.759783ms)
+✔ rename: refused by name when a file is read-only, unsaved in another window or outside; a hidden window starts afresh (36146.207366ms)
+✔ rename: without a server it says why; Rust and C++ have none (16664.326319ms)
+﹣ rename across a real project, with a type check before and after (0.16312ms) # set CRAIDD_TS_RENAME to a disposable .cln
+▶ a tsc inside the solution is never run, and one outside is still found (S4-4)
+  ✖ only inside: refused with the reason (62906.753023ms)
+  ✔ found before the solution opened, then not used (5272.075635ms)
+✖ a tsc inside the solution is never run, and one outside is still found (S4-4) (68181.812406ms)
+✔ baseUrl is explained before the project's TypeScript is installed, and again after (4982.745693ms)
+✔ a missing `reference types` package is an error only from a server (7997.703604ms)
+# Git switch shown after 741 ms
+✔ a Git switch in Craidd's own terminal reaches the server while the window keeps focus (V-T4) (7222.022183ms)
+✔ a project over the folder limit says so and checks after a terminal command (V-T4) (7888.842982ms)
+# Rust and C++ servers stopped after 72 ms
+✔ Rust and C++ still work beside it, and stop cleanly (V-T5) (16636.624812ms)
+﹣ a real project: time to the first result and memory (V-T1) (0.1784ms) # set CRAIDD_TS_PROJECT
+ℹ tests 28
+ℹ suites 0
+ℹ pass 23
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 441427.292661
+
+✖ failing tests:
+
+test at tests/ui/lsp-typescript.test.mjs:132:1
+✖ a TypeScript that is too old is named, with what to do, and Monaco still helps (S4-1, S4-6) (62888.806869ms)
+  Error: Timed out: chip /unavailable · limited to open files/. Last: {"done":false,"value":{"text":"typescript","title":"/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)\nRoot: /tmp/cui-ts-tAabic\nFile watching: Craidd watches 2 folders"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:137:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui/lsp-typescript.test.mjs:638:11
+✖ only inside: refused with the reason (62906.753023ms)
+  Error: Timed out: chip /unavailable · limited to open files/. Last: {"done":false,"value":{"text":"typescript","title":"/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)\nRoot: /tmp/cui-ts-D0PMCJ\nFile watching: Craidd watches 5 folders"}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lib/harness.mjs:141:13)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:642:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build4/tests/ui/lsp-typescript.test.mjs:638:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

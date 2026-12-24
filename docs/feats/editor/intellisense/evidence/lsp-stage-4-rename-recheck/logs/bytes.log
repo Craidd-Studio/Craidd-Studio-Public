@@ -1,0 +1,32 @@
+# identical text, typing at the start, first file marked: all five files exact, no false dot
+✔ identical text, typing at the start, first file marked (42280.005696ms)
+# identical text, typing at the start, first file plain: all five files exact, no false dot
+✔ identical text, typing at the start, first file plain (42379.955648ms)
+# identical text, typing at the middle, first file marked: all five files exact, no false dot
+✔ identical text, typing at the middle, first file marked (42373.348365ms)
+# identical text, typing at the middle, first file plain: all five files exact, no false dot
+✔ identical text, typing at the middle, first file plain (42326.533459ms)
+# identical text, typing at the end, first file marked: all five files exact, no false dot
+✔ identical text, typing at the end, first file marked (42442.817426ms)
+# identical text, typing at the end, first file plain: all five files exact, no false dot
+✔ identical text, typing at the end, first file plain (42445.168401ms)
+# different text, typing at the start, first file marked: all five files exact, no false dot
+✔ different text, typing at the start, first file marked (42436.905424ms)
+# different text, typing at the start, first file plain: all five files exact, no false dot
+✔ different text, typing at the start, first file plain (42241.786361ms)
+# different text, typing at the middle, first file marked: all five files exact, no false dot
+✔ different text, typing at the middle, first file marked (42307.291751ms)
+# different text, typing at the middle, first file plain: all five files exact, no false dot
+✔ different text, typing at the middle, first file plain (42292.796357ms)
+# different text, typing at the end, first file marked: all five files exact, no false dot
+✔ different text, typing at the end, first file marked (42349.384529ms)
+# different text, typing at the end, first file plain: all five files exact, no false dot
+✔ different text, typing at the end, first file plain (42389.992073ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 508306.416442

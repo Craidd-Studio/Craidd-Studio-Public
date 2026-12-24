@@ -1,0 +1,445 @@
+✔ a gutter click in CS1 creates a CS1-only definition that CS2 does not arm (1.239182ms)
+✔ CS2 can own an independent definition on CS1's line, and removing it keeps CS1's (0.29728ms)
+✔ viewing a hidden session targets that session, not the physical window (0.156991ms)
+✔ All instances arms every session; removing it from one keeps it for the others (0.1979ms)
+✔ a lone window creates All instances, so a fresh reopen does not strand it (0.09653ms)
+✔ conditions resolve to the viewed session's own definition first (0.08053ms)
+✔ normalization keeps scopes and only removes exact duplicates (0.142771ms)
+✔ Cargo compiler JSON preserves a primary span and artifact path (1.426692ms)
+✔ Rust styling is stripped while source lines, spans and error codes survive (0.235041ms)
+✔ parked Rust output hides Cargo metadata without hiding application JSON (0.46627ms)
+✔ the reported C++ error remains navigable through a workspace build plan (0.246641ms)
+✔ MSBuild and Clang errors navigate to paths with spaces (0.17162ms)
+✔ no source file calls window.confirm, and confirmAction is always awaited or chained (54.447422ms)
+✔ only style-src is exempt from Tauri's CSP changes (0.817982ms)
+✔ the configured CSP is unchanged (0.12694ms)
+✔ an ended debug session keeps its log and the reason it ended (1.937093ms)
+✔ a build, a run or any other build-log message replaces an ended debug log (0.643591ms)
+✔ the output of a run after a debug error is shown (0.48981ms)
+✔ a failed launch is shown even when it repeats the same message (0.704401ms)
+✔ active debugging has priority over the build log (1.100402ms)
+✔ sessions the frontend did not start keep their log too (0.919152ms)
+✔ an empty current log falls back to the other one (0.14564ms)
+✔ the Output panel and linked windows use the shared choice (7.603002ms)
+✔ ordinary duplication shows only while below the visible-window limit (0.599151ms)
+✔ explicit show and hide choices override the visible-window count (0.10111ms)
+✔ a change is stored under the CHANGED model's own tab, never a file id captured elsewhere (1.381622ms)
+✔ a delayed change event after a switch cannot write through the old file identity (0.17488ms)
+✔ two buffers never cross-contaminate when a read-only model diverges from its store (the switch-time setValue echo) (0.13871ms)
+✔ typing in a peek preview of a read-only model changes neither the model, nor the store, nor the dirty state (0.09977ms)
+✔ echoes, disposed models and models no tab owns write nothing (0.11617ms)
+✔ every model is watched, existing and future, and embedded editors become read-only while Craidd's own do not (0.471601ms)
+✔ both editors register as Craidd's and neither routes edits through a captured file id (13.25752ms)
+✔ an owning editor registered after the creation microtask restores its tab mode; previews stay locked (0.402621ms)
+✔ clean windows exit with no prompt (1.164502ms)
+✔ unsaved files are queued for Save All, not blockers (0.12794ms)
+✔ stale opening and unresponsive windows become named blockers (0.11642ms)
+✔ an unregistered window blocks only when it has unsaved tabs (0.179141ms)
+✔ focus reloads a clean tab changed on disk (9.620165ms)
+✔ focus reloads a clean tab whose change kept the modification time and size (3.530826ms)
+✔ activation reloads a clean tab changed on disk, including one that kept the modification time (14.658592ms)
+✔ a tab with unsaved edits is never reloaded: it keeps its buffer, is marked changed, and Save still conflicts (111.89139ms)
+✔ a disk restored to the tab's text clears the changed-on-disk dot (2.221233ms)
+✔ a reload reaches the tab's existing editor model as one edit, background tabs included (1.752553ms)
+✔ a byte-order mark stays out of the editor and is written back by every save; a file without one never gains it (5.116348ms)
+✔ followStore skips read-only tabs, disposed models and tabs whose content did not change (0.22308ms)
+✔ a plain identifier (0.714691ms)
+✔ member access chains up to the hovered name (0.15921ms)
+✔ operators, literals and whitespace are not evaluated (0.083061ms)
+✔ the range covers the whole expression (1-based, end exclusive) (1.027531ms)
+✔ suggests an order only when the API and client reference the same local port (1.598683ms)
+✔ does not invent health endpoints or suggest alternate-port/multi-port configs (0.387921ms)
+✔ configured Run does not suppress a still-unconfigured Debug setup (0.35892ms)
+✔ applying setup changes only selected drafts and preserves source profiles (0.615891ms)
+✔ inferred configs become uniquely named saved copies with explicit API debug bindings (0.271101ms)
+✔ clients depend on every selected inferred server, not only the first (0.16203ms)
+✔ renaming updates preparation, steps, install destinations and Power slots without mutating drafts (0.296581ms)
+✔ Monaco's trigger kinds map to the LSP values; a trigger character is carried only for kind 2 (1.104501ms)
+✔ item kinds map from LSP to Monaco; unknown kinds are plain text (0.12787ms)
+✔ the owned path is chosen from the server's data only: resolve offered, no edits yet, opaque data present (0.11832ms)
+✔ a server that puts data on every item names the key of those it adds edits to; the rest stay plain and keep several cursors (0.305311ms)
+✔ InsertReplaceEdit follows Monaco's mode; a plain TextEdit ignores it (0.995811ms)
+✔ edits are one set or none: overlap, a shared insertion point and a stale line all reject (0.297291ms)
+✔ a list maps with its incomplete flag; a bare array is complete (0.17371ms)
+✔ an item that may gain edits gets the no-op prefix edit and the owned command; its range keeps filtering (0.14082ms)
+✔ a plain item uses its own edit and snippet flag; complete additional edits go to Monaco, overlapping ones drop the item (0.18795ms)
+✔ trigger characters are not in this module: nothing here names a language's characters (5.988129ms)
+✔ with several cursors owned items are not offered at all; plain items still are (0.23279ms)
+✔ hasSeveralCursors looks at every editor showing the model (0.159071ms)
+✔ a second cursor added while one of our lists is open closes the suggest widget; otherwise nothing happens (0.15891ms)
+✔ open pulls once; tab switches pull nothing; resultIds are sent only after an accepted report (80.387122ms)
+✔ changes debounce the pull, restart the timer and cancel the in-flight pull (152.825301ms)
+✔ a report for an older versionId is stale and dropped (24.139607ms)
+✔ refresh seeds visible documents first, flags the rest, and a burst of refreshes coalesces (98.437889ms)
+✔ cross-document seeds follow a changed document's settled pull, bounded by concurrency and the per-wave maximum (88.841134ms)
+✔ no wave runs without an event (21.740103ms)
+✔ focus is rate-limited (63.579016ms)
+✔ retrigger re-arms once per debounce window up to the bound; busy waits for writer room (190.000508ms)
+✔ consecutive failures mark pull degraded; a later success clears it (85.51105ms)
+✔ push and pull sets are stored apart; empty sets clear; equal sets cause no write (0.707581ms)
+✔ closing clears the pull set and keeps the push set; session end clears only that session (0.463271ms)
+✔ retention caps per file and evicts least recent closed sets visibly; open sets are never evicted (0.420221ms)
+✔ decision 20: becoming ready drops reports of earlier pulls and seeds every open document (62.997595ms)
+✔ decision 20: the pull route is unknown until a report is accepted; an accepted empty report is authoritative (0.32193ms)
+✔ attribution is looked up at display time: pending, owned, ambiguous and external (0.483121ms)
+✔ decision 31: an empty report counts only if its pull was sent after readiness (0.26415ms)
+✔ decision 33: a reload re-arms the gate and the next ready report runs one wave over every open document (21.980964ms)
+✔ paths and URIs round-trip with the backend's encoding (0.924892ms)
+✔ positions map 1-based UTF-16 to 0-based UTF-16, including after non-BMP characters (0.705971ms)
+✔ restored tabs stay Pending; activation opens once; tab switches send nothing (1.144822ms)
+✔ changes in one turn batch into one didChange, in order, and flush before save and close (0.704991ms)
+✔ a writer overflow desyncs, edits are not queued, and the resync carries the model text exactly once (0.549431ms)
+✔ model disposal suspends; an identical resume sends nothing; a different one resyncs (5.748069ms)
+✔ an EOL change is a full resync; a model with no tab is never registered (3.620166ms)
+✔ alias tabs: one registration per filesystem identity, promotion on holder close (1.841222ms)
+✔ session end returns documents to Pending without sending anything (1.474913ms)
+✔ symlinked-vendor cases (b)-(d): a symlink tab and its owned file are one registration; the alias is read-only in effect and promoted when the holder closes (2.343833ms)
+✔ continuous typing with a pull scheduled sends one didChange per turn, not one at the end (246.362704ms)
+✔ changes in one turn are still one didChange (batching within a turn is kept) (7.367011ms)
+✔ didChange stays ahead of a dependent save and pull; close supersedes queued edits (151.55275ms)
+✔ a failing scheduler cannot wedge the document: the next edit schedules again (5.722778ms)
+✔ markdown, plaintext, marked strings and arrays all map; the range moves to Monaco's 1-based form (1.427412ms)
+✔ nothing shows for null, empty and malformed results (0.20237ms)
+✔ every string is untrusted: no command links, no HTML support, whatever the server sends (0.19201ms)
+✔ plaintext is shown literally: Markdown characters are escaped, line breaks kept (0.201821ms)
+✔ a code fence grows past any backtick run inside the code (0.13085ms)
+✔ reference-style links, autolinks and bare command URIs are dropped as well (0.13752ms)
+✔ nothing launches before startupComplete (0.721761ms)
+✔ after startup an active .rs tab schedules exactly one launch; a non-Rust tab schedules none (0.772671ms)
+✔ the bridge completes the gate in startupComplete, just before the final onActive (0.746721ms)
+✔ inputToPaint is measured to the second frame after the key press (the visible paint) (1.812103ms)
+✔ in a production build the hooks are inert: nothing is installed or exposed (0.21024ms)
+✔ metrics on and off produce identical wire traffic and outcomes (201.406146ms)
+✔ provider requests are counted per kind and outcome with a latency window; nothing is installed when the hooks are off (1.171542ms)
+✔ the hooks only count: ProviderRequests behaves the same with and without an observer (0.525081ms)
+✔ Location, Location[] and LocationLink[] all become targets in Monaco's 1-based form (1.495873ms)
+✔ non-file URIs, malformed ranges and junk are skipped; null and empty give nothing (0.23173ms)
+✔ an open tab is the holder: it is focused and the resolver is not even asked (0.242881ms)
+✔ an owned path opens in its own (project) form through reveal; the position accepts a range or a point (0.23159ms)
+✔ an unowned path never reaches the editable reveal; it goes to the read-only route (0.241601ms)
+✔ a non-file resource is left to Monaco, and a bad position falls back to 1:1 (0.12913ms)
+✔ references across several files keep every location, owned or not; the opener decides later (1.257292ms)
+✔ a large reference list is capped with the remainder counted, never silently lost (11.496157ms)
+✔ navigating to an open read-only tab rebinds it through the navigating session; an editable holder is only focused (decision 51) (0.280351ms)
+✔ navigation to a file another tab holds under a different path form focuses that holder, no second tab (case d) (0.21935ms)
+✔ each provider is available only when negotiated and sync is usable (table over all five) (0.699831ms)
+✔ only the negotiated providers are on; the others stay off independently (0.772741ms)
+✔ trigger characters come from the server's list and are copied (0.13489ms)
+✔ a read-only tab can never become dirty, be saved or be disk-checked (7.029611ms)
+✔ editability follows the tab's path view, in both editors, and not the shared model (2.687174ms)
+✔ the tab strip shows the lock glyph with its reason, and re-renders when the flag changes (1.820753ms)
+✔ the unowned route reads through the originating session only and binds with the canonical path (0.646771ms)
+✔ a rebind goes through the unowned route: bind to the navigating session, replace `ended`, open; a live holder is only focused (0.856221ms)
+✔ step 7 wiring: a symlink alias tab is marked read-only (never one with unsaved edits) and the unowned symlink case shows its reason (4.067526ms)
+✔ names the server would accept but the language does not are refused (1.196782ms)
+✔ rename is offered only for a server whose adapter asked for it (0.133681ms)
+✔ nothing changes before the user confirms; then open files are edited, the window is held, and the rest is written (1.769822ms)
+✔ a write that fails, or a window that cannot be held, leaves every file as it was (2.250084ms)
+✔ anything that changed since the list was shown is shown again instead of applied (0.681971ms)
+✔ an open file that cannot take the edits refuses the rename by name (0.379641ms)
+✔ Revert refuses, whole, when a file has changed since or was closed (0.529081ms)
+✔ a new name that is already used in an open or unopened file is pointed out (0.21679ms)
+✔ a name exported with exports.name = is refused where it is declared, since its uses elsewhere are unknown (0.623981ms)
+✔ a tab reloaded under the dialog, so that the name has moved, is refused before the server is asked (0.285861ms)
+✔ a request flushes the document first and sends the typed command with the session and uri (1.383342ms)
+✔ an unbound document, busy, not-synced, disabled and no-result all show nothing (0.247681ms)
+✔ a reply is dropped when the epoch or the model versionId moved while it was in flight (10.296165ms)
+✔ a newer request of the same kind supersedes the older one; other kinds are independent (11.423458ms)
+✔ Monaco's cancellation token cancels the backend request and drops the reply (5.068218ms)
+✔ positions map from Monaco 1-based UTF-16 to LSP 0-based on multi-byte text (0.25643ms)
+✔ providers register once per language, not per session, and re-register only when the signature differs (0.22925ms)
+✔ chip notices: one note per prefix, replaced when it changes and cleared when the result is complete (0.12558ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ status before registration: the reply's description is merged, the newer Channel status kept (326.471605ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ registration before status: the reply creates the view and later statuses update it (125.890931ms)
+✔ repeated updates keep the description, and a second reply never rolls status or progress back (89.401675ms)
+✔ a chip rendering failure is contained to an inert fallback (2.301743ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ ↻ Restart is offered when a live session's health is error, not for a warning (decision 38) (100.900723ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ a truncation note on the session view is shown in the chip's detail (decisions 44 and 47) (106.256871ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ an ended session leaves its read-only tabs open, unbound and saying so (decision 51) (105.461131ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ the ended note is sticky: routing never attaches a read-only tab, however the attach is started (decision 51) (92.886551ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ closing the solution clears the ended sessions' Monaco markers on every model, not only on models a tab still maps to (design: Semantics) (86.302991ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ a symlinked path whose real file is not project-owned shows its reason on the chip, not nothing (decision 52, Option A) (86.977962ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] attribution failed: [TypeError: Cannot read properties of null (reading 'forEach')]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ Save As: the old path's model loses the markers the store cleared, though no tab maps to it any more (IDE run N3) (93.409132ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] attribution failed: [TypeError: Cannot read properties of null (reading 'forEach')]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] attribution failed: [TypeError: Cannot read properties of null (reading 'forEach')]
+✔ close then reopen: a closed tab's model follows the store, and the reopened tab shows only current markers (IDE run N3) (101.298414ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ no compilation database: the chip is amber with ⚠, says what is missing and how to fix it, and offers ↻ Restart (IDE run N1) (87.988863ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] document operation failed: /lab/fx/src/main.rs [TypeError: Cannot read properties of null (reading 'epoch')]
+✔ a provisional session's markers carry a provisional source; severity stays the server's (IDE run N1) (92.0362ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] attribution failed: [TypeError: Cannot read properties of null (reading 'forEach')]
+[lsp] document operation failed: /lab/fx/src/main_renamed.rs [TypeError: Cannot read properties of null (reading 'epoch')]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] document operation failed: /lab/fx/src/main.rs [TypeError: Cannot read properties of null (reading 'epoch')]
+[lsp] document operation failed: /lab/fx/src/main.rs [TypeError: Cannot read properties of null (reading 'epoch')]
+[lsp] document operation failed: /lab/fx/src/main.rs [TypeError: Cannot read properties of null (reading 'epoch')]
+[lsp] document operation failed: /lab/fx/src/main.rs [TypeError: Cannot read properties of null (reading 'epoch')]
+✔ a renamed or Saved As path leaves the docs bookkeeping; the new path is the only one bound (IDE run N8) (87.212482ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ a configuration switch re-checks the active document; a superseded server ends and the project moves (IDE run N9) (88.874015ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ a project file changed on disk resolves the project again; an ordinary status does not (Stage 4) (86.380762ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+✔ files are checked on focus, after a build and after the terminal, only where Craidd cannot watch (Stage 4) (89.835336ms)
+[lsp] build slots unavailable: [TypeError: solution.projects is not iterable]
+[lsp] attach failed: it broke
+✔ an attach that fails says so instead of waiting forever (94.254093ms)
+✔ Monaco speaks for a document only when it has no server and none is on its way (S4-6) (89.573907ms)
+✔ without its server a TypeScript document says it is limited to open files; a Rust one does not (84.692688ms)
+✔ the selected Build configuration gives its project's slot; resolution is the build store's (1.073551ms)
+✔ a project the selection does not target uses its own CMake build, a user one first (0.18476ms)
+✔ only C/C++ projects, only CMake --build slots, and never a best-fit suggestion or a run configuration (0.22257ms)
+✔ signature help is available only when negotiated and synced; its characters come from the server (0.195911ms)
+✔ an LSP signature help becomes Monaco's, with untrusted Markdown and offset labels (0.911011ms)
+✔ malformed signature help is dropped, never thrown, and nothing to show is null (0.10858ms)
+✔ the trigger context maps to LSP and a re-trigger echoes the active help back (0.15415ms)
+✔ only the project's documents on another live session move to the new one (0.086331ms)
+✔ hierarchical symbols keep their tree; ranges become Monaco's 1-based form; LSP kind maps to Monaco's by minus one (1.277352ms)
+✔ flat SymbolInformation uses its location range and container name (0.13322ms)
+✔ malformed input shows nothing and never throws (0.19446ms)
+✔ the cap is visible: dropped nodes are counted, never silently lost (0.201391ms)
+✔ a pathologically deep tree is bounded (1.286302ms)
+✔ a fix is asked for the diagnostics that touch the cursor or selection (1.083272ms)
+✔ only a fix whose every edit is in this file is offered (S4-7b) (1.626153ms)
+✔ fixes become versioned Monaco edits; commands, disabled and foreign fixes are left out (0.4452ms)
+✔ the adapter's words are added to the diagnostics it names, wherever they are shown (0.557661ms)
+✔ Monaco's own features are off except formatting, rename included, and unseen modules are not errors (S4-6, S4-7a) (0.759452ms)
+✔ the fallback answers only without a server, and drops an answer a server overtook (0.588301ms)
+✔ Monaco's fixes are kept only when they stay in the file, and only for the version they were made for (S4-7b) (0.41397ms)
+✔ a server taking over clears Monaco's markers, also from a check still running; losing it brings them back (5.483469ms)
+✔ Docs discovers unopened folders, pins only root agents, prunes non-doc ancestors and filters by path (10.524646ms)
+✔ Docs reports traversal limits and errors, and drops cancelled results (7.536592ms)
+✔ local Markdown links resolve encoded paths and fragments within workspace boundaries (0.571901ms)
+✔ GFM rendering handles full-document references, tables, tasks and highlighting while skipping HTML (34.070541ms)
+✔ each rendered block maps to exact original offsets and editing preserves every untouched byte (3.752875ms)
+✔ duplicate and suffixed headings keep unique fragment identities (0.859052ms)
+✔ block formatting wraps selected text, toggles emphasis and selects a link destination (0.24755ms)
+✔ italic and bold shortcuts compose and toggle independently (0.11386ms)
+✔ opens at the click point when it fits (1.256242ms)
+✔ flips left and up near the right and bottom edges (0.12066ms)
+✔ never leaves the viewport, even when taller than the space above (0.12723ms)
+✔ a value the line cannot reach gets its own mark (0.836371ms)
+✔ worst row key uses declared axis ahead of a chosen locator (0.510171ms)
+✔ ordinal key defaults to first time unit or literal elapsed/time token; user can override (0.31509ms)
+✔ wall clock key formats the declared axis without changing raw cells (0.332211ms)
+✔ Mono helper is opt-in on run specs and leaves profile environment literal (1.429772ms)
+✔ Native B uses the owning LLDB thread list and token-scoped one-thread step (1.813423ms)
+✔ native starting is active and Stop routes to the debugger, not the runner (2.072453ms)
+✔ Native receives source, mixed stack and locals without adopting Rust Power Config (2.994805ms)
+✔ Native transport and Stop use token-scoped Rust inspection controls (0.474361ms)
+✔ Native cannot rebuild the active Rust process's library from its transport view (0.674881ms)
+✔ detaching clears the view; next action returns to local Native controls (0.947871ms)
+✔ missing Rust SDK source preserves the paused session and does not open a broken workspace file (0.996972ms)
+✔ Native keeps Stop across Step Out into Rust without retaining C++ locals or revealing Rust locally (0.615611ms)
+✔ one ghost-ring click opens visible Native and sets its blue after publishing the current caller selection (1.541022ms)
+✔ late pre-click refresh cannot erase the marker accepted by the setter (1.028072ms)
+✔ late old-session detach cannot erase a replacement native view (0.24043ms)
+✔ initial query cannot replace a newer delivered stop (0.537871ms)
+✔ wrong-window context cannot replace this window's inspection (0.18918ms)
+✔ backend stale-control rejection is visible and cannot fall back to Native's own debugger (0.15054ms)
+✔ hidden-window adoption still routes to the hidden owner, not the Native inspection (0.127661ms)
+✔ Rust owner keeps its Rust editor on routed stops; ordinary red C++ stops still reveal locally (0.561541ms)
+✔ Native inspector renders real Rust-owned frames/locals while Native's adapter remains idle (5.177228ms)
+✔ Native+Rust without Blue offers Gold with breakpoint setup guidance (1.927603ms)
+✔ Native+Rust with a Rust Blue offers one Gold Debug for the paired Rust and Native session (0.638061ms)
+✔ Native B can stop the Rust owner before its first native stop (0.567191ms)
+✔ Native toolbar exposes Gold Rust Stop outside native frames and only offers owner navigation while paused in Rust (0.580101ms)
+✔ native capability remains in the same session across LLDB's later starting update (2.216803ms)
+✔ managed experiment capability survives startup and dispatches its own thread step (0.59275ms)
+✔ a debugger-generated libc location is not a source step target (0.56488ms)
+✔ rendered Rust blocks get one trailing newline, not an extra blank line (0.749441ms)
+✔ terminal cursor sequences, colours and hyperlink controls are removed (0.157111ms)
+✔ empty control-only events don't add noise; output stays bounded (0.22907ms)
+✔ following pauses away from the bottom and resumes when scrolled back (0.1057ms)
+✔ Copy Relative Path is relative to the solution or folder root (0.702071ms)
+✔ paths outside the root, or with no root, stay absolute (0.1244ms)
+✔ native collection and decoding render safely before a summary exists (23.463196ms)
+✔ empty perf view explains target selection and frame-pointer limits (0.884162ms)
+✔ One typed Profiling tab coexists with dirty files and never becomes an active file (4.145186ms)
+✔ Disk and save paths exclude workspace tabs, including when Profiler is the only tab (1.939553ms)
+✔ Opening Markdown beside Profiling keeps the hidden owning-window guard and routes clean files (0.972811ms)
+✔ Split open and focus never expose an intermediate primary source selection (0.511971ms)
+✔ Show routing reveals the sidebar or existing primary tab without mutating manual visibility (0.471731ms)
+✔ Profiler navigation preserves read-only source and dirty editable buffer identities (0.762941ms)
+✔ Snapshot preserves as-of allocations and rows while live results change (9.038973ms)
+✔ profile updates subscribe to this IDE window only, never to linked siblings (0.405521ms)
+✔ New process generation archives prior results and listener unsubscribes (0.292311ms)
+✔ Record again and Stop address profiling without a debugger control request (0.52197ms)
+✔ Full session Summary preserves process context without summing overlapping capture CPU (7.869453ms)
+✔ Unbound provider does not present missing native allocations as measured zero (1.786092ms)
+✔ Solo is classified without guessing names, and unset selection stays Full session (0.162471ms)
+✔ Explicit range and process overview choices survive new hits, Solo and record-again batches (0.17925ms)
+✔ Snapshot views keep chosen identity even without its hits; another process gets its own default (0.15551ms)
+✔ Unity between Play sessions stays armed and presents Ready for Play (1.744283ms)
+✔ Saving beyond the eight-view bound preserves the reviewed identity and evicts another older view (0.29127ms)
+✔ Rapid snapshots keep distinct readable labels through retention and historical review (3.375775ms)
+✔ One resolver scopes active CPU/RSS, captures, pauses and diagnostics while Full Live restores all samples (0.290261ms)
+✔ Completed Gold keeps its identity, fixed boundaries and frozen End cohort after late frees (0.26313ms)
+✔ A crossing CPU interval and a sub-poll recording do not invent function CPU or RSS change (0.184701ms)
+✔ Sample aging and capture eviction remain explicit and never fall back to Full Live (0.11673ms)
+✔ Snapshot creation in a recording preserves selection; the saved source and context remain immutable (0.2ms)
+✔ Manual snapshots work without Gold and preserve explicit snapshot review when another is saved (0.11602ms)
+✔ Completed Solo remains selected across another Play generation and Record again (0.137381ms)
+✔ Coverage before a recording is not reattributed to it; missing metadata stays unknown (0.08468ms)
+✔ Custom graph subwindows cannot fabricate allocation totals from cumulative counters (0.06865ms)
+✔ Snapshot history stays separate from the one-entry-per-marker scope picker (2.111593ms)
+✔ Timeline reserves selected capture and separates three overlapping intervals into distinct lanes (0.17279ms)
+✔ One live snapshot belongs to all active overlaps regardless of the historical viewing scope (2.066834ms)
+✔ Related snapshot grouping keeps every saved identity once in global history after completion (1.594642ms)
+✔ Snapshot availability depends on live process rather than viewed recording (0.09968ms)
+✔ Missing open recording has an unknown End and duration rather than a fabricated zero (1.182632ms)
+✔ Expanded Gold presents retained hits and existing details without changing shared scope (3.157035ms)
+✔ Presentations keep graph range, filters, result tab and expansion state independently of snapshot data (4.518747ms)
+✔ template search stays within the selected language and finds interop options (1.067622ms)
+✔ project names reject traversal and command/markup characters before preview (0.20726ms)
+[craidd] openSolution called with: "/lab/demo.cln"
+[craidd] openSolution resolved: { root: '/lab', clnName: 'demo.cln' }
+[craidd] openSolution loaded: 0 projects @ /lab/demo.cln
+[craidd] infer_configs result: []
+[craidd] openSolution called with: "/other/new.cln"
+[craidd] openSolution resolved: { root: '/other', clnName: 'new.cln' }
+[craidd] openSolution loaded: 0 projects @ /other/new.cln
+[craidd] infer_configs result: []
+✔ same-solution reload preserves unsaved tabs; switching solutions clears them (2.143993ms)
+✔ automatic disk reload preserves an edit arriving during the pending read (1.664632ms)
+✔ automatic reload updates an unchanged clean file and never reloads read-only source (0.654441ms)
+✔ edits during Save remain dirty against the bytes actually written (0.855312ms)
+✔ edits during Save As remain dirty against the bytes actually written (1.253432ms)
+✔ releasing a model removes every owner's markers for that file only (1.160842ms)
+✔ a file without a model is left alone (0.12125ms)
+✔ the repository's version files agree (27.143631ms)
+✔ set changes the six places and nothing else (97.106387ms)
+✔ a mismatch in any one place fails and is named (392.856396ms)
+✔ a tag that differs from the files fails (15.580423ms)
+✔ a missing version writes no file (15.784953ms)
+✔ malformed versions and tags are refused (112.64641ms)
+✔ A zero-button move after a valid drag never changes panel size (1.182812ms)
+✔ Cancel and capture loss end the same pointer; other pointers cannot resize it (0.243591ms)
+✔ Only primary left-button drags start, and horizontal deltas use Y (0.25442ms)
+✔ Gold for a Rust and Native pair starts only the Rust debugger (1.694013ms)
+✔ Gold reopens a closed native partner before the one Rust launch (0.620211ms)
+✔ an ambiguous Native config asks for a choice before launching (0.532061ms)
+✔ ordinary linked groups and managed LDI retain their existing Gold route (0.21555ms)
+✔ a Rust and Native pair offers Gold guidance before its first Blue (0.24104ms)
+✔ Gold shows a hidden native partner and starts in one click (10.962096ms)
+✔ Save: an external write that keeps the modification time is a conflict, and the disk copy survives (6.431809ms)
+✔ Save: an external write that lowers the modification time is a conflict (1.701762ms)
+✔ Save: a plain external write is still a conflict (1.082482ms)
+✔ Save: an unchanged file saves without a conflict (1.329542ms)
+✔ Run: an external write that keeps the modification time is a conflict, and the disk copy survives (1.243482ms)
+✔ Run: an external write that lowers the modification time is a conflict (0.663541ms)
+✔ Run: a plain external write is still a conflict (0.572731ms)
+✔ Run: an unchanged file saves without a conflict (2.192954ms)
+✔ Force still overwrites after the conflict (the dialog's Overwrite path) (0.693981ms)
+✔ a clean tab changed on disk with its time and size kept is reloaded before Run (1.705672ms)
+✔ a read-only navigation target is never disk-checked by the refresh (0.792151ms)
+✔ one server file proposes White restart while eight clients keep running (1.886572ms)
+✔ shared client source proposes Gold restart and names every affected window (0.41475ms)
+✔ a waiting native LDI partner requires Gold restart with the managed host and unrelated client (0.269861ms)
+✔ native saves require Gold restart throughout LDI, including between reproductions (0.699371ms)
+✔ dormant native windows do not prompt outside a live Gold managed pairing (0.15571ms)
+✔ build dependencies attach a native source to the running managed configuration (0.269351ms)
+✔ independent Rust debugging and nested project ownership do not restart unrelated windows (0.24425ms)
+✔ mixed independent run and debug sessions preserve their individual actions (0.10626ms)
+✔ saving unrelated files or while only building does not offer process restart (0.245631ms)
+✔ Save: an edit typed while the write is pending keeps the tab dirty and is not lost (7.402381ms)
+✔ Save: with no edit during the write the tab ends clean (1.852783ms)
+✔ Save As: an edit typed while the write is pending keeps the new tab dirty and is not lost (1.656953ms)
+✔ Save As: with no edit during the write the new tab ends clean (1.073031ms)
+✔ Save As onto a path already open in another tab is refused and changes neither tab nor the disk (1.869572ms)
+✔ debug keys map to the Visual Studio layout (0.813411ms)
+✔ Ctrl+Shift+F5 no longer starts Run (0.20837ms)
+✔ held keys do not start a second action, but steps repeat (0.13036ms)
+✔ typing in a dialog field keeps its own editing keys (0.18317ms)
+✔ F2 and Ctrl+Shift+O belong to Monaco inside the editor (0.090251ms)
+✔ Ctrl+K Ctrl+O opens a folder only as a chord (0.13752ms)
+✔ each key resolves to at most one shortcut (0.654911ms)
+✔ the menu shows only labels from the shortcut table (5.322888ms)
+✔ Monaco's textarea counts as the editor (0.323661ms)
+✔ each symbol from IBus is sent once and hidden from xterm (1.359032ms)
+✔ AltGr alone is skipped so the next Enter is not swallowed (0.178631ms)
+✔ ordinary keys and real compositions stay with xterm (0.23722ms)
+✔ text committed without a key, such as an emoji picker, is still sent (0.08989ms)
+✔ the UI harness stops a tauri-driver that never becomes ready (1050.040193ms)
+✔ independent linked windows retain their own paused and error attention (0.991062ms)
+✔ a compiler problem is red, and an observed pause without errors is yellow (0.11421ms)
+✔ per-window runtime and linked events use WebviewWindow-scoped listeners (4.426187ms)
+✔ dirty close flows select a prompt target and close the initiator last (1.020021ms)
+ℹ tests 343
+ℹ suites 0
+ℹ pass 343
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2378.106328

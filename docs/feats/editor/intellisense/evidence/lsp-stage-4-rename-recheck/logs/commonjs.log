@@ -1,0 +1,29 @@
+# shorthand: from a use: {"result":"OK","before":"6\n3","after":"6\n3","types":"clean","texts":{"src/common.cjs":"function thrice(n) { return n * 3; }\nmodule.exports = { triple: thrice };\n","src/main.cjs":"const lib = require(\"./common.cjs\");\nconsole.log(lib.triple(2));\nconst { triple: thrice } = require(\"./common.cjs\");\nconsole.log(thrice(1));\n"}}
+# shorthand: from a use, declaring file open: {"result":"OK","before":"6\n3","after":"6\n3","types":"clean","texts":{"src/common.cjs":"function thrice(n) { return n * 3; }\nmodule.exports = { triple: thrice };\n","src/main.cjs":"const lib = require(\"./common.cjs\");\nconsole.log(lib.triple(2));\nconst { triple: thrice } = require(\"./common.cjs\");\nconsole.log(thrice(1));\n"}}
+# shorthand: from the function: {"result":"OK","before":"6\n3","after":"6\n3","types":"clean","texts":{"src/common.cjs":"function triple(n) { return n * 3; }\nmodule.exports = { thrice: triple };\n"}}
+# shorthand: from module.exports: {"result":"OK","before":"6\n3","after":"6\n3","types":"clean","texts":{"src/common.cjs":"function triple(n) { return n * 3; }\nmodule.exports = { thrice: triple };\n"}}
+# shorthand: from a destructured use: {"result":"OK","before":"6\n3","after":"6\n3","types":"clean","texts":{"src/main.cjs":"const lib = require(\"./common.cjs\");\nconsole.log(lib.thrice(2));\nconst { thrice: triple } = require(\"./common.cjs\");\nconsole.log(triple(1));\n"}}
+# shorthand: from the require binding: {"result":"OK","before":"6\n3","after":"6\n3","types":"clean","texts":{"src/main.cjs":"const lib = require(\"./common.cjs\");\nconsole.log(lib.thrice(2));\nconst { thrice: triple } = require(\"./common.cjs\");\nconsole.log(triple(1));\n"}}
+# exports.name: from a use, declaring file not open: {"result":"REFUSED","why":"Rename quad The language server would rename \"quad\" where it is declared but not here, which would break this use. It does this for names exported with \"exports.quad = …\". Cancel Show changes","changed":[],"before":"8\n4"}
+# exports.name: from a use, declaring file open: {"result":"REFUSED","why":"Rename quad The language server would rename \"quad\" where it is declared but not here, which would break this use. It does this for names exported with \"exports.quad = …\". Cancel Show changes","changed":[],"before":"8\n4"}
+# exports.name: from the definition: {"result":"REFUSED","why":"Rename quad \"quad\" is exported with \"exports.quad = …\" in common.cjs. The language server does not find its uses in other files, so renaming it could break them. Nothing was changed. Cancel Show changes","changed":[],"before":"8\n4"}
+# exports.name: from the require binding: {"result":"OK","before":"8\n4","after":"8\n4","types":"clean","texts":{"src/main.cjs":"const lib = require(\"./common.cjs\");\nconsole.log(lib.quad(2));\nconst { quad: four } = require(\"./common.cjs\");\nconsole.log(four(1));\n"}}
+# exports.name: from a destructured use: {"result":"OK","before":"8\n4","after":"8\n4","types":"clean","texts":{"src/main.cjs":"const lib = require(\"./common.cjs\");\nconsole.log(lib.quad(2));\nconst { quad: four } = require(\"./common.cjs\");\nconsole.log(four(1));\n"}}
+# exports.name = name: from a use: {"result":"REFUSED","why":"Rename quad The language server would rename \"quad\" where it is declared but not here, which would break this use. It does this for names exported with \"exports.quad = …\". Cancel Show changes","changed":[],"before":"8\n4"}
+# exports.name = name: from the function: {"result":"OK","before":"8\n4","after":"8\n4","types":"clean","texts":{"src/common.cjs":"function four(n) { return n * 4; }\nexports.quad = four;\n"}}
+# exports.name = name: from the right side: {"result":"OK","before":"8\n4","after":"8\n4","types":"clean","texts":{"src/common.cjs":"function four(n) { return n * 4; }\nexports.quad = four;\n"}}
+# module.exports.name: from a use: {"result":"REFUSED","why":"Rename quad The language server would rename \"quad\" where it is declared but not here, which would break this use. It does this for names exported with \"exports.quad = …\". Cancel Show changes","changed":[],"before":"8\n4"}
+# re-exported: from the last use: {"result":"OK","before":"6","after":"6","types":"clean","texts":{"src/index.cjs":"const { thrice } = require(\"./common.cjs\");\nmodule.exports = { triple: thrice };\n","src/main.cjs":"const api = require(\"./index.cjs\");\nconsole.log(api.triple(2));\n"}}
+# re-exported: from the function: {"result":"OK","before":"6","after":"6","types":"clean","texts":{"src/common.cjs":"function triple(n) { return n * 3; }\nmodule.exports = { thrice: triple };\n"}}
+# exported object: from a use: {"result":"BROKEN","before":"6 thrice","after":"6 triple","types":"clean","texts":{"src/common.cjs":"function thrice(n) { return n * 3; }\nconst api = { triple: thrice };\nmodule.exports = api;\n","src/main.cjs":"const api = require(\"./common.cjs\");\nconsole.log(api.triple(2), thriceName());\nfunction thriceName() { return Object.keys(api).join(); }\n"}}
+# local variable in a shorthand: {"result":"OK","before":"2 2","after":"2 2","types":"clean","texts":{"src/main.cjs":"const breadth = 2;\nconst box = { width: breadth };\nconsole.log(box.width, breadth);\n"}}
+# destructured require: from the later use: {"result":"OK","before":"5","after":"5","types":"clean","texts":{"src/main.cjs":"const { width: breadth } = require(\"./common.cjs\");\nconsole.log(breadth + 1);\n"}}
+✔ CommonJS renames (168157.334567ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 168196.257255

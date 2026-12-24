@@ -1,0 +1,29 @@
+# before: {"lf.ts":"has mark","crlf.ts":"has mark","lf2.ts":"has mark"}
+# after: {"lf.ts":"has mark","crlf.ts":"has mark","lf2.ts":"has mark"}
+# text: ["\"﻿import { area } from \\\"./m\\\";\\ne\"","\"﻿import { area } from \\\"./m\\\";\\r\\n\"","\"﻿import { area } from \\\"./m\\\";\\ne\""]
+✔ CONTROL type a line and save (17612.393588ms)
+# before: {"lf.ts":"has mark","crlf.ts":"has mark","lf2.ts":"has mark"}
+# said: Renamed area to zone: 7 edits in 4 files. |  | 4 open files not saved yet. Undo works in each one separately. Revert puts them back in the editor and does not save: save again any you have saved since. |  | Revert rename | Dismiss
+# after: {"lf.ts":"has mark","crlf.ts":"has mark","lf2.ts":"has mark"}
+# text: ["\"﻿import { zone } from \\\"./m\\\";\\ne\"","\"﻿import { zone } from \\\"./m\\\";\\r\\n\"","\"﻿import { zone } from \\\"./m\\\";\\ne\""]
+✔ rename and save (15126.554886ms)
+# said: Renamed area to zone: 7 edits in 4 files.
+# lf2 first order: ["lf2.ts","lf.ts","crlf.ts"]
+# lf2 first after: {"lf.ts":"has mark","crlf.ts":"has mark","lf2.ts":"has mark"}
+✔ rename and save, lf2 first (15740.754076ms)
+# said: Renamed area to zone: 7 edits in 4 files.
+# crlf first order: ["crlf.ts","lf.ts","lf2.ts"]
+# crlf first after: {"lf.ts":"has mark","crlf.ts":"has mark","lf2.ts":"has mark"}
+✔ rename and save, crlf first (15634.517998ms)
+# said: Renamed area to zone: 7 edits in 4 files.
+# m.ts first order: ["m.ts","lf.ts","lf2.ts","crlf.ts"]
+# m.ts first after: {"lf.ts":"has mark","crlf.ts":"has mark","lf2.ts":"has mark"}
+✔ rename and save, m.ts first (16520.757909ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 80670.4158

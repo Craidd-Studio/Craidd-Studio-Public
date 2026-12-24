@@ -1,0 +1,12 @@
+# exports["name"], from a use: {"dialog":"Rename is not available \"\"quad\"\" is text in quotes, not a name. Craidd renames names only. Close","changed":[]}
+# exports["name"], from the definition: {"dialog":"Rename is not available \"\"quad\"\" is text in quotes, not a name. Craidd renames names only. Close","changed":[]}
+# Object.assign, from a use: {"dialog":"Rename is not available You cannot rename this element. Close","changed":[]}
+✔ F2 alone (26997.039795ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27030.055585
