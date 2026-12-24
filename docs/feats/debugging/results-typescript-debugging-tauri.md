@@ -109,11 +109,17 @@ debugger exactly as before.
 | Check | Result |
 | --- | --- |
 | Rust test suite | 419 pass and 1 fails, as on `master` 9912884 with step 1. The failure needs `netcoredbg`, which this machine does not have |
-| Real `lldb-dap` tests for Rust and C++ | @@LLDB@@ |
-| JavaScript tests outside the IDE | @@JS@@ |
-| Step 1's Node tests in the IDE | @@NODE@@ |
+| Real `lldb-dap` tests for Rust and C++ | 9 of 9 pass |
+| JavaScript tests outside the IDE | 378 of 378 pass |
+| Step 1's Node tests in the IDE | 9 of 9 pass, including a new one for a command that names a Node |
 
 C# debugging was not run here, for the same missing `netcoredbg`. No C# code changed.
+
+Two language-server tests sometimes fail on timing. In 20 runs each of this branch
+and plain `master`, `f2_refresh_is_answered_null_once_each_and_moves_the_counter_only_with_pull`
+failed once on both. `a_newer_pull_cancels_the_documents_in_flight_pull` failed
+once on this branch and not on `master`, which is too few to compare. No
+language-server code changed.
 
 ## The three points from step 1
 
