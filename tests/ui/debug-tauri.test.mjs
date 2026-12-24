@@ -5,8 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { openSolution, switchToLabel } from "./lib/harness.mjs";
@@ -240,6 +240,10 @@ pub fn run() {
                 std::thread::sleep(std::time::Duration::from_millis(100));
                 let told = |name: &str| std::fs::remove_file(std::path::Path::new(${JSON.stringify(flags)}).join(name)).is_ok();
                 if told("beat") { beat(); }
+                // Answers from a page become JavaScript values in this process, so it soon has garbage to collect.
+                if std::path::Path::new(${JSON.stringify(flags)}).join("litter").exists() { if let Some(window) = handle.get_webview_window("main") {
+                    for _ in 0..100 { let _ = window.eval_with_callback("'x'.repeat(20000)", |_| {}); }
+                } }
                 if told("open") { let _ = tauri::WebviewWindowBuilder::new(&handle, "side", tauri::WebviewUrl::default()).inner_size(400.0, 300.0).build(); }
                 if told("close") { if let Some(window) = handle.get_webview_window("side") { let _ = window.destroy(); } }
                 if told("reload") { if let Some(mut window) = handle.get_webview_window("side") { if let Ok(url) = window.url() { let _ = window.navigate(url); } } }
@@ -259,7 +263,7 @@ async function twoWindows(t, name) {
   const rust = await readFile(library, "utf8");
   t.after(async () => { await writeFile(library, rust); await rm(flags, { recursive: true, force: true }); });
   await writeFile(library, windowsLibrary(flags));
-  const ide = await start(t, name);
+  const ide = { ...await start(t, name), flags };
   await openSolution(ide.app, cln, "lab");
   await ide.ed.open("src", "main.tsx");
   await ide.key(F5);
@@ -351,6 +355,56 @@ test("one paused window reloads or closes, by itself and with Rust paused as wel
   await ide.key([SHIFT, F5]);
   await gone(ide);
 });
+
+/** WebKit's own threads for garbage collection, which start with the first one. */
+const collectors = (pid) => readdirSync(`/proc/${pid}/task`).filter((id) => { try { return /HeapHelper|ollector/.test(readFileSync(`/proc/${pid}/task/${id}/comm`, "utf8")); } catch { return false; } }).length;
+const signalled = (ide) => ide.app.waitFor("stopped on the signal", async () => { const value = await ide.session(); return { done: value.status === "paused" && /signal SIGUSR1/.test(`${value.where} ${value.reason}`), value }; }, 10_000, 50);
+
+test("WebKit's garbage collection does not stop Rust in 45 reloads, and a SIGUSR1 meant for the app still does", { ...options, timeout: 300_000 }, async (t) => {
+  const { ide, tell, windows } = await twoWindows(t, "collects");
+  await tell("open");
+  await windows("both windows", bothNamed);
+  const [{ pid }] = await ide.programs();
+  await tell("litter");
+  for (let round = 1; round <= 45; round += 1) {
+    await tell("reload");
+    await sleep(1000);
+    assert.deepEqual([round, (await ide.session()).status], [round, "running"]);
+    assert.equal(existsSync(join(ide.flags, "reload")), false, `the app took reload ${round}`);
+  }
+  assert.ok(collectors(pid) > 0, "there was garbage collection");
+  process.kill(pid, "SIGUSR1"); // Started by this test.
+  await signalled(ide);
+  await ide.app.screenshot("signal-named");
+  await ide.key(F5); // The app gets it, and has no handler.
+  await gone(ide);
+  await ide.ended();
+});
+
+for (const [language, method, command, files] of [
+  ["rust", "cargo", "cargo build", { "Cargo.toml": '[package]\nname = "signals"\nversion = "0.1.0"\nedition = "2021"\n\n[workspace]\n', "src/main.rs": "fn main() {\n    loop { std::thread::sleep(std::time::Duration::from_millis(50)); }\n}\n" }],
+  ["cpp", "cmake", "cmake --build build", { "CMakeLists.txt": "cmake_minimum_required(VERSION 3.16)\nproject(signals CXX)\nadd_executable(signals src/main.cpp)\n", "src/main.cpp": "#include <unistd.h>\nint main() {\n  for (;;) usleep(50000);\n}\n" }],
+]) {
+  test(`a plain ${language} program stops on SIGUSR1, which is named, and then gets it`, options, async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "signals-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await mkdir(join(root, "src"));
+    for (const [name, text] of Object.entries(files)) await writeFile(join(root, name), text);
+    await writeFile(join(root, "App.craidd"), `[project]\nname = "App"\nlanguage = "${language}"\nroot = "."\nkind = "application"\n`);
+    await writeFile(join(root, "lab.cln"), `[solution]\nname = "lab"\nversion = "1.0"\nprojects = ["App.craidd"]\n\n[[config]]\nname = "App"\nkind = "debug"\ntarget = "App.craidd"\nmethod = "${method}"\ncommand = "${command}"\n`);
+    const ide = await start(t, `signals-${language}`, {}, /\/signals( |$)/);
+    await openSolution(ide.app, join(root, "lab.cln"), "lab");
+    await ide.ed.open("src", language === "rust" ? "main.rs" : "main.cpp");
+    await ide.key(F5);
+    const pid = await ide.app.waitFor("it runs", async () => { const value = (await ide.programs())[0]?.pid; return { done: !!value && (await ide.session()).status === "running", value }; }, 90_000, 100);
+    assert.doesNotMatch(readFileSync(`/proc/${pid}/environ`, "utf8"), /JSC_SIGNAL_FOR_GC/);
+    process.kill(pid, "SIGUSR1"); // Started by this test.
+    await signalled(ide);
+    await ide.key(F5);
+    await gone(ide);
+    await ide.ended();
+  });
+}
 
 test("without a usable Node, Rust is still debugged and the reason is shown", options, async (t) => {
   const { cln } = await lab(t);

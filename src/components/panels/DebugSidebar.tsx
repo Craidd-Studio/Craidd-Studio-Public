@@ -117,7 +117,7 @@ export default function DebugSidebar() {
           {(native?.file?.split("/").pop() ?? remote?.activeFile?.name ?? debug.file?.split("/").pop()) || "Source"}:{pausedLine}
         </div>}
         {(remote?.pauseReason ?? (!remote ? debug.reason : null)) &&
-          <div className="mt-1 text-zinc-500">{remote?.pauseReason ?? debug.reason}</div>}
+          <div className="mt-1 text-zinc-500">{remote?.pauseReason ?? [debug.reason, debug.detail].filter(Boolean).join(" · ")}</div>}
         {remote?.failureMessage && <div role="alert" className="mt-2 text-red-300 break-words">{remote.failureMessage}</div>}
       </section>
       {windows.length > 1 && <section className="p-3 border-b border-zinc-800">
