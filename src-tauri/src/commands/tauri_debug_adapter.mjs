@@ -34,7 +34,7 @@ let untilRustStops = new Promise((resolve) => { rustStopped = resolve; });
 let ending = false;
 let rustThreads = [];
 let reminder;
-let shown = null; // The paused window that Craidd was last told about.
+let shown = null; // The window that Craidd was last told is paused. Any "continued" makes Craidd forget it.
 const asked = new Map(); // Requests on their way through lldb-dap whose answer matters here.
 
 onMessages(process.stdin, (text) => {
@@ -91,13 +91,16 @@ function rustRuns() {
   remind();
 }
 
-/** After one side goes on, show a window that is still paused, unless something stops first: a step is over in a moment. */
+/** Show a window that is still paused, if Craidd doesn't know of one. */
+function showPaused() {
+  const window = [...windows.values()].find(({ frames }) => frames.length);
+  if (window && !rustStop && !shown) stoppedAt(window);
+}
+
+/** After the user let one side go on, that waits a little: a step is over in a moment, and its own stop comes first. */
 function remind() {
   clearTimeout(reminder);
-  reminder = setTimeout(() => {
-    const paused = [...windows.values()].find((window) => window.frames.length);
-    if (paused && !rustStop && !shown) stoppedAt(paused);
-  }, 150);
+  reminder = setTimeout(showPaused, 150);
 }
 
 const freePort = () => new Promise((resolve, reject) => {
@@ -345,16 +348,18 @@ let nextId = WINDOW_IDS;
 const frameIds = new Map();
 const references = new Map();
 
-/** The page runs again: Craidd asked for it, or it was reloaded or closed under a stop. */
-function resumed(window) {
+/** The page runs again: the user let it, or it was reloaded or closed under a stop. */
+function resumed(window, asked = false) {
   const wasPaused = window.frames.length > 0;
   window.frames = [];
-  if (shown === window) shown = null;
   for (const table of [frameIds, references]) for (const [id, item] of table) if (item.window === window) table.delete(id);
   if (!wasPaused || ending) return;
   event("continued", { threadId: window.id, allThreadsContinued: false });
+  // Craidd now takes everything for running, whichever window it showed, so what is still paused has to say so again.
+  shown = null;
   if (rustStop) sendText(process.stdout, JSON.stringify(rustStop));
-  else remind();
+  else if (asked) remind();
+  else showPaused();
 }
 
 function where(window, { scriptId, lineNumber, columnNumber = 0 }) {
@@ -402,13 +407,18 @@ const windowOf = (id) => {
   return window;
 };
 
+function rustThread() {
+  const { threadId } = rustStop.body;
+  return `"${rustThreads.find(({ id }) => id === threadId)?.name ?? "Thread"} #${threadId}"`;
+}
+
 /** With Rust paused this waits in the window's queue, and takes effect when Rust runs. */
 async function run({ threadId }, method, stepping) {
   const window = windowOf(threadId);
   if (!rustStop) await Promise.race([queue, untilRustStops]); // Breakpoints changed just before count.
-  if (!window.frames.length) throw new Error("the window is not paused; choose a paused thread first");
+  if (!window.frames.length) throw new Error(rustStop ? `this window is not paused, Rust is: choose ${rustThread()} in Threads to continue it` : "this window is running");
   window.step = stepping ? { ...where(window, window.frames[0].location), depth: window.frames.length, method, left: MAX_SAME_LINE_STEPS } : null;
-  resumed(window);
+  resumed(window, true);
   void rpc(window, method).catch(() => {});
   return { allThreadsContinued: false };
 }

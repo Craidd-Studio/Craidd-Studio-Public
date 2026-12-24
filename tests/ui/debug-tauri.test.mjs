@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { openSolution, switchToLabel } from "./lib/harness.mjs";
@@ -20,6 +20,8 @@ const options = { timeout: 170_000, skip: ROOT ? false : "set CRAIDD_TEST_TAURI_
 const { F5, F9, F10, SHIFT, ENTER } = WebDriver.KEYS;
 const APP = /\/debug\/app( |$)/;
 const SCRIPT = ROOT && join(ROOT, "src/main.tsx");
+/** How often the tests of two paused windows repeat; the order of messages differs each time. */
+const ROUNDS = Number(process.env.CRAIDD_TEST_TAURI_ROUNDS ?? 3);
 const portOf = (address) => Number(address.split(":").pop());
 
 async function lab(t, command = "cargo build", kind = "debug", method = "cargo") {
@@ -220,6 +222,123 @@ test("while Rust is paused, a paused window says why it has no values, and is na
   await ide.app.waitFor("the reason", async () => { const value = await ide.section("Variables"); return { done: /Rust is paused, and the window can only answer while Rust runs/.test(value), value }; }, 5_000, 50);
   assert.match(await ide.section("Call stack"), /main\.tsx:23/);
   await ide.app.screenshot("window-while-rust-paused");
+});
+
+/** Rust code that reloads, closes and opens windows, and runs a beat, when a test leaves a file for it. */
+const windowsLibrary = (flags) => `#[tauri::command]
+fn greet() -> String { "Hello from Rust!".into() }
+fn beat() {
+    std::hint::black_box(1);
+}
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![greet])
+        .setup(|app| {
+            use tauri::Manager;
+            let handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                let told = |name: &str| std::fs::remove_file(std::path::Path::new(${JSON.stringify(flags)}).join(name)).is_ok();
+                if told("beat") { beat(); }
+                if told("open") { let _ = tauri::WebviewWindowBuilder::new(&handle, "side", tauri::WebviewUrl::default()).inner_size(400.0, 300.0).build(); }
+                if told("close") { if let Some(window) = handle.get_webview_window("side") { let _ = window.destroy(); } }
+                if told("reload") { if let Some(mut window) = handle.get_webview_window("side") { if let Ok(url) = window.url() { let _ = window.navigate(url); } } }
+            });
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running the application");
+}
+`;
+
+/** The app with a second window, "side", and what the tests below ask of its threads. */
+async function twoWindows(t, name) {
+  const { cln } = await lab(t);
+  const flags = await mkdtemp(join(tmpdir(), "window-flags-"));
+  const library = join(ROOT, "src-tauri/src/lib.rs");
+  const rust = await readFile(library, "utf8");
+  t.after(async () => { await writeFile(library, rust); await rm(flags, { recursive: true, force: true }); });
+  await writeFile(library, windowsLibrary(flags));
+  const ide = await start(t, name);
+  await openSolution(ide.app, cln, "lab");
+  await ide.ed.open("src", "main.tsx");
+  await ide.key(F5);
+  await ide.said(/only this computer can reach/, 90_000);
+  const threads = async (choose) => {
+    await ide.app.wd.click(await ide.app.wd.find("//button[@aria-haspopup='dialog' and contains(@aria-label,'hreads')]"));
+    await sleep(100);
+    const list = await ide.app.wd.execute(`const all = [...document.querySelectorAll("button[aria-label*=', ID ']")]; const list = all.map((b) => b.getAttribute("aria-label")).filter((x) => /^Tauri/.test(x)); if (arguments[0]) all.find((b) => b.getAttribute("aria-label").startsWith(arguments[0])).click(); return list;`, [choose ?? null]);
+    await ide.app.wd.execute("document.querySelector('.fixed.inset-0.z-40')?.click();");
+    return list;
+  };
+  return { ide, threads,
+    tell: (what) => writeFile(join(flags, what), ""),
+    windows: (what, test) => ide.app.waitFor(what, async () => { const value = await threads(); return { done: test(value), value: { value, session: await ide.session() } }; }, 15_000, 100),
+    session: (what, test) => ide.app.waitFor(what, async () => { const value = await ide.session(); return { done: test(value), value }; }, 10_000, 50),
+  };
+}
+const paused = (list) => list.filter((label) => /, paused/.test(label));
+const bothNamed = (list) => list.length === 2 && list.every((label) => /: (main|side),/.test(label));
+
+for (const action of ["reload", "close", "continue"]) {
+  test(`two windows are paused and the viewed one ${action}s: the other is shown, and Continue works`, { ...options, timeout: 170_000 + ROUNDS * 20_000 }, async (t) => {
+    const { ide, threads, tell, windows } = await twoWindows(t, `two-${action}`);
+    const failed = [];
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      if (round === 1 || action === "close") await tell("open");
+      await windows("both windows", bothNamed);
+      await ide.breakpoint("src/main.tsx", 11);
+      await windows("both paused", (list) => paused(list).length === 2);
+      await ide.ed.goTo("11"); await ide.app.wd.keys(F9); // Off again, so that a reloaded window runs on.
+      await threads("Tauri window: side,");
+      if (action === "continue") await ide.key(F5); else await tell(action);
+      await windows(`side after ${action}`, (list) => paused(list).length === 1 && paused(list)[0].startsWith("Tauri window: main,"));
+      await sleep(1500);
+      const session = await ide.session();
+      if (session.status !== "paused" || session.where !== "main.tsx:11") { failed.push({ round, ...session }); break; }
+      await ide.key(F5);
+      await windows("all run", (list) => !paused(list).length);
+      assert.equal((await ide.session()).status, "running");
+      t.diagnostic(`${action}: round ${round} of ${ROUNDS}`);
+    }
+    assert.deepEqual(failed, []);
+    await ide.key([SHIFT, F5]);
+    await gone(ide);
+  });
+}
+
+test("one paused window reloads or closes, by itself and with Rust paused as well", { ...options, timeout: 240_000 }, async (t) => {
+  const { ide, threads, tell, windows, session } = await twoWindows(t, "one-paused");
+  const beat = 4;
+  for (const action of ["reload", "close"]) for (const rustToo of [false, true]) {
+    if (!(await threads()).some((label) => /: side,/.test(label))) await tell("open");
+    await windows("both windows", bothNamed);
+    await threads("Tauri window: side,"); // Pauses it, as it runs.
+    await session("side paused", ({ status, reason }) => status === "paused" && reason === "pause");
+    if (rustToo) {
+      await ide.breakpoint("src-tauri/src/lib.rs", beat);
+      await sleep(1500); // LLDB sets it in a running program in its own time.
+      await tell("beat");
+      await ide.at(`lib.rs:${beat}`);
+      await ide.ed.goTo(String(beat)); await ide.app.wd.keys(F9);
+      await threads("Tauri window: main,");
+      await ide.key(F5);
+      await ide.said(/this window is not paused, Rust is: choose ".+ #\d+" in Threads to continue it/);
+      await tell(action); // The app does this once Rust runs.
+      assert.equal((await ide.session()).status, "paused");
+      await threads("app,");
+      await ide.key(F5);
+    } else await tell(action);
+    await windows(`side after ${action}`, (list) => !paused(list).length);
+    await session("running", ({ status }) => status === "running");
+    await sleep(1000);
+    assert.equal((await ide.session()).status, "running", `${action}, Rust paused: ${rustToo}`);
+  }
+  // Nothing is stuck: a breakpoint still stops both sides.
+  await ide.breakpoint("src/main.tsx", 11);
+  await ide.at("main.tsx:11");
+  await ide.key([SHIFT, F5]);
+  await gone(ide);
 });
 
 test("without a usable Node, Rust is still debugged and the reason is shown", options, async (t) => {

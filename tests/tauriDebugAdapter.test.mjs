@@ -12,19 +12,19 @@ import { fileURLToPath } from "node:url";
 const ADAPTER = fileURLToPath(new URL("../src-tauri/src/commands/tauri_debug_adapter.mjs", import.meta.url));
 const options = { timeout: 30_000 };
 
-/** Plays lldb-dap and, on the port it is told, WebKit's inspector with one page. Commands arrive as `x-` requests. */
+/** Plays lldb-dap and, on the port it is told, WebKit's inspector with one page, or two. Commands arrive as `x-` requests. */
 const STAND_IN = `#!/usr/bin/env node
 const { createServer } = require("node:http"); const { createHash } = require("node:crypto");
 const send = (m) => { const b = Buffer.from(JSON.stringify({ seq: 0, ...m })); process.stdout.write("Content-Length: " + b.length + "\\r\\n\\r\\n"); process.stdout.write(b); };
-const seen = []; let page = null, client = null, running = false;
-const text = (value) => { const b = Buffer.from(JSON.stringify(value)); const head = b.length < 126 ? Buffer.from([0x81, b.length]) : Buffer.from([0x81, 126, b.length >> 8, b.length & 255]); client?.write(Buffer.concat([head, b])); };
-const tell = (method, params) => text({ method: "Target.dispatchMessageFromTarget", params: { targetId: "page-1", message: JSON.stringify({ method, params }) } });
+const seen = []; let page = null, running = false; const clients = new Map();
+const text = (value, n = 1) => { const b = Buffer.from(JSON.stringify(value)); const head = b.length < 126 ? Buffer.from([0x81, b.length]) : Buffer.from([0x81, 126, b.length >> 8, b.length & 255]); clients.get(n)?.write(Buffer.concat([head, b])); };
+const tell = (method, params, n) => text({ method: "Target.dispatchMessageFromTarget", params: { targetId: "page-1", message: JSON.stringify({ method, params }) } }, n);
 function inspect(port) {
-  const server = createServer((_, reply) => reply.end(page ? "<a href='/socket/1/1/WebPage'>" : "nothing"));
+  const server = createServer((_, reply) => reply.end(page ? "<a href='/socket/1/1/WebPage'>" + (page === "two" ? "<a href='/socket/1/2/WebPage'>" : "") : "nothing"));
   server.on("upgrade", (request, socket) => {
-    client?.destroy(); client = socket; socket.on("error", () => {});
+    const n = Number(request.url.split("/")[3]); clients.get(n)?.destroy(); clients.set(n, socket); socket.on("error", () => {});
     socket.write("HTTP/1.1 101 x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Accept: " + createHash("sha1").update(request.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64") + "\\r\\n\\r\\n");
-    if (page !== "mute") text({ method: "Target.targetCreated", params: { targetInfo: { targetId: "page-1", type: "page", isProvisional: false } } });
+    if (page !== "mute") text({ method: "Target.targetCreated", params: { targetInfo: { targetId: "page-1", type: "page", isProvisional: false } } }, n);
     let held = Buffer.alloc(0);
     socket.on("data", (data) => {
       held = Buffer.concat([held, data]);
@@ -34,10 +34,10 @@ function inspect(port) {
         if (held.length < at + 4 + size) return;
         const mask = held.subarray(at, at + 4), body = Buffer.from(held.subarray(at + 4, at + 4 + size)).map((byte, i) => byte ^ mask[i % 4]);
         const code = held[0] & 15; held = held.subarray(at + 4 + size);
-        if (code !== 1 || socket !== client) continue;
+        if (code !== 1 || socket !== clients.get(n)) continue;
         const { id, method, params } = JSON.parse(JSON.parse(body).params.message); seen.push({ method, params });
         const result = method === "Debugger.evaluateOnCallFrame" ? { result: { type: "number", value: 42, description: "42" }, wasThrown: false } : method === "Runtime.evaluate" ? { result: { type: "string", value: "settings" }, wasThrown: false } : method === "Debugger.setBreakpointByUrl" ? { breakpointId: "b" + seen.length } : {};
-        text({ method: "Target.dispatchMessageFromTarget", params: { targetId: "page-1", message: JSON.stringify({ id, result }) } });
+        text({ method: "Target.dispatchMessageFromTarget", params: { targetId: "page-1", message: JSON.stringify({ id, result }) } }, n);
       }
     });
   });
@@ -53,8 +53,8 @@ process.stdin.on("end", () => process.exit(0)).on("data", (data) => {
     const reply = (body, success = true, message) => send({ type: "response", request_seq: seq, command, success, message, body });
     if (command === "launch") { reply({ args, options: process.env.NODE_OPTIONS ?? null, leaked: Object.keys(process.env).filter((k) => /^CRAIDD_(NODE|LLDB)/.test(k)) }); running = true; const at = args.env?.WEBKIT_INSPECTOR_HTTP_SERVER; if (at) inspect(Number(at.split(":")[1])); send({ type: "event", event: "process", body: {} }); }
     else if (command === "x-page") { page = args.open; reply(); }
-    else if (command === "x-tell") { tell(args.method, args.params); reply(); }
-    else if (command === "x-drop") { client.destroy(); reply(); }
+    else if (command === "x-tell") { tell(args.method, args.params, args.page ?? 1); reply(); }
+    else if (command === "x-drop") { clients.get(args.page ?? 1).destroy(); reply(); }
     else if (command === "x-seen") reply({ seen });
     else if (command === "x-stop") { running = false; reply(); send({ type: "event", event: "stopped", body: { threadId: 7, reason: "breakpoint", allThreadsStopped: true } }); }
     else if (command === "threads") running ? reply(undefined, false, "notStopped") : reply({ threads: [{ id: 7, name: "app" }] });
@@ -108,15 +108,17 @@ async function session(t, { window = true, open = window } = {}) {
       watch();
     }),
     said: (pattern) => d.next("output", ({ output }) => pattern.test(output)),
-    async pauseWindow(line = 0) {
-      await d.ask("x-tell", { method: "Debugger.paused", params: { reason: "Breakpoint", callFrames: [{ callFrameId: "f", functionName: "go", location: { scriptId: "1", lineNumber: line, columnNumber: 0 }, scopeChain: [], this: { type: "undefined" } }] } });
+    async pauseWindow(page = 1) {
+      await d.ask("x-tell", { page, method: "Debugger.paused", params: { reason: "Breakpoint", callFrames: [{ callFrameId: "f", functionName: "go", location: { scriptId: "1", lineNumber: 0, columnNumber: 0 }, scopeChain: [], this: { type: "undefined" } }] } });
     },
   };
   d.launched = await d.ask("launch", { program: "app", env: { MINE: "1" }, ...(window ? { craiddWindow: { root, url } } : {}) });
   if (open) {
-    await d.ask("x-page", { open: true });
+    await d.ask("x-page", { open });
     await d.said(/only this computer can reach/);
-    await d.ask("x-tell", { method: "Debugger.scriptParsed", params: { scriptId: "1", url: `${url}/src/main.ts` } });
+    const pages = open === "two" ? [1, 2] : [1];
+    while ((await d.ask("threads")).threads.length < pages.length) await new Promise((resolve) => setTimeout(resolve, 20));
+    for (const page of pages) await d.ask("x-tell", { page, method: "Debugger.scriptParsed", params: { scriptId: "1", url: `${url}/src/main.ts` } });
   }
   return d;
 }
@@ -169,6 +171,36 @@ test("a paused window that reloads is reported as running", options, async (t) =
   await d.ask("x-tell", { method: "Debugger.globalObjectCleared", params: {} });
   assert.deepEqual(await d.next("continued"), { threadId, allThreadsContinued: false });
   await assert.rejects(d.ask("stackTrace", { threadId }), /running/);
+});
+
+for (const [how, leave] of [
+  ["reloads", (d) => d.ask("x-tell", { page: 1, method: "Debugger.globalObjectCleared", params: {} })],
+  ["closes", (d) => d.ask("x-drop", { page: 1 })],
+  ["continues", (d, threadId) => d.ask("continue", { threadId })],
+]) {
+  test(`the window that stopped first ${how}: the one still paused is shown again`, options, async (t) => {
+    const d = await session(t, { open: "two" });
+    await d.pauseWindow(1);
+    const { threadId: first } = await d.next("stopped");
+    await d.pauseWindow(2);
+    const { threadId: last } = await d.next("stopped");
+    assert.notEqual(first, last);
+    await leave(d, first);
+    assert.equal((await d.next("continued")).threadId, first);
+    assert.deepEqual(await d.next("stopped"), { reason: "breakpoint", threadId: last, allThreadsStopped: false });
+  });
+}
+
+test("Continue on a running window says that Rust is what is paused", options, async (t) => {
+  const d = await session(t);
+  await d.pauseWindow();
+  const { threadId } = await d.next("stopped");
+  await d.ask("continue", { threadId });
+  await assert.rejects(d.ask("continue", { threadId }), /this window is running/);
+  await d.ask("x-stop");
+  await d.next("stopped");
+  await d.ask("threads"); // As Craidd does at each stop.
+  await assert.rejects(d.ask("continue", { threadId }), /this window is not paused, Rust is: choose "app #7" in Threads/i);
 });
 
 test("a window is named after itself", options, async (t) => {
