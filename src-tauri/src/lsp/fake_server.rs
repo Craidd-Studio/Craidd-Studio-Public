@@ -55,6 +55,10 @@ impl Fake {
     fn reply(&mut self, id: &Value, result: Value) { self.send(json!({"jsonrpc":"2.0","id":id,"result":result})); }
     fn log(&mut self, text: String) { self.send(json!({"jsonrpc":"2.0","method":"window/logMessage","params":{"type":3,"message":text}})); }
 
+    fn refreshes(&mut self, count: u64) {
+        for n in 0..count { self.send(json!({"jsonrpc":"2.0","id":format!("r{n}"),"method":"workspace/diagnostic/refresh"})); }
+    }
+
     fn capabilities(&self) -> Value {
         let mut caps = json!({
             "textDocumentSync": {"openClose": true, "change": 2, "save": {}},
@@ -120,9 +124,6 @@ impl Fake {
             // F3: no type, no actions, a string id, while nobody consumes deliveries.
             self.send(json!({"jsonrpc":"2.0","id":"s-1","method":"window/showMessageRequest","params":{"message":"while stalled"}}));
         }
-        if let Some(count) = self.value("refresh").and_then(|n| n.parse::<usize>().ok()) {
-            for n in 0..count { self.send(json!({"jsonrpc":"2.0","id":format!("r{n}"),"method":"workspace/diagnostic/refresh"})); }
-        }
         if self.has("loading") {
             // V24: the workspace is still loading; an early pull answers an empty full report.
             self.send(json!({"jsonrpc":"2.0","method":"experimental/serverStatus","params":{"health":"ok","quiescent":false}}));
@@ -160,6 +161,7 @@ fn fake_lsp_server_entry() {
                     // Before the initialize reply, with no type and no actions, and a string id.
                     fake.send(json!({"jsonrpc":"2.0","id":"early","method":"window/showMessageRequest","params":{"message":"early"}}));
                 }
+                if let Some(count) = fake.value("early_refresh").and_then(|n| n.parse().ok()) { fake.refreshes(count); }
                 if fake.has("init_error") { fake.send(json!({"jsonrpc":"2.0","id":id,"error":{"code":-32603,"message":"nope"}})); continue; }
                 let caps = fake.capabilities();
                 fake.reply(&id, caps);
@@ -168,6 +170,7 @@ fn fake_lsp_server_entry() {
             (Some("shutdown"), Some(id)) => if !fake.has("ignore_shutdown") { fake.reply(&id, Value::Null); },
             (Some("exit"), None) => if !fake.has("ignore_exit") { std::process::exit(0); },
             (Some("test/echo"), Some(id)) => { let params = message["params"].clone(); fake.reply(&id, params); }
+            (Some("test/refresh"), _) => fake.refreshes(message["params"]["count"].as_u64().unwrap()),
             (Some("test/quiesce_error"), _) => fake.send(json!({"jsonrpc":"2.0","method":"experimental/serverStatus","params":{"health":"error","quiescent":true,"message":"Failed to load workspaces."}})),
             (Some("test/quiesce"), _) => fake.send(json!({"jsonrpc":"2.0","method":"experimental/serverStatus","params":{"health":"ok","quiescent":true}})),
             (Some("rust-analyzer/reloadWorkspace"), Some(_)) if fake.has("hang_reload") => { fake.reloads += 1; fake.log("reload ignored".into()); }

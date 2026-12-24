@@ -101,8 +101,8 @@ open.
 desktop with a separate D-Bus, clipboard and keyboard focus, so it does not
 disturb the desktop you are using. `GDK_BACKEND=x11` runs the app under X11;
 the default is Wayland. It needs `mutter`, `dbus-run-session` and, for
-`terminal-clipboard.test.mjs`, Python with GTK 3. It is not a full desktop
-session: input methods, portals and settings daemons are missing.
+`terminal-clipboard.test.mjs`, Python with GTK 3 (`terminal-mouse.test.mjs` needs
+only Python 3). It is not a full desktop session: input methods, portals and settings daemons are missing.
 
 ## Node debugging
 
@@ -136,3 +136,6 @@ arrive, so run `Xwayland` inside it. Parallel runs need a display each.
 
 `npm run test:ui:side-view` checks that errors of a file only in the side view are
 counted. It needs rust-analyzer and clangd, and `CRAIDD_TEST_TS7` for TypeScript.
+
+`npm run test:ui:rust-trust` puts a cargo and rustc inside the solution and checks that
+opening a Rust file runs neither. It needs cargo, rustc and rust-analyzer outside it.

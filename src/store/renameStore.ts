@@ -4,7 +4,8 @@ import type { Applied, RenameHost, RenameTarget } from "../lib/lsp/rename";
 /** The rename dialog and, after a rename, what it did and the way back. One of each per window. */
 interface RenameState {
   host: RenameHost | null;
-  dialog: { target: RenameTarget } | { reason: string } | null;
+  /** `waiting`: the file is on its way to the server; closing the dialog gives the rename up. */
+  dialog: { target: RenameTarget } | { reason: string } | { waiting: true } | null;
   applied: Applied | null;
   close(): void;
 }

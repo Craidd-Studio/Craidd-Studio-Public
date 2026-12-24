@@ -198,6 +198,8 @@ function Session({ cwd, visible, report, size, theme, register }: {
       if (data.length > 16400) return alert("Paste at most 16,384 characters at a time.");
       send({ Input: data });
     });
+    // Old-style mouse reports: one byte per character, and past column 95 not valid text.
+    term.onBinary(data => send({ Bytes: Array.from(data, c => c.charCodeAt(0)) }));
     async function paste(text: string) {
       if (disposed || !text || term.options.disableStdin) return;
       if (text.length > 16384) return alert("Paste at most 16,384 characters at a time.");

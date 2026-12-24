@@ -18,6 +18,12 @@ is launched for an active eligible document, with server identity/root shown in
 the language-server status chip. Initial indexing/checking can take longer than
 a settled edit; first-run build work is not a fixed completion-latency promise.
 
+**Only open Rust projects you trust.** To check your code, `rust-analyzer` runs
+`cargo check`, which runs the project's own build scripts (`build.rs`) and can
+use a compiler named in its `.cargo/config.toml`. This happens when you open a
+Rust file, before you press Build. Craidd itself never runs a `cargo` or `rustc`
+that sits inside an open solution for this.
+
 ## Available providers
 
 | Action | Feature |

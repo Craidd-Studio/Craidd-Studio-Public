@@ -6,7 +6,8 @@
  * replaces a pending one, so at most one launch is ever waiting.
  */
 
-export type LaunchReason = "idle" | "timeout";
+/** `asked`: the user needed the server before the deferral ended. */
+export type LaunchReason = "idle" | "timeout" | "asked";
 export type ScheduleLaunch = (fire: (reason: LaunchReason) => void) => { cancel(): void };
 export type ActiveOutcome = "none" | "activate" | "scheduled";
 
@@ -51,6 +52,14 @@ export class LaunchGate {
     if (!this.started) return;
     this.pending?.cancel();
     this.pending = this.schedule((reason) => { this.pending = null; this.launch(reason); });
+  }
+
+  /** The user asked for something that needs the server: run the waiting launch now. False when none is waiting. */
+  launchNow(): boolean {
+    if (!this.pending) return false;
+    this.cancel();
+    this.launch("asked");
+    return true;
   }
 
   cancel(): void { this.pending?.cancel(); this.pending = null; }

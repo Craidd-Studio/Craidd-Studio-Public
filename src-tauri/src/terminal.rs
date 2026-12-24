@@ -22,6 +22,8 @@ type Result<T> = std::result::Result<T, String>;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum Control {
     Input(String),
+    /// Input that is not text, such as an old-style mouse report: written as it is.
+    Bytes(Vec<u8>),
     Resize(u16, u16),
 }
 fn size(rows: u16, cols: u16) -> PtySize {
@@ -104,6 +106,11 @@ fn host(args: &[std::ffi::OsString]) -> std::result::Result<i32, Box<dyn std::er
             match serde_json::from_str(&line) {
                 Ok(Control::Input(s)) => {
                     if writer.write_all(s.as_bytes()).is_err() {
+                        break;
+                    }
+                }
+                Ok(Control::Bytes(b)) => {
+                    if writer.write_all(&b).is_err() {
                         break;
                     }
                 }
@@ -352,7 +359,12 @@ pub async fn terminal_control(
     control: Control,
 ) -> Result<()> {
     let s = state.get(window.label(), id)?;
-    if matches!(&control, Control::Input(text) if text.len() > 65536) {
+    let length = match &control {
+        Control::Input(text) => text.len(),
+        Control::Bytes(bytes) => bytes.len(),
+        Control::Resize(..) => 0,
+    };
+    if length > 65536 {
         return Err("Input too large".into());
     }
     tauri::async_runtime::spawn_blocking(move || {

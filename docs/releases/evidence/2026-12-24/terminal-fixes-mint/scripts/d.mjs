@@ -1,0 +1,25 @@
+// Part D. Args: lane folder, project folder, label, server|none
+import { launch, openSolution } from "./lib/harness.mjs"; import { editorOf } from "./lib/editor.mjs"; import { execFileSync as x } from "node:child_process"; import { readFileSync as rd, writeFileSync as wr, readdirSync, mkdirSync, rmSync } from "node:fs";
+const [L, D, tag, mode] = process.argv.slice(2), sleep = ms => new Promise(r => setTimeout(r, ms)), shot = n => x("gnome-screenshot", ["-f", `${L}/shots/d-${tag}-${n}.png`]);
+const F = { "src/area.ts": "export function area(size: number): number { return size; }\n", "src/use.ts": 'import { area } from "./area";\nexport const two = area(2);\n', "src/view.ts": 'import { area } from "./area";\nexport const three = area(3) + area(4);\n', "src/bad.ts": 'import { area } from "./area";\nconst wrong: string = area(2);\nconst n = area(1);\nn\n' };
+rmSync(D, { recursive: true, force: true }); mkdirSync(`${D}/src`, { recursive: true }); for (const [f, t] of Object.entries(F)) if (mode !== "rename" || f !== "src/bad.ts") wr(`${D}/${f}`, t);
+wr(`${D}/tsconfig.json`, '{ "compilerOptions": { "strict": true, "noEmit": true, "module": "esnext", "moduleResolution": "bundler" }, "include": ["src"] }\n'); wr(`${D}/lab.cln`, '[solution]\nname = "lab"\nversion = "1.0"\nprojects = ["P.craidd"]\n'); wr(`${D}/P.craidd`, '[project]\nname = "P"\nlanguage = "typescript"\nroot = "."\n');
+const files = ["src/area.ts", "src/use.ts", "src/view.ts"], disk = () => files.map(f => rd(`${D}/${f}`, "utf8")), orig = files.map(f => F[f]), zone = orig.map(t => t.replace(/\barea\b(?!")/g, "zone")).map(t => t.replace('"./zone"', '"./area"'));
+const T0 = Date.now(), at = n => console.log(`   ${((Date.now() - T0) / 1000).toFixed(1)}s ${n}`);
+const say = (n, ok, d) => console.log(((Date.now() - T0) / 1000).toFixed(1) + 's',ok ? "PASS" : "FAIL", tag, n, d ?? ""); console.log(tag, x("findmnt", ["-no", "FSTYPE", "-T", D], { encoding: "utf8" }).trim());
+const app = await launch(`ts-${tag}`, { environment: { PATH: (mode === "none" ? "" : "/build/ts7bin:") + process.env.PATH } }), w = app.wd, ed = editorOf(app), save = async () => { await ed.focus(); await w.keys(["\uE009", "s"]); await sleep(1200); };
+try {
+  await openSolution(app, `${D}/lab.cln`, "lab"); await w.execute("window.__a=[];window.alert=m=>{window.__a.push(String(m))}"); await ed.open("src", "bad.ts");
+  if (mode === "none") { const c = await ed.waitChip(/unavailable|missing|limited/); say("D3 status bar says what is missing", /typescript|tsc/i.test(c.title), JSON.stringify(c)); shot("no-server"); }
+  else {
+    await ed.waitChip(/^typescript$/); const p = await ed.waitProblems(t => /2322/.test(t), "2322"); say("error in Problems", p.split("2322").length === 2, JSON.stringify(p.replace(/\s+/g, " ").slice(0, 200)));
+    await ed.goTo("2:24"); const h = await ed.hover(); say("hover", /area\(size: number\): number/.test(h), JSON.stringify(h.slice(0, 80))); shot("hover"); await ed.escape();
+    await ed.goTo("4:2"); await w.keys("."); const l = await ed.complete(); say("completion", l.some(s => /^toFixed/.test(s)), l.length + " items"); shot("completion"); await ed.escape(); await w.keys("\uE003"); await sleep(300); await save();
+    at("saved bad.ts"); await ed.open("src", "use.ts"); at("use.ts open"); await sleep(4000); await ed.goTo("2:20"); await w.keys("\uE032"); await sleep(700); at("F2: " + (await ed.renaming()).replace(/\s+/g, " ").slice(0, 170)); shot("f2");
+    await w.keys(..."zone"); await w.keys("\uE007"); await sleep(1200); at("Enter: " + (await ed.renaming()).replace(/\s+/g, " ").slice(0, 170)); const list = await ed.waitRename(/Nothing has been changed yet/, 6000); say("rename lists files first", /area\.ts/.test(list) && /view\.ts/.test(list) && /use\.ts/.test(list), JSON.stringify(list.split("\n").slice(0, 3))); shot("rename-list");
+    await ed.press("Rename"); await ed.waitRename(/Renamed area to zone/); shot("renamed"); await save(); say("rename changed every file", JSON.stringify(disk()) === JSON.stringify(zone), JSON.stringify(disk()) === JSON.stringify(zone) ? "" : JSON.stringify(disk()));
+    console.log("  open bad.ts, unsaved in the editor, on disk still old:", /area\(2\)/.test(rd(`${D}/src/bad.ts`, "utf8"))); await ed.press("Revert rename"); await app.waitFor("panel gone", async () => ({ done: (await ed.renaming()) === "" }), 6000); await save();
+    say("Revert restores every byte", JSON.stringify(disk()) === JSON.stringify(orig), JSON.stringify(disk()) === JSON.stringify(orig) ? "" : JSON.stringify(disk()));
+  }
+  console.log(tag, "alerts", JSON.stringify(await w.execute("return window.__a")), "leftovers", JSON.stringify(readdirSync(D, { recursive: true }).filter(f => /craidd-save/.test(f))));
+} catch (e) { at("focus " + JSON.stringify(await w.execute("return [document.hasFocus(), document.activeElement?.tagName]").catch(String))); console.log("ERROR", tag, e.stack.split("\n").slice(0, 3).join(" | ")); shot("error"); } finally { app.crashed = true; await app.close(); }

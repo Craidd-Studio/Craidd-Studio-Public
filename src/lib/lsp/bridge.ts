@@ -2,7 +2,7 @@ import { ProviderRequests, type ProviderReply } from "./requests.ts";
 import { ProviderRegistrations, providerAvailable, signatureCharacters, triggerCharacters, withNotice } from "./providers.ts";
 import { signatureContextToLsp, signatureHelpToMonaco, type MonacoSignatureHelp } from "./signatureHelp.ts";
 import { buildSlots } from "./buildSlots.ts";
-import { moved } from "./launch";
+import { moved, type LaunchReason } from "./launch";
 import { ACCEPT_COMMAND, guardMultiCursor, hasSeveralCursors, registerAcceptCommand, type Entry } from "./completionAccept.ts";
 import { contextToLsp, listToMonaco, type LspItem } from "./completion.ts";
 import { diagnosticsAt, fixesToMonaco } from "./codeActions.ts";
@@ -55,6 +55,8 @@ function selectedBuildSlots() {
 }
 /** ◇ The deferred launch's maximum wait for idle time (design: "Launch trigger"). */
 export const LAUNCH_MAX_WAIT_MS = 1500;
+/** ◇ Longest F2 waits for the file to reach its server. */
+const RENAME_WAIT_MS = 5000;
 
 interface AttachRouted {
   kind: "routed"; session: number; uri: string; canonical: string; languageId: string; projectId: string; projectName: string;
@@ -563,10 +565,47 @@ function registerRename(monaco: Monaco): void {
       const position = source.getPosition();
       const fileId = model ? fileIdOf(model as editor.ITextModel) : null;
       if (!fileId || !position) return;
-      const target = await renameTarget(fileId, toLspPosition(position.lineNumber, position.column));
+      const at = toLspPosition(position.lineNumber, position.column);
+      const waited = await untilAttached(fileId);
+      const target = waited === "cancelled" ? null : await renameTarget(fileId, at);
+      if (target === null || (waited === "waited" && !waitingShown())) return;
       useRename.setState({ host: renameHost, dialog: typeof target === "string" ? { reason: target } : { target } });
     },
   });
+}
+
+const waitingShown = () => { const { dialog } = useRename.getState(); return dialog !== null && "waiting" in dialog; };
+
+/** Whether the file is on its way to a server, so that waiting can help. */
+function attaching(fileId: string): boolean {
+  const { enabled, docs } = useLsp.getState();
+  const info = docs[fileId];
+  if (!enabled || !info) return false;
+  if (info.kind !== "bound") return info.kind === "waiting";
+  const status = lastStatus.get(info.session);
+  // An attach binds the file just before it records the session's first status.
+  if (!status) return true;
+  if (isTerminal(status.phase)) return false;
+  return status.phase !== "ready" || (info.state === "pending" && providerAvailable(status.caps, "rename"));
+}
+
+/**
+ * A file joins its server a moment after it is shown, so that opening files stays fast. Someone who presses F2 before
+ * that is asking for the server: attach now, and say so until the file is there. Leaving the dialog gives up.
+ */
+async function untilAttached(fileId: string): Promise<"ready" | "waited" | "cancelled"> {
+  (fileId === useSolution.getState().activeFileId ? gate : sideGate).launchNow();
+  if (!attaching(fileId)) return "ready";
+  useRename.setState({ dialog: { waiting: true } });
+  await new Promise<void>((resolve) => {
+    const stops: (() => void)[] = [];
+    const check = () => { if (!attaching(fileId) || !waitingShown()) done(); };
+    const done = () => { for (const stop of stops.splice(0)) stop(); resolve(); };
+    const timer = setTimeout(done, RENAME_WAIT_MS);
+    stops.push(() => clearTimeout(timer), useLsp.subscribe(check), useRename.subscribe(check));
+    check();
+  });
+  return waitingShown() ? "waited" : "cancelled";
 }
 
 /** What the cursor is on, or why it cannot be renamed. */
@@ -574,7 +613,7 @@ async function renameTarget(fileId: string, at: { line: number; character: numbe
   const tab = useSolution.getState().tabs.filter(isFileTab).find((t) => t.fileId === fileId);
   if (tab?.readOnly) return "This file is open read-only.";
   const binding = tracker.binding(fileId);
-  if (!binding || !providerAvailable(sessionCaps(fileId), "rename")) return `Renaming needs the TypeScript language server, to find every use in the project. ${noServerReason(fileId)}`;
+  if (!binding || attaching(fileId) || !providerAvailable(sessionCaps(fileId), "rename")) return `Renaming needs the TypeScript language server, to find every use in the project. ${noServerReason(fileId)}`;
   let why = "There is nothing here that can be renamed.";
   const found = await providerRequests.request("prepareRename", fileId, at, undefined, (reason) => { why = reason; }) as { placeholder?: string } | null;
   if (typeof found?.placeholder !== "string") return why;
@@ -590,6 +629,7 @@ function noServerReason(fileId: string): string {
   if (info?.kind === "notRouted") return `This file has none: ${info.reason}.`;
   if (info?.kind === "ended" || (info?.kind === "bound" && isTerminal(sessions[info.session]?.status.phase ?? "exited"))) return "It has stopped. Restart it from the status bar.";
   if (info?.kind === "bound" && info.alias) return `This file is open under another name: ${info.alias}.`;
+  if (info?.kind === "bound" && lastStatus.get(info.session)?.phase === "ready") return "It has not finished reading this file. Try again in a moment.";
   return "It is still starting. Try again in a moment.";
 }
 
@@ -776,7 +816,7 @@ async function activateBound(fileId: string): Promise<void> {
 }
 
 /** Idle-deferred with a bound; WebKitGTK may not expose idle callbacks, and then the bound is the whole deferral. */
-const scheduleIdle = (fire: (reason: "idle" | "timeout") => void) => {
+const scheduleIdle = (fire: (reason: LaunchReason) => void) => {
   metrics.launchScheduled();
   if (typeof window.requestIdleCallback === "function") {
     const handle = window.requestIdleCallback((deadline) => fire(deadline.didTimeout ? "timeout" : "idle"), { timeout: LAUNCH_MAX_WAIT_MS });
@@ -844,7 +884,7 @@ function onActive(): void {
 const bindingOf = (reply: AttachRouted): Binding => ({ session: reply.session, uri: reply.uri, canonical: reply.canonical, languageId: reply.languageId,
   projectId: reply.projectId, projectName: reply.projectName, syncKind: "incremental" });
 
-async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<void> {
+async function attachActive(reason: LaunchReason | "revalidate"): Promise<void> {
   const fileId = useSolution.getState().activeFileId;
   if (!fileId) return;
   await attach(fileId, reason);
@@ -853,7 +893,7 @@ async function attachActive(reason: "idle" | "timeout" | "revalidate"): Promise<
 }
 
 /** Revalidate, then route and get-or-start. A failed revalidation is silent: simply no launch. */
-async function attach(fileId: string, reason: "idle" | "timeout" | "revalidate"): Promise<void> {
+async function attach(fileId: string, reason: LaunchReason | "revalidate"): Promise<void> {
   const { solution } = useSolution.getState();
   const tabs = useSolution.getState().tabs.filter(isFileTab);
   if (!gate.startupDone || !solution || !tabs.some((t) => t.fileId === fileId)) return;
