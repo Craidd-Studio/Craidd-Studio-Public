@@ -384,6 +384,7 @@ mod tests {
         assert!(context.launch_lines.iter().any(|l| l.contains("/usr/bin/c++, /usr/bin/cc, /usr/bin/g++")), "named in Output: {:?}", context.launch_lines);
         assert_eq!(context.root, ws.0, "root from CMAKE_HOME_DIRECTORY");
         assert_eq!((context.section, context.lsp_language_id, context.reload_method, context.experimental.clone()), ("clangd", "cpp", None, Value::Null));
+        assert!(super::super::caps::client_capabilities(true, context.own_launch_spec().edits_code, &json!({}))["textDocument"].get("rename").is_none(), "clangd is never told of rename");
         assert_eq!(tree(&ws.0), before, "Craidd never writes into the tree");
     }
 

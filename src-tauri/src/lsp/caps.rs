@@ -344,7 +344,7 @@ mod tests {
         let value = serde_json::to_value(&caps).unwrap();
         let mut keys: Vec<&str> = value.as_object().unwrap().keys().map(String::as_str).collect();
         keys.sort();
-        assert_eq!(keys, ["codeAction", "completion", "definition", "documentSymbol", "hover", "notes", "pull", "references", "save", "serverName",
+        assert_eq!(keys, ["codeAction", "completion", "definition", "documentSymbol", "hover", "notes", "pull", "references", "rename", "save", "serverName",
             "serverVersion", "signatureHelp", "sync", "syncUnusable"]);
         assert_eq!(value["completion"], json!({"triggerCharacters": ["."], "resolve": true}));
         assert_eq!((value["hover"].clone(), value["references"].clone()), (json!(true), json!(false)));
@@ -407,8 +407,9 @@ mod tests {
     fn advertises_utf16_only_and_no_dynamic_registration_or_watchers() {
         let fixes = client_capabilities(true, true, &json!({}));
         assert_eq!(fixes["textDocument"]["codeAction"]["codeActionLiteralSupport"]["codeActionKind"]["valueSet"], json!(["quickfix"]));
+        assert_eq!(fixes["textDocument"]["rename"], json!({ "dynamicRegistration": false, "prepareSupport": true }));
         let mut without = fixes.clone();
-        without["textDocument"].as_object_mut().unwrap().remove("codeAction");
+        for key in ["codeAction", "rename"] { without["textDocument"].as_object_mut().unwrap().remove(key); }
         assert_eq!(without, client_capabilities(true, false, &json!({})), "nothing else changes, so other servers are told what they always were");
         let caps = client_capabilities(false, false, &json!({}));
         assert_eq!(caps["general"]["positionEncodings"], json!(["utf-16"]));

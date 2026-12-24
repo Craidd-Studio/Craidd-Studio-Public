@@ -135,7 +135,7 @@ pub(crate) fn reaches(answer: &Value, uri: &str, line: u32, character: u32) -> b
 pub(crate) fn notes(answer: &Value, old: &str, new: &str) -> Vec<String> {
     let mut notes = vec![];
     if only_aliases(answer, old, new) {
-        notes.push(format!("Only this file's import changes, to \"{old} as {new}\". The original name comes from a library, or from a file that exports it again."));
+        notes.push(format!("Only this file's import changes, to \"{old} as {new}\". The original name comes from a file that exports it again."));
     }
     let mut again: Vec<PathBuf> = every_edit(answer).into_iter().filter(|(_, e)| e.new_text == format!("{new} as {old}")).map(|(p, _)| p).collect();
     again.dedup();
@@ -150,6 +150,9 @@ pub(crate) fn notes(answer: &Value, old: &str, new: &str) -> Vec<String> {
 fn writable(path: &Path) -> bool {
     std::ffi::CString::new(path.as_os_str().as_bytes()).is_ok_and(|p| unsafe { libc::access(p.as_ptr(), libc::W_OK) } == 0)
 }
+
+/// Why the file a name is declared in is not the solution's own; None when it is.
+pub(crate) fn declared_outside(uri: &str, root: &Path) -> Option<String> { may_write(&uri_path(uri)?, root).err() }
 
 /// Why Craidd may not write this file, checked for open and unopened files alike.
 fn may_write(path: &Path, root: &Path) -> Result<PathBuf, String> {

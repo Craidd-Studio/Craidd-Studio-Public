@@ -578,8 +578,9 @@ pub(crate) async fn lsp_prepare_rename(window: WebviewWindow, state: State<'_, L
 /// A rename asked for at a use of an import, asked again at the declaration,
 /// so it reaches the whole project. The first answer stands where the name is
 /// not the declared one, or renaming the declaration would not reach that use.
-pub(super) fn from_declaration(session: &Session, answer: Value, uri: &str, (line, character): (u32, u32), old: &str, new: &str) -> Value {
-    if !super::rename::only_aliases(&answer, old, new) { return answer; }
+/// A name declared outside the solution is refused, not given a local alias.
+pub(super) fn from_declaration(session: &Session, answer: Value, uri: &str, (line, character): (u32, u32), old: &str, new: &str, root: &Path) -> Result<Value, String> {
+    if !super::rename::only_aliases(&answer, old, new) { return Ok(answer); }
     let mut here = at(line, character);
     here["textDocument"] = json!({ "uri": uri });
     let found = session.follow_up(ProviderKind::Definition, here).unwrap_or_default();
@@ -587,9 +588,13 @@ pub(super) fn from_declaration(session: &Session, answer: Value, uri: &str, (lin
         let mut there = json!({ "textDocument": { "uri": place["uri"] }, "position": place["range"]["start"] });
         if session.follow_up(ProviderKind::PrepareRename, there.clone()).is_none_or(|v| v["placeholder"] != old) { continue; }
         there["newName"] = json!(new);
-        if let Some(whole) = session.follow_up(ProviderKind::Rename, there).filter(|whole| super::rename::reaches(whole, uri, line, character)) { return whole; }
+        if let Some(whole) = session.follow_up(ProviderKind::Rename, there).filter(|whole| super::rename::reaches(whole, uri, line, character)) { return Ok(whole); }
     }
-    answer
+    let outside: Vec<Option<String>> = found.as_array().into_iter().flatten().map(|place| super::rename::declared_outside(place["uri"].as_str()?, root)).collect();
+    match outside.first() {
+        Some(Some(why)) if outside.iter().all(Option::is_some) => Err(format!("\"{old}\" is not declared in the solution's own code: {why}.")),
+        _ => Ok(answer),
+    }
 }
 
 /// Ask for a rename and check every file it would change. Writes nothing: the
@@ -612,7 +617,7 @@ pub(crate) async fn lsp_rename(window: WebviewWindow, state: State<'_, LspManage
     let own = label.clone();
     let asked = uri.clone();
     let planned = tauri::async_runtime::spawn_blocking(move || -> Result<_, String> {
-        let answer = from_declaration(&server, answer, &asked, (line, character), &old_name, &new_name);
+        let answer = from_declaration(&server, answer, &asked, (line, character), &old_name, &new_name, &root)?;
         let (files, changes) = super::rename::plan(&answer, &old_name, &new_name, &root, &tabs)?;
         let notes = super::rename::notes(&answer, &old_name, &new_name);
         let paths: Vec<PathBuf> = files.iter().map(|f| PathBuf::from(&f.path)).collect();

@@ -1479,7 +1479,7 @@ fn real_typescript_smoke() {
     assert!(matches!(rename(ProviderKind::PrepareRename, 1, 23), Outcome::Result(v) if v["placeholder"] == "add"));
     let Outcome::Result(answer) = rename(ProviderKind::Rename, 1, 23) else { panic!("no rename") };
     assert!(super::rename::only_aliases(&answer, "add", "sum"), "asked at a use, the server stops at the import: {answer}");
-    let answer = super::commands::from_declaration(&session, answer, &uri, (1, 23), "add", "sum");
+    let answer = super::commands::from_declaration(&session, answer, &uri, (1, 23), "add", "sum", &dir).unwrap();
     let (files, changes) = super::rename::plan(&answer, "add", "sum", &dir, &[dir.join("src/main.ts").display().to_string()]).unwrap();
     assert_eq!(files.iter().map(|f| (f.name.as_str(), f.count, f.tab.is_some())).collect::<Vec<_>>(), [("src/main.ts", 3, true), ("src/util.ts", 1, false)]);
     assert!(String::from_utf8_lossy(&changes[0].to).starts_with("export function sum(a: number"));

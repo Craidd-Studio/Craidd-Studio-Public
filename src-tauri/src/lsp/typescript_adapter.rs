@@ -326,6 +326,7 @@ mod tests {
         let context = adapter("typescript", &launcher, "Version 7.1.2").resolve(&project(&ws.0, &ws.0)).unwrap();
         assert!(context.implementation.path.ends_with("lib/tsc"));
         assert_eq!((context.implementation.version.as_str(), context.args.join(" ").as_str()), ("7.1.2", "--lsp --stdio"));
+        assert!(super::super::caps::client_capabilities(true, context.own_launch_spec().edits_code, &json!({}))["textDocument"].get("rename").is_some(), "only this server is");
         let spec = context.own_launch_spec();
         assert_eq!(spec.configuration["js/ts"]["tsserver"]["automaticTypeAcquisition"]["enabled"], json!(false));
         assert_eq!(spec.configuration["typescript"]["disableAutomaticTypeAcquisition"], json!(true));

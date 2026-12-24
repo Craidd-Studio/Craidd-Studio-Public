@@ -259,6 +259,7 @@ mod tests {
         let adapter = adapter();
         let first = adapter.resolve(&project(&broken.0)).unwrap();
         assert_eq!(first.root, broken.0, "falls back to the project folder");
+        assert!(super::super::caps::client_capabilities(true, first.own_launch_spec().edits_code, &json!({}))["textDocument"].get("rename").is_none(), "rust-analyzer is never told of rename");
         assert!(first.notes[0].starts_with("Cargo workspace discovery failed"));
         adapter.resolve(&project(&broken.0)).unwrap();
         assert_eq!(adapter.metadata_runs(), 1, "a broken manifest is not re-run on every open");
