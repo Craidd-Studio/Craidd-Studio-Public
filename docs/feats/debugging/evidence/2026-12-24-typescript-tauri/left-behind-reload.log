@@ -1,0 +1,18 @@
+11825434    craidd> request setBreakpoints #30  {"breakpoints":[],"source":{"path":"<app>/src/main.tsx"}}
+11825434 adapter> response setBreakpoints #30 true  ""
+11825442    craidd> request threads #31  {}
+11825442 adapter> response threads #31 true  ""
+11825442       ui< "threads" thread=null ["\"Tauri window: main\"=\"paused\"", "\"Tauri window: side\"=\"paused\""] null
+11825545       ui< "threadSelected" thread=1125899906842626 [] null
+11825545    craidd> request stackTrace #32  {"levels":20,"startFrame":0,"threadId":1125899906842626}
+11825546 adapter> response stackTrace #32 true  ""
+11825546       ui< "inspection" thread=1125899906842626 [] null
+11825546    craidd> request scopes #33  {"frameId":1125899906842641}
+11825546 adapter> response scopes #33 true  ""
+11825548       ui< "inspection" thread=1125899906842626 [] null
+11825594 adapter> event continued   {"threadId":1125899906842626,"allThreadsContinued":false}
+11825595       ui< "threads" thread=null ["\"Tauri window: main\"=\"paused\"", "\"Tauri window: side\"=\"running\""] null
+11825595       ui< "running" thread=null [] null
+11825854    craidd> request threads #36  {}
+11825854 adapter> response threads #36 true  ""
+11825854       ui< "threads" thread=null ["\"Tauri window: main\"=\"paused\"", "\"Tauri window: side\"=\"running\""] null
