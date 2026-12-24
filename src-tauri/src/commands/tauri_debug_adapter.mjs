@@ -441,7 +441,7 @@ const handlers = {
   setBreakpoints,
   stackTrace({ threadId, startFrame = 0, levels = 0 }) {
     const window = windowOf(threadId);
-    if (!window.frames.length) throw new Error("this window is running");
+    if (!window.frames.length) throw new Error(rustStop ? "This window was running when Rust paused, so there is nothing to show for it. It goes on when Rust does." : "this window is running");
     const shown = window.frames.slice(startFrame, levels ? startFrame + levels : undefined);
     return { totalFrames: window.frames.length, stackFrames: shown.map((frame) => {
       const { file, name, line, column } = where(window, frame.location);

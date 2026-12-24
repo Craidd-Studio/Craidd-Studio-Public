@@ -196,21 +196,29 @@ test("a release build made by the command opens nothing, and still debugs Rust",
 
 test("while Rust is paused, a paused window says why it has no values, and is named after itself", options, async (t) => {
   const { cln } = await lab(t);
+  // A Rust thread that goes on while the window is paused, so that both can be.
+  const library = join(ROOT, "src-tauri/src/lib.rs");
+  const rust = await readFile(library, "utf8");
+  t.after(() => writeFile(library, rust));
+  const beat = rust.trimEnd().split("\n").length + 2;
+  await writeFile(library, `${rust.trimEnd().replace("tauri::Builder", "std::thread::spawn(|| loop { std::thread::sleep(std::time::Duration::from_millis(300)); beat(); });\n    tauri::Builder")}\nfn beat() {\n    std::hint::black_box(1);\n}\n`);
   const ide = await start(t, "names");
   await openSolution(ide.app, cln, "lab");
   await ide.breakpoint("src/main.tsx", 23);
   await ide.key(F5);
   await ide.at("main.tsx:23", 90_000);
   await ide.ed.open("src-tauri", "src", "lib.rs");
-  await ide.ed.goTo("2"); await ide.app.wd.keys(F9);
-  await sleep(1500); // LLDB sets a breakpoint in a running program in its own time.
-  await ide.key(F10); // Steps over the call to Rust, which stops there.
-  await ide.at("lib.rs:2");
-  await ide.app.wd.click(await ide.app.wd.find("//button[@aria-haspopup='dialog' and contains(@aria-label,'hreads')]"));
-  await ide.app.waitFor("the window by name", async () => { const value = await ide.app.wd.execute(`const b = [...document.querySelectorAll("button[aria-label*=', ID ']")].map((b) => b.getAttribute("aria-label")).filter((x) => /^Tauri/.test(x)); return b;`); return { done: value.some((label) => label.startsWith("Tauri window: main,")), value }; }, 5_000, 100);
-  await ide.app.wd.click(await ide.app.wd.find("//button[starts-with(@aria-label,'Tauri window')]"));
-  await ide.app.wd.execute("document.querySelector('.fixed.inset-0.z-40')?.click();");
+  await ide.ed.goTo(beat + 1); await ide.app.wd.keys(F9);
+  await ide.at(`lib.rs:${beat + 1}`);
+  const choose = async (label) => {
+    await ide.app.wd.click(await ide.app.wd.find("//button[@aria-haspopup='dialog' and contains(@aria-label,'hreads')]"));
+    await ide.app.waitFor(label, async () => { const value = await ide.app.wd.execute(`return [...document.querySelectorAll("button[aria-label*=', ID ']")].map((b) => b.getAttribute("aria-label")).filter((x) => /^Tauri/.test(x));`); return { done: value.some((item) => item.startsWith(label)), value }; }, 5_000, 100);
+    await ide.app.wd.click(await ide.app.wd.find(`//button[starts-with(@aria-label,'${label}')]`));
+    await ide.app.wd.execute("document.querySelector('.fixed.inset-0.z-40')?.click();");
+  };
+  await choose("Tauri window: main,");
   await ide.app.waitFor("the reason", async () => { const value = await ide.section("Variables"); return { done: /Rust is paused, and the window can only answer while Rust runs/.test(value), value }; }, 5_000, 50);
+  assert.match(await ide.section("Call stack"), /main\.tsx:23/);
   await ide.app.screenshot("window-while-rust-paused");
 });
 
