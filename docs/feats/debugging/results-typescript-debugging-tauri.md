@@ -121,7 +121,7 @@ was tried in the IDE with Rust and with a C++ program built by CMake.
 
 | Check | Result |
 | --- | --- |
-| Rust test suite | 424 pass and 1 fails. The failure needs `netcoredbg`, which this machine does not have |
+| Rust test suite | 425 pass and 1 fails. The failure needs `netcoredbg`, which this machine does not have |
 | Real `lldb-dap` tests for Rust and C++ | 9 of 9 pass |
 | JavaScript tests outside the IDE | 395 of 395 pass |
 | Step 1's Node tests in the IDE | 9 of 9 pass, including a new one for a command that names a Node |
