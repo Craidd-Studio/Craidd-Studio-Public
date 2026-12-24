@@ -1,10 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { launch, openLab, switchToLabel } from "./lib/harness.mjs";
+
+// Distributions differ in /etc/bash.bashrc: Debian's always replaces the prompt
+// with one that holds the full path, which can fill a small terminal. The
+// scratch home's .bashrc runs after it, so the tests choose their own prompt.
+const usePrompt = (app, ps1) => writeFile(join(app.home, ".bashrc"), `PS1=${ps1}\n`);
+// Prints once it is the foreground job. A key sent earlier signals only the shell.
+const SLEEP = "sh -c 'echo asleep-$((1+1)); exec sleep 60'";
 
 test("interactive Linux terminal", { timeout: 120000 }, async t => {
   const app = await launch("terminal", {environment:{ SHELL:"/bin/bash" }});
   t.after(() => app.close());
+  await usePrompt(app, "'\\W\\$ '");
   const w = app.wd;
   const first = await openLab(app,"mt-lab");
   const click = label => w.execute('return [...document.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith(arguments[0]))?.click()', [label]);
@@ -22,14 +32,15 @@ test("interactive Linux terminal", { timeout: 120000 }, async t => {
   await type("stty size");
   const changed = await wait(new RegExp("(?!"+size+")\\b\\d+ \\d+"));
   assert.ok(changed);
-  await type("sleep 60");
+  await type(SLEEP);
+  await wait(/asleep-2/);
   await w.keys(["\uE009","c"]);
   await type("echo $((700+3))");
   await wait(/703/);
   await type("git rev-parse --is-inside-work-tree");
   await wait(/true/);
   await type("vim -Nu NONE -i NONE -n");
-  await wait(/VIM|Vi IMproved|0,0-1/);
+  await wait(/^~\s*$/m); // The welcome text needs more rows than a small window has.
   await w.keys("i",..."terminalvim");
   await wait(/terminalvim/);
   await w.keys("\uE00C");
@@ -49,8 +60,8 @@ test("interactive Linux terminal", { timeout: 120000 }, async t => {
   await wait(/[$#]\s*$/);
   await type("echo x${LANE:-independent}");
   await wait(/xindependent/);
-  await type("pwd");
-  await wait(/mt-lab\s*\n/);
+  await type("echo in-${PWD##*/}"); // The full path may wrap.
+  await wait(/in-mt-lab/);
   await type("exit 3");
   await wait(/exited with code 3/);
   await click("bash · CSharpConsole");
@@ -126,6 +137,7 @@ test("terminal host reaps jobs on close and survives shell crashes", {timeout:12
 test("explorer terminal, Unicode, ANSI, job control and hidden panel", {timeout:90000}, async t => {
   const app = await launch("terminal-explorer",{environment:{SHELL:"/bin/bash"}});
   t.after(()=>app.close());
+  await usePrompt(app, "'\\W\\$ '");
   const w=app.wd;
   await openLab(app,"mt-lab");
   const click = label => w.execute('const b=[...document.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith(arguments[0])); b?.click(); return !!b', [label]);
@@ -156,7 +168,9 @@ test("explorer terminal, Unicode, ANSI, job control and hidden panel", {timeout:
   assert.match(styles.font,/monospace/);
   assert.notEqual(styles.red,styles.plain);
   await app.screenshot("ansi");
-  await w.keys(..."sleep 60","\uE007",["\uE009","z"]);
+  await w.keys(...SLEEP,"\uE007");
+  await wait(/asleep-2/);
+  await w.keys(["\uE009","z"]);
   await wait(/Stopped/);
   await w.keys("f","g","\uE007",["\uE009","c"]);
   await wait(/[$#]\s*$/);
@@ -175,6 +189,8 @@ test("explorer terminal, Unicode, ANSI, job control and hidden panel", {timeout:
 test("terminal theme, prompt and controls preserve the shell", {timeout:60000}, async t => {
   const app = await launch("terminal-style", {environment:{SHELL:"/bin/bash", NO_COLOR:undefined, PS1:undefined}});
   t.after(()=>app.close());
+  // Put back the prompt Craidd offered in the shell's starting environment.
+  await usePrompt(app, "$(tr '\\0' '\\n' < /proc/$$/environ | sed -n 's/^PS1=//p')");
   const w = app.wd;
   await openLab(app,"mt-lab");
   const click = selector => w.execute("document.querySelector(arguments[0]).click()", [selector]);

@@ -66,7 +66,7 @@ export async function evidenceDirectory(scenario) {
 }
 
 /** Start the app. `scenario` names the evidence folder. */
-export async function launch(scenario, { port = 0, environment = {} } = {}) {
+export async function launch(scenario, { port = 0, environment = {}, driverTimeout = 10_000 } = {}) {
   async function freePort() {
     const probe = createServer();
     await new Promise((resolve, reject) => { probe.once("error", reject); probe.listen(0, "127.0.0.1", resolve); });
@@ -108,9 +108,11 @@ export async function launch(scenario, { port = 0, environment = {} } = {}) {
     });
   }
   const base = `http://127.0.0.1:${port}`;
-  await waitForPort(base, 10_000);
   let wd;
-  try { wd = await WebDriver.connect(base, APP); }
+  try {
+    await waitForPort(base, driverTimeout);
+    wd = await WebDriver.connect(base, APP);
+  }
   catch (error) { stopDriver(); await writeFile(join(dir, "startup-error.json"), JSON.stringify({ error: String(error), log }, null, 2)); throw error; }
   const records = [];
 
