@@ -123,7 +123,7 @@ was tried in the IDE with Rust and with a C++ program built by CMake.
 | --- | --- |
 | Rust test suite | 423 pass and 1 fails. The failure needs `netcoredbg`, which this machine does not have |
 | Real `lldb-dap` tests for Rust and C++ | 9 of 9 pass |
-| JavaScript tests outside the IDE | 389 of 389 pass |
+| JavaScript tests outside the IDE | 395 of 395 pass |
 | Step 1's Node tests in the IDE | 9 of 9 pass, including a new one for a command that names a Node |
 
 C# debugging was not run here, for the same missing `netcoredbg`. No C# code changed.
@@ -174,6 +174,38 @@ the recheck did not report. It is fixed by the same change.
 
 The tests for reload, close and Continue failed before the fix, in the IDE and
 with the stand-in, and passed 25 times each in the IDE after it.
+
+### A breakpoint that stayed after it was removed
+
+Reading the code turned up a second fault. If you removed or changed a breakpoint
+in the moment between Craidd asking WebKit to set it and WebKit answering, the
+breakpoint stayed in the window. Craidd no longer listed it, yet it kept
+stopping. This could happen while a window opened or loaded a new version of a
+file.
+
+Changes to a window's breakpoints now happen one after another, so a breakpoint
+is removed only once WebKit has said that it is set, and before a new one goes to
+the same place. Requests to a page that WebKit has replaced are also given up,
+because Continue waits for breakpoints to be in place. Both were shown with the
+stand-in, answering late: the tests failed before and pass after. Neither was
+seen with the real app.
+
+### One failure that is not explained
+
+In the lead's runs of the test that closes a window, one round failed: Continue was
+pressed on the window that was still paused, and 15 seconds later it was
+still paused on the same line. That is once in about 110 rounds.
+
+- It did not come back in 120 recorded rounds of the code as it was, nor in
+  153 rounds of the code as it is now.
+- The breakpoint that stayed is unlikely to be the cause. It can only affect a
+  window that is loading, and this one had long been loaded. In the recorded
+  rounds every request was answered and no breakpoint was left.
+- A key press that never arrived could look the same. At one point the test turned the
+  breakpoint off without checking that it was off. It now checks.
+
+If it happens again, the test records what Craidd lists, which windows are
+paused, and what further presses of Continue do.
 
 If you choose a running window while Rust is paused, Continue now says that Rust
 is what is paused, and names the thread to choose.

@@ -295,6 +295,9 @@ mod tests {
         assert!(process(grandchild).is_some_and(|item| !item.zombie));
         assert!(end_program(pid, birth));
         assert!(!child.wait().unwrap().success());
+        // A killed process takes a moment to go.
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while process(grandchild).is_some_and(|item| !item.zombie) && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(5)); }
         assert!(process(grandchild).is_none_or(|item| item.zombie));
         assert!(!end_program(pid, birth), "already over");
     }
