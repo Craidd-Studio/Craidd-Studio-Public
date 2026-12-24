@@ -11,6 +11,7 @@
 | `meaning` | Kinds of name, bytes, clashes |
 | `u2028` | Unusual line separators |
 | `tabs`, `bom` | Background tabs, byte-order mark, line endings |
+| `mark-matrix` | Byte-order mark by place typed and way shown; added with the fix |
 | `writes`, `race` | Changes and faults around the write |
 | `revert`, `restore` | Revert, and Git after a rename |
 | `gating`, `hide`, `refusals` | Leaving, hiding, refusals |

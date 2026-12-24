@@ -71,6 +71,11 @@ export async function planRename(host: RenameHost, target: RenameTarget, name: s
   // The server would answer from the disk for these, and miss or misplace what was typed.
   const unseen = host.tabs().find((tab) => tab.dirty && !tab.readOnly && !host.onServer(tab.fileId, target.session));
   if (unseen) throw new Error(`${unseen.name} has unsaved changes that the language server cannot see. Save it first.`);
+  // A tab reloaded while the dialog was open may have moved the name away from where F2 was pressed.
+  const { line, character, old } = target;
+  if (!host.textAt(target.fileId, { start: { line, character: Math.max(0, character - old.length) }, end: { line, character: character + old.length } }).includes(old)) {
+    throw new Error(`${base(target.fileId)} has changed, and "${old}" is no longer where you pressed F2. Close this and press F2 on it again.`);
+  }
   const stamps = () => host.tabs().map((tab) => `${tab.fileId} ${host.stamp(tab.fileId)}`);
   const before = stamps();
   const plan = await host.ask(target, name);

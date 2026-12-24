@@ -384,8 +384,8 @@ test("rename: checked name, list first, open files in the editor and the rest on
 
 test("rename: CommonJS exports give working code or a reason, and Revert says it does not save", options, async (t) => {
   const files = { "tsconfig.json": RENAME_FILES["tsconfig.json"],
-    "src/lib.cjs": "function area(n) { return n * 3; }\nmodule.exports = { area };\n", "src/use.cjs": `const lib = require("./lib.cjs");\nlib.area(2);\n`,
-    "src/old.cjs": "function twice(n) { return n * 2; }\nexports.twice = twice;\n", "src/last.cjs": `const old = require("./old.cjs");\nold.twice(2);\n` };
+    "src/lib.cjs": "function area(n = 1) { return n * 3; }\nmodule.exports = { area };\n", "src/use.cjs": `const lib = require("./lib.cjs");\nlib.area(2);\n`,
+    "src/old.cjs": "function twice(n = 1) { return n * 2; }\nexports.twice = twice;\n", "src/last.cjs": `const old = require("./old.cjs");\nold.twice(2);\n` };
   const lab = await project(t, files, TS_PROJECT);
   const { app, ed } = await start(t, "ts-rename-cjs");
   await openSolution(app, lab.cln, "lab");
@@ -393,17 +393,20 @@ test("rename: CommonJS exports give working code or a reason, and Revert says it
   await ed.waitChip(/^typescript$/);
   await ed.rename("2:5", "zone");
   await ed.press("Rename");
-  assert.match(await ed.waitRename(/Renamed area to zone: 2 edits in 2 files/), /Revert puts it back in the editor and does not save/);
+  const said = await ed.waitRename(/Renamed area to zone: 2 edits in 2 files/);
   await app.screenshot("done");
   await saveFile(app, ed, lab.root, ["src", "use.cjs"], /zone/);
-  assert.equal(await readFile(join(lab.root, "src/lib.cjs"), "utf8"), "function area(n) { return n * 3; }\nmodule.exports = { zone: area };\n");
+  assert.equal(await readFile(join(lab.root, "src/lib.cjs"), "utf8"), "function area(n = 1) { return n * 3; }\nmodule.exports = { zone: area };\n");
   assert.equal(typeCheck(lab.root), "");
   assert.equal(execFileSync("node", ["-p", "require('./lib.cjs').zone(2)"], { cwd: join(lab.root, "src"), encoding: "utf8" }), "6\n");
+  assert.match(said, /Revert puts it back in the editor and does not save/);
   await ed.press("Dismiss");
   await ed.open("src", "last.cjs");
+  await ed.waitChip(/^typescript$/); await sleep(1000);              // or F2 comes before the server has the file
   await ed.rename("2:5", "double", /would break this use/);
   await ed.escape();
   await ed.open("src", "old.cjs");
+  await ed.waitChip(/^typescript$/); await sleep(1000);              // or F2 comes before the server has the file
   await ed.rename("2:9", "double", /exported with "exports\.twice = …" in old\.cjs/);
   await ed.press("Cancel");
   await ed.rename("1:10", "double", /2 edits in 1 file/);
