@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useId,useMemo,useRef,useState} from "react";
 import type {MetricAxis,MetricColumn,MetricGraph,MetricRow} from "../../types/profileSource";
-import {graphPath,metricNumber,metricTime,seriesColor} from "./metricPresentation";
+import {graphPath,lonePoints,metricNumber,metricTime,seriesColor} from "./metricPresentation";
 type Range={startX:number;endX:number}|null;
 interface Props{
  graphs:MetricGraph[];columns:MetricColumn[];axis:MetricAxis;unit:string;mode:"line"|"points"|"windows";
@@ -25,7 +25,7 @@ export default function MetricPlot({graphs,columns,axis,unit,mode,selection,sele
   let low=Math.min(...values),high=Math.max(...values);if(!Number.isFinite(low)){low=0;high=1;}if(low>=0)low=0;if(high<=0)high=0;if(high===low)high=low+1;high+=(high-low)*.05;
   const start=g?.xStart??0,end=(g?.xEnd??1)+(axis.windowSeconds??0),width=end-start;
   const x=(v:number)=>left+(width?(v-start)/width:.5)*(right-left),y=(v:number)=>bottom-(v-low)/(high-low)*(bottom-top);
-  return {left,right,top,bottom,low,high,start,end,x,y,paths:graphs.map(v=>graphPath(v,x,y))};
+  return {left,right,top,bottom,low,high,start,end,x,y,paths:graphs.map(v=>graphPath(v,x,y)),lone:graphs.map(lonePoints)};
  },[graphs,size.width,size.height,axis.windowSeconds,thresholds]);
  if(!g)return null;
  const {left,right,top,bottom,low,high,start,end,x,y}=geometry;
@@ -49,6 +49,7 @@ export default function MetricPlot({graphs,columns,axis,unit,mode,selection,sele
      {commit&&<rect x={x(commit.startX)} width={Math.max(2,x(commit.endX)-x(commit.startX))} y={top} height={bottom-top} className="metric-selection-fill"/>}
      {graphs.map((v,n)=><g key={v.column}>
       {mode==="line"&&<path d={geometry.paths[n]} fill="none" stroke={seriesColor(v.column)} strokeWidth={1.6} vectorEffect="non-scaling-stroke"/>}
+      {mode==="line"&&geometry.lone[n].map(p=><circle key={p.row} className="metric-lone-point" cx={x(p.x)} cy={y(p.value)} r={2.5} fill={seriesColor(v.column)}/>)}
       {mode==="windows"&&axis.windowSeconds&&columns[v.column].meaning==="window statistic"?v.points.map((p,i)=><rect key={i} x={x(p.x)} width={Math.max(2,x(p.until+axis.windowSeconds!)-x(p.x))} y={y(p.max)} height={Math.max(2,y(p.min)-y(p.max))} fill={seriesColor(v.column)} opacity={.48}/>):mode!=="line"&&v.points.map((p,i)=><line key={i} x1={x((p.x+p.until)/2)} x2={x((p.x+p.until)/2)} y1={y(p.max)} y2={y(p.min)+2} stroke={seriesColor(v.column)} opacity={1} strokeWidth={2.6} strokeLinecap="round" vectorEffect="non-scaling-stroke"/>)}
      </g>)}
      {thresholds.map((t,i)=><g key={i}><line x1={left} x2={right} y1={y(t.value)} y2={y(t.value)} stroke="#e8bf6b" strokeDasharray="6 4"/><text x={right-5} y={y(t.value)-5} textAnchor="end" className="metric-budget-label">{t.label||"Threshold"} · {metricNumber(t.value)} {unit}</text></g>)}

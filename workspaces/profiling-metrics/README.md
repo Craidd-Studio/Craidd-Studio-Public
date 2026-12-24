@@ -79,12 +79,13 @@ CRAIDD_TEST_METRIC_DEFECTS=1 GDK_BACKEND=x11 node --test tests/ui/metric-program
 The last command uses a disposable real app on the ordinary display; use
 `xvfb-run -a` when explicitly qualifying a virtual display instead. It drives
 the existing import-by-path controls, not the native file chooser. Keep the
-usual isolated harness/ownership rules. `CRAIDD_M1_DEFECT_REPRO=1` is only for
-reproducing the pre-fix build and intentionally expects the defects; it is not
-a normal acceptance mode. Do not treat debug functional evidence as renewed
+usual isolated harness/ownership rules. To reproduce the
+defects on a build from before `ad656c7`, use the test from that commit: its
+`CRAIDD_M1_DEFECT_REPRO=1` mode was removed here because the current steps
+cannot drive the old interface. Do not treat debug functional evidence as renewed
 million-row release performance or human usability acceptance.
 
 ---
 
-*Last updated: 23 October 2026. Author(s): ShinkuKira21.*
+*Last updated: 24 December 2026. Author(s): ShinkuKira21.*
 *This document is a record.*

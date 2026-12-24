@@ -12,4 +12,9 @@ export function axisTitle(axis:MetricAxis){return axis.kind==="ordinal"?"Retaine
 export function graphPath(graph:MetricGraph,x:(n:number)=>number,y:(n:number)=>number){
  return (graph.vertices??[]).map((v,i)=>`${v.breakBefore||i===0?"M":"L"}${x(v.x).toFixed(2)},${y(v.value).toFixed(2)}`).join(" ");
 }
+/** Values with no neighbour to join a line to: a path draws nothing for them, so they need a mark of their own. */
+export function lonePoints(graph:MetricGraph){
+ const all=graph.vertices??[];
+ return all.filter((v,i)=>(i===0||v.breakBefore)&&(i===all.length-1||all[i+1].breakBefore));
+}
 export function clampRows(a:number,b:number,total:number):[number,number]{const start=Math.max(0,Math.min(total-1,Math.round(a)));return [start,Math.max(start+1,Math.min(total,Math.round(b)))];}

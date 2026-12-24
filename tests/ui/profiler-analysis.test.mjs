@@ -8,11 +8,11 @@ import {join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {launch,openSolution,ROOT,APP,processIdentity,switchToLabel} from './lib/harness.mjs';
 import {showProfiler} from './lib/profiler.mjs';
+import {sourceId,openPaths,showView,selectFile,applyInterpretation} from './lib/metrics.mjs';
 const enabled=process.env.CRAIDD_TEST_PROFILER_ANALYSIS==='1';
 async function button(app,label){await app.wd.execute('const b=[...document.querySelectorAll("button")].find(b=>b.textContent.trim()===arguments[0]);if(!b)throw Error("Button absent: "+arguments[0]);b.scrollIntoView({block:"nearest"});',[label]);await app.wd.click(await app.wd.find(`//button[normalize-space()=${JSON.stringify(label)}]`));}
 async function value(app,label,text){await app.wd.execute('const el=document.querySelector(`[aria-label="${arguments[0]}"]`),p=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,"value").set.call(el,String(arguments[1]));el.dispatchEvent(new Event("input",{bubbles:true}));',[label,text]);}
 async function choose(app,label,text){await app.wd.execute('const el=document.querySelector(`[aria-label="${arguments[0]}"]`);el.value=String(arguments[1]);el.dispatchEvent(new Event("change",{bubbles:true}));',[label,text]);}
-async function file(app,name){await app.wd.click(await app.wd.find(`//button[contains(@class,'analysis-source')][strong[normalize-space()=${JSON.stringify(name)}]]`));}
 async function condition(app,name,script){return app.waitFor(name,async()=>({done:await app.wd.execute(script)}),90000);}
 
 test('Profiler chart-first metrics and real timed perf controls',{skip:!enabled,timeout:240000},async t=>{
@@ -24,33 +24,37 @@ test('Profiler chart-first metrics and real timed perf controls',{skip:!enabled,
  const mainLabel=await app.wd.execute('return window.__TAURI_INTERNALS__.metadata.currentWindow.label');const owner=await openSolution(app,solution);await showProfiler(app);await button(app,'Open metric imports');
  const main=join(ROOT,'workspaces/profiling-metrics/fixtures/program-shaped/run.csv'),companion=join(ROOT,'workspaces/profiling-metrics/fixtures/program-shaped/run-sections.csv');
  const original=await readFile(main);
- await value(app,'Metric import paths',main+'\n'+companion);await button(app,'Import paths');
+ await openPaths(app);await value(app,'Metric import paths',main+'\n'+companion);await button(app,'Import paths');
  await condition(app,'chart visible','return !!document.querySelector("[aria-label=\\\"Metric range graph\\\"]")');
- const id=await app.wd.execute('return document.querySelector("[aria-label=\\\"Metric source set\\\"]").value'),action=request=>app.invoke('metric_action',{request:{id,...request}});
+ const id=await sourceId(app),action=request=>app.invoke('metric_action',{request:{id,...request}});
  assert.deepEqual((await action({op:'status'})).tables[0].columns.map(c=>c.unit),['s','ms','ms','ms','ms','us','kb_s']);
  await app.screenshot('01-metric-chart');
- await button(app,'Column meanings');await button(app,'Set join rule');
- await file(app,'run-sections.csv');await condition(app,'companion selected','return !!document.querySelector("[aria-label=\\\"Unit recv\\\"]")');
+ await showView(app,'Columns…');await button(app,'Stage join rule');await applyInterpretation(app);await app.waitFor('join applied',async()=>({done:(await action({op:'status'})).joins.length===1}));
+ await selectFile(app,'run-sections.csv');await showView(app,'Columns…');await condition(app,'companion selected','return !!document.querySelector("[aria-label=\\\"Unit recv\\\"]")');
  await value(app,'Metric bulk unit','ms');await choose(app,'Metric bulk meaning','window statistic');await button(app,'Apply bulk interpretation');
  await app.waitFor('bulk saved',async()=>({done:(await action({op:'status'})).tables[1].columns[1].unit==='ms'}));
- await file(app,'run.csv');await button(app,'Largest values');await choose(app,'Metric series',3);await button(app,'Find worst windows / largest values');
+ await selectFile(app,'run.csv');await showView(app,'Largest values');await choose(app,'Metric series',3);await button(app,'Find worst windows / largest values');
  await condition(app,'ranked elapsed value','return document.querySelector("[aria-label=\\\"Worst metric windows\\\"] tbody tr")?.innerText.includes("2.25")');
  await button(app,'Row 3');await condition(app,'joined inspection','return document.querySelector("[aria-label=\\\"Inspected metric row\\\"]")?.innerText.includes("run-sections.csv · joined")');
  const inspected=await app.wd.execute('return document.querySelector("[aria-label=\\\"Inspected metric row\\\"]").innerText');assert.ok(inspected.includes('60'));await app.screenshot('02-ranked-joined-row');
- await button(app,'Time series');
+ await showView(app,'Time series');
  // Native pointer click on the chart, not a synthetic private-state selection.
  const chart=await app.wd.execute('const r=document.querySelector("[aria-label=\\\"Metric range graph\\\"]").getBoundingClientRect();return {x:r.left+r.width*.52,y:r.top+r.height*.5}');
  await app.wd.command('POST','/actions',{actions:[{type:'pointer',id:'mouse',parameters:{pointerType:'mouse'},actions:[{type:'pointerMove',duration:100,origin:'viewport',x:Math.round(chart.x),y:Math.round(chart.y)},{type:'pointerDown',button:0},{type:'pointerUp',button:0}]}]});
  await condition(app,'direct chart row selection','return !!document.querySelector("[aria-label=\\\"Original metric rows\\\"] tr.is-selected")');
  const snapshot=join(root,'analysis.crmetrics');await action({op:'save',path:snapshot,ranges:[[0,4],[0,4]]});
  const snapHash=createHash('sha256').update(await readFile(snapshot)).digest('hex');
- await button(app,'Column meanings');await value(app,'Unit loop_ms_p99','us');await button(app,'Apply interpretation');await app.waitFor('edit saved',async()=>({done:(await action({op:'status'})).tables[0].columns[3].unit==='us'}));
+ await showView(app,'Columns…');await value(app,'Unit loop_ms_p99','us');await applyInterpretation(app);await app.waitFor('edit saved',async()=>({done:(await action({op:'status'})).tables[0].columns[3].unit==='us'}));
  assert.equal(createHash('sha256').update(await readFile(snapshot)).digest('hex'),snapHash);
- await button(app,'File details');await value(app,'Metric import paths',snapshot);await button(app,'Open snapshot path');await condition(app,'snapshot reopened','return document.querySelector(".analysis-title span")?.innerText.includes("immutable snapshot")');
- await button(app,'Column meanings');assert.equal(await app.wd.execute('return document.querySelector("[aria-label=\\\"Unit loop_ms_p99\\\"]").disabled'),true);
+ await openPaths(app);await value(app,'Metric import paths',snapshot);await button(app,'Open snapshot path');await condition(app,'snapshot reopened','return document.querySelector(".analysis-title span")?.innerText.includes("Immutable snapshot")');
+ await showView(app,'Columns…');assert.equal(await app.wd.execute('return document.querySelector("[aria-label=\\\"Unit loop_ms_p99\\\"]").disabled'),true);
  assert.deepEqual(await readFile(main),original);gates.desktopMetrics='PASS';
- const layouts=[];await button(app,'Time series');
- for(const width of [900,1280,1600]){await app.wd.command('POST','/window/rect',{width,height:1000});await new Promise(r=>setTimeout(r,200));const layout=await app.wd.execute('const p=document.querySelector(".metric-workbench"),g=p.querySelector("svg"),r=g.getBoundingClientRect();return {panel:p.clientWidth,scroll:p.scrollWidth,chart:{width:r.width,height:r.height,top:r.top,bottom:r.bottom},viewport:{width:innerWidth,height:innerHeight},sidebarCsv:!!document.querySelector("[aria-label=\\\"Profiler sidebar\\\"] .metric-import-panel")}');assert.ok(layout.scroll<=layout.panel+2);assert.ok(layout.chart.height>=200&&layout.chart.width>200);assert.ok(layout.chart.bottom<layout.viewport.height);assert.equal(layout.sidebarCsv,false);layouts.push({width,...layout});await app.screenshot('03-layout-'+width);}
+ const layouts=[];await showView(app,'Time series');
+ // 200 px was asserted before the row table had to stay in view at every height (design-metric-inspection-editor.md).
+ // The ordinary window now guarantees 140; Focus analysis, which gives the chart its room back, must still reach 200.
+ for(const width of [900,1280,1600]){await app.wd.command('POST','/window/rect',{width,height:1000});await new Promise(r=>setTimeout(r,200));const layout=await app.wd.execute('const p=document.querySelector(".metric-workbench"),g=p.querySelector("svg"),r=g.getBoundingClientRect();return {panel:p.clientWidth,scroll:p.scrollWidth,chart:{width:r.width,height:r.height,top:r.top,bottom:r.bottom},viewport:{width:innerWidth,height:innerHeight},sidebarCsv:!!document.querySelector("[aria-label=\\\"Profiler sidebar\\\"] .metric-import-panel")}');assert.ok(layout.scroll<=layout.panel+2);assert.ok(layout.chart.height>=140&&layout.chart.width>200,JSON.stringify(layout));assert.ok(layout.chart.bottom<layout.viewport.height);assert.equal(layout.sidebarCsv,false);layouts.push({width,...layout});await app.screenshot('03-layout-'+width);}
+ await button(app,'Focus analysis');await app.waitFor('focused chart',async()=>{const chart=await app.wd.execute('const r=document.querySelector(".metric-workbench svg").getBoundingClientRect();return {width:r.width,height:r.height}');return {done:chart.height>=200&&chart.width>200,...chart};});
+ await app.screenshot('03-layout-focus');await button(app,'Exit focus');
  result.layouts=layouts;gates.responsive='PASS';
  const build=process.env.CRAIDD_PERF_UI_BUILD;
  if(build){
