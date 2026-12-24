@@ -16,9 +16,9 @@ const options = { timeout: 30_000 };
 const STAND_IN = `#!/usr/bin/env node
 const { createServer } = require("node:http"); const { createHash } = require("node:crypto");
 const send = (m) => { const b = Buffer.from(JSON.stringify({ seq: 0, ...m })); process.stdout.write("Content-Length: " + b.length + "\\r\\n\\r\\n"); process.stdout.write(b); };
-const seen = []; let page = null, running = false; const clients = new Map();
+const seen = []; let target = "page-1", page = null, running = false, late = null; const placed = new Set(); const clients = new Map();
 const text = (value, n = 1) => { const b = Buffer.from(JSON.stringify(value)); const head = b.length < 126 ? Buffer.from([0x81, b.length]) : Buffer.from([0x81, 126, b.length >> 8, b.length & 255]); clients.get(n)?.write(Buffer.concat([head, b])); };
-const tell = (method, params, n) => text({ method: "Target.dispatchMessageFromTarget", params: { targetId: "page-1", message: JSON.stringify({ method, params }) } }, n);
+const tell = (method, params, n) => text({ method: "Target.dispatchMessageFromTarget", params: { targetId: target, message: JSON.stringify({ method, params }) } }, n);
 function inspect(port) {
   const server = createServer((_, reply) => reply.end(page ? "<a href='/socket/1/1/WebPage'>" + (page === "two" ? "<a href='/socket/1/2/WebPage'>" : "") : "nothing"));
   server.on("upgrade", (request, socket) => {
@@ -36,8 +36,13 @@ function inspect(port) {
         const code = held[0] & 15; held = held.subarray(at + 4 + size);
         if (code !== 1 || socket !== clients.get(n)) continue;
         const { id, method, params } = JSON.parse(JSON.parse(body).params.message); seen.push({ method, params });
-        const result = method === "Debugger.evaluateOnCallFrame" ? { result: { type: "number", value: 42, description: "42" }, wasThrown: false } : method === "Runtime.evaluate" ? { result: { type: "string", value: "settings" }, wasThrown: false } : method === "Debugger.setBreakpointByUrl" ? { breakpointId: "b" + seen.length } : {};
-        text({ method: "Target.dispatchMessageFromTarget", params: { targetId: "page-1", message: JSON.stringify({ id, result }) } }, n);
+        const result = method === "Debugger.evaluateOnCallFrame" ? { result: { type: "number", value: 42, description: "42" }, wasThrown: false } : method === "Runtime.evaluate" ? { result: { type: "string", value: "settings" }, wasThrown: false }  : {};
+        // As WebKit does: a breakpoint is known by its place, and one place holds one.
+        const place = n + ":" + params?.urlRegex + ":" + params?.lineNumber; let error;
+        if (method === "Debugger.setBreakpointByUrl") { if (placed.has(place)) error = { message: "Breakpoint for given location already exists." }; else { placed.add(place); result.breakpointId = place; } }
+        if (method === "Debugger.removeBreakpoint") placed.delete(params.breakpointId);
+        const answer = () => text({ method: "Target.dispatchMessageFromTarget", params: { targetId: target, message: JSON.stringify(error ? { id, error } : { id, result }) } }, n);
+        if (late && method === "Debugger.setBreakpointByUrl") late.push(answer); else answer();
       }
     });
   });
@@ -55,7 +60,9 @@ process.stdin.on("end", () => process.exit(0)).on("data", (data) => {
     else if (command === "x-page") { page = args.open; reply(); }
     else if (command === "x-tell") { tell(args.method, args.params, args.page ?? 1); reply(); }
     else if (command === "x-drop") { clients.get(args.page ?? 1).destroy(); reply(); }
-    else if (command === "x-seen") reply({ seen });
+    else if (command === "x-seen") reply({ seen, placed: [...placed] });
+    else if (command === "x-replace") { late = null; placed.clear(); target = "page-" + args.to; text({ method: "Target.didCommitProvisionalTarget", params: { oldTargetId: "page-0", newTargetId: "page-" + args.to } }); reply(); }
+    else if (command === "x-late") { if (args.on) late = []; else { const held = late; late = null; for (const answer of held) answer(); } reply(); }
     else if (command === "x-stop") { running = false; reply(); send({ type: "event", event: "stopped", body: { threadId: 7, reason: "breakpoint", allThreadsStopped: true } }); }
     else if (command === "threads") running ? reply(undefined, false, "notStopped") : reply({ threads: [{ id: 7, name: "app" }] });
     else if (command === "continue") { running = true; reply({ allThreadsContinued: true }); }
@@ -223,6 +230,75 @@ test("a breakpoint covers every version of the file Vite may serve", options, as
   assert.match(`${d.url}/src/main.ts?t=123`, new RegExp(point.urlRegex));
   assert.doesNotMatch(`${d.url}/src/mainXts`, new RegExp(point.urlRegex));
 });
+
+/** The page's own list of breakpoints, once it is as expected or has had time to be. */
+async function placed(d, count) {
+  let found;
+  for (let tries = 0; tries < 50; tries += 1) { found = (await d.ask("x-seen")).placed; if (found.length === count) break; await new Promise((resolve) => setTimeout(resolve, 20)); }
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  return (await d.ask("x-seen")).placed.map((place) => Number(place.split(":").at(-1)) + 1);
+}
+const asked = async (d, times) => { while ((await d.ask("x-seen")).seen.filter(({ method }) => method === "Debugger.setBreakpointByUrl").length < times) await new Promise((resolve) => setTimeout(resolve, 20)); };
+
+for (const [what, begin] of [
+  ["a window that is opening", async (d, breakpoints) => {
+    await d.ask("setBreakpoints", breakpoints);
+    await d.ask("x-late", { on: true });
+    await d.ask("x-page", { open: true });
+    await asked(d, 1);
+  }],
+  ["a new version of the file", async (d, breakpoints) => {
+    await d.ask("x-page", { open: true });
+    await d.said(/only this computer can reach/);
+    await d.ask("setBreakpoints", breakpoints);
+    assert.deepEqual(await placed(d, 1), [2]);
+    await d.ask("x-late", { on: true });
+    // One line longer at the top, so the breakpoint has to move.
+    const map = Buffer.from(JSON.stringify({ version: 3, sources: ["main.ts"], names: [], mappings: ";AAAA;AACA;AACA" })).toString("base64");
+    await d.ask("x-tell", { method: "Debugger.scriptParsed", params: { scriptId: "2", url: `${d.url}/src/main.ts?t=2`, sourceMapURL: `data:application/json;base64,${map}` } });
+    await asked(d, 2);
+  }],
+]) {
+  test(`${what} answers late: a breakpoint removed meanwhile does not stay`, options, async (t) => {
+    const d = await session(t, { open: false });
+    await begin(d, { source: { path: d.file }, breakpoints: [{ line: 2 }] });
+    await d.ask("setBreakpoints", { source: { path: d.file }, breakpoints: [] });
+    await d.ask("x-late", { on: false });
+    assert.deepEqual(await placed(d, 0), []);
+  });
+
+  test(`${what} answers late: a breakpoint set again meanwhile is kept, and can be removed`, options, async (t) => {
+    const d = await session(t, { open: false });
+    await begin(d, { source: { path: d.file }, breakpoints: [{ line: 2 }] });
+    await d.ask("setBreakpoints", { source: { path: d.file }, breakpoints: [{ line: 2, condition: "n > 1" }] });
+    await d.ask("x-late", { on: false });
+    assert.equal((await placed(d, 1)).length, 1);
+    assert.equal((await d.ask("x-seen")).seen.findLast(({ method }) => method === "Debugger.setBreakpointByUrl").params.options.condition, "n > 1");
+    await d.ask("setBreakpoints", { source: { path: d.file }, breakpoints: [] });
+    assert.deepEqual(await placed(d, 0), []);
+  });
+}
+
+for (const when of ["once open", "while it opens"]) {
+  test(`a page replaced ${when}, before it answers, holds up neither breakpoints nor Continue`, options, async (t) => {
+    const d = await session(t, { open: false });
+    const at = (line) => ({ source: { path: d.file }, breakpoints: [{ line }] });
+    if (when === "while it opens") await d.ask("setBreakpoints", at(2));
+    else { await d.ask("x-page", { open: true }); await d.said(/only this computer can reach/); }
+    await d.ask("x-late", { on: true });
+    if (when === "while it opens") await d.ask("x-page", { open: true });
+    else await d.ask("setBreakpoints", at(2));
+    await asked(d, 1);
+    await d.ask("x-replace", { to: 2 }); // The old page's answer never comes.
+    assert.deepEqual(await placed(d, 1), [2]);
+    await d.ask("setBreakpoints", at(3));
+    assert.deepEqual(await placed(d, 1), [3]);
+    await d.ask("x-tell", { method: "Debugger.scriptParsed", params: { scriptId: "1", url: `${d.url}/src/main.ts` } });
+    await d.pauseWindow();
+    const { threadId } = await d.next("stopped");
+    await d.ask("continue", { threadId });
+  });
+}
 
 test("a debugger that takes the window's connection is reported, and Rust goes on", options, async (t) => {
   const d = await session(t);

@@ -278,6 +278,7 @@ async function twoWindows(t, name) {
   };
 }
 const paused = (list) => list.filter((label) => /, paused/.test(label));
+const listed = async (ide) => /Breakpoints · (\d+)/i.exec(await ide.app.wd.execute("return document.body.innerText;"))?.[1];
 const bothNamed = (list) => list.length === 2 && list.every((label) => /: (main|side),/.test(label));
 
 for (const action of ["reload", "close", "continue"]) {
@@ -289,7 +290,8 @@ for (const action of ["reload", "close", "continue"]) {
       await windows("both windows", bothNamed);
       await ide.breakpoint("src/main.tsx", 11);
       await windows("both paused", (list) => paused(list).length === 2);
-      await ide.ed.goTo("11"); await ide.app.wd.keys(F9); // Off again, so that a reloaded window runs on.
+      await ide.front(); await ide.ed.goTo("11"); await ide.app.wd.keys(F9); // Off again, so that a reloaded window runs on.
+      await ide.app.waitFor("the breakpoint is off", async () => { const value = await listed(ide); return { done: value === "0", value }; }, 5_000, 50);
       await threads("Tauri window: side,");
       if (action === "continue") await ide.key(F5); else await tell(action);
       await windows(`side after ${action}`, (list) => paused(list).length === 1 && paused(list)[0].startsWith("Tauri window: main,"));
@@ -297,7 +299,17 @@ for (const action of ["reload", "close", "continue"]) {
       const session = await ide.session();
       if (session.status !== "paused" || session.where !== "main.tsx:11") { failed.push({ round, ...session }); break; }
       await ide.key(F5);
-      await windows("all run", (list) => !paused(list).length);
+      try { await windows("all run", (list) => !paused(list).length); }
+      catch (error) {
+        // Seen once in about 110 rounds of "close". This tells a lost key, a breakpoint that was hit
+        // again and a Continue that never took effect apart: what is listed, and what more keys do.
+        const look = async (what) => t.diagnostic(`round ${round}, ${what}: ${JSON.stringify({ session: await ide.session(), threads: await threads(),
+          breakpoints: await listed(ide), hasFocus: await ide.app.wd.execute("return document.hasFocus();"), output: (await ide.output()).slice(-600) })}`);
+        await look("stuck");
+        await ide.app.screenshot("stuck");
+        for (let n = 1; n <= 3; n += 1) { await ide.key(F5); await sleep(1500); await look(`after extra F5 number ${n}`); }
+        throw error;
+      }
       assert.equal((await ide.session()).status, "running");
       t.diagnostic(`${action}: round ${round} of ${ROUNDS}`);
     }

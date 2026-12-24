@@ -140,7 +140,7 @@ async function findWindows() {
 async function openWindow(address, atStart) {
   const socket = new WebSocket(`ws://127.0.0.1:${port}${address}`);
   const window = { id: WINDOW_IDS + ++nextWindow, name: nextWindow === 1 ? "Tauri window" : `Tauri window ${nextWindow}`,
-    socket, target: null, requests: 0, waiting: new Map(), scripts: new Map(), frames: [], step: null, pausing: false };
+    socket, target: null, requests: 0, waiting: new Map(), scripts: new Map(), frames: [], step: null, pausing: false, binding: Promise.resolve() };
   let ready;
   const attached = new Promise((resolve) => { ready = resolve; });
   // Messages are read one after another: some arrive as binary, whose text takes a moment to read.
@@ -149,7 +149,7 @@ async function openWindow(address, atStart) {
     reading = reading.then(async () => {
       const { method, params } = JSON.parse(typeof data === "string" ? data : await data.text());
       if (method === "Target.targetCreated" && params.targetInfo.type === "page" && !params.targetInfo.isProvisional) { window.target = params.targetInfo.targetId; ready(); }
-      if (method === "Target.didCommitProvisionalTarget") { forget(window); window.target = params.newTargetId; void enable(window).catch(() => {}); }
+      if (method === "Target.didCommitProvisionalTarget") { forget(window); unanswered(window, "the page was replaced"); window.target = params.newTargetId; void enable(window).catch(() => {}); }
       if (method === "Target.dispatchMessageFromTarget" && params.targetId === window.target) receive(window, JSON.parse(params.message));
     }).catch((error) => say(`Window debugger: ${error.message}`));
   };
@@ -172,7 +172,7 @@ async function openWindow(address, atStart) {
   if (!points) return;
   // The page began to load before the debugger could reach it, so code that runs once has already run.
   say("Reloading the window once, so breakpoints in code that runs as it loads can stop.");
-  await rpc(window, "Page.reload");
+  await rpc(window, "Page.reload").catch(() => {});
 }
 
 /** Tauri tells each page which window it is in, once the page has begun to load. */
@@ -187,6 +187,12 @@ async function name(window) {
 }
 
 async function enable(window) {
+  const { target } = window;
+  try { await enablePage(window); }
+  catch (error) { if (window.target === target) throw error; } // Otherwise the page was replaced, and the new one is enabled by itself.
+}
+
+async function enablePage(window) {
   for (const domain of ["Inspector", "Runtime", "Page", "Debugger"]) await rpc(window, `${domain}.enable`);
   // Stepping passes over the framework, Vite's own code and Tauri's.
   await rpc(window, "Debugger.setShouldBlackboxURL", { url: "/node_modules/|/@vite/|/@react-refresh|/@id/", shouldBlackbox: true, isRegex: true }).catch(() => {});
@@ -203,11 +209,17 @@ function forget(window) {
   for (const { points } of wanted.values()) for (const point of points) point.remotes.delete(window);
 }
 
+/** Nothing may wait for a page that is gone: Continue waits for breakpoints to be in place. */
+function unanswered(window, message) {
+  for (const settle of window.waiting.values()) settle({ error: { message } });
+  window.waiting.clear();
+}
+
 async function closed(address, window) {
   windows.delete(address);
   lost.add(address);
   forget(window);
-  for (const settle of window.waiting.values()) settle({ error: { message: "the window has closed" } });
+  unanswered(window, "the window has closed");
   if (ending) return;
   event("thread", { reason: "exited", threadId: window.id });
   if (rustStop) return;
@@ -285,10 +297,16 @@ let pointId = WINDOW_IDS;
 /** Vite adds a new `?t=` to a file's address each time it changes, so a breakpoint covers them all. */
 const everyVersion = (url) => { const address = url.split("?")[0]; return { address, urlRegex: `^${address.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\?.*)?$` }; };
 
-async function bindScript(window, script, file, points) {
+/** One change to a window's breakpoints at a time: a breakpoint can be removed only once WebKit has answered that it is set. */
+const inWindow = (window, work) => (window.binding = window.binding.then(work, work));
+
+const bindScript = (window, script, file, points) => inWindow(window, () => bind(window, script, file, points));
+
+async function bind(window, script, file, points) {
+  const replaced = () => wanted.get(file)?.points !== points;
   const { address, urlRegex } = everyVersion(script.url);
   for (const point of points) {
-    if (wanted.get(file)?.points !== points) return; // Replaced meanwhile.
+    if (replaced()) return;
     const position = script.map ? generatedOf(script.map, file, point.line) : { lineNumber: point.line - 1, columnNumber: 0 };
     const remotes = point.remotes.get(window) ?? new Map();
     point.remotes.set(window, remotes);
@@ -296,12 +314,13 @@ async function bindScript(window, script, file, points) {
     if (held && position && held.lineNumber === position.lineNumber && held.columnNumber === position.columnNumber) continue;
     if (held?.id) await rpc(window, "Debugger.removeBreakpoint", { breakpointId: held.id }).catch(() => {});
     remotes.delete(address);
+    if (replaced()) return;
     if (!position) continue;
     remotes.set(address, position);
     await rpc(window, "Debugger.setBreakpointByUrl", { urlRegex, ...position, options: { condition: point.condition ?? "" } }).then(({ breakpointId }) => { position.id = breakpointId; }, (error) => {
       // Two source lines can share one place in the code. The first breakpoint already stops there.
       remotes.delete(address);
-      if (!/already exists/i.test(error.message)) say(`${path.basename(file)}:${point.line}: ${error.message}`);
+      if (point.remotes.get(window) === remotes && !/already exists/i.test(error.message)) say(`${path.basename(file)}:${point.line}: ${error.message}`);
     });
   }
 }
@@ -332,7 +351,10 @@ async function setBreakpoints({ source, breakpoints = [] }) {
   wanted.set(file, { given: source.path, points });
   // Craidd is answered at once: while Rust is paused the window can't be told yet, and will be when Rust runs.
   void inTurn(async () => {
-    for (const point of old) for (const [window, remotes] of point.remotes) for (const { id } of remotes.values()) if (id) await rpc(window, "Debugger.removeBreakpoint", { breakpointId: id }).catch(() => {});
+    // Before the new ones: WebKit knows a breakpoint by its place, so an old one there would keep the new one out.
+    for (const window of windows.values()) await inWindow(window, async () => {
+      for (const { remotes } of old) for (const { id } of remotes.get(window)?.values() ?? []) await rpc(window, "Debugger.removeBreakpoint", { breakpointId: id }).catch(() => {});
+    });
     const [any] = windows.values();
     for (const point of any?.target ? points.filter(({ condition }) => condition) : []) {
       const { result, message } = await rpc(any, "Runtime.parse", { source: `(${point.condition}\n)` }).catch(() => ({}));
