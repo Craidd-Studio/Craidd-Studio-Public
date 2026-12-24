@@ -1,0 +1,52 @@
+# wizard: {"destination":"/tmp/cui-v-wiz-gbQUya/wizapp","files":[".gitignore","README.md","index.html","package.json","src-tauri/Cargo.toml","src-tauri/build.rs","src-tauri/capabilities/default.json","src-tauri/icons/icon.png","src-tauri/src-tauri.craidd","src-tauri/src/lib.rs","src-tauri/src/main.rs","src-tauri/tauri.conf.json","src/main.tsx","src/style.css","src/vite-env.d.ts","tsconfig.json","wizapp.cln","wizapp.craidd"]}
+# before install: {"chip":{"text":"typescript · provisional ⚠","title":"Diagnostics are provisional. Missing node_modules: the project's packages are not installed, so their imports show as errors. To fix: Run npm install; the results then correct themselves.\n/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)\nRoot: /tmp/cui-v-wiz-gbQUya/wizapp\nFile watching: Craidd watches 6 folders"},"squiggles":6,"rows":"Output | Problems | Terminal | ⚠ typescript: diagnostics are provisional — missing node_modules | the project's packages are not installed, so their imports show as errors. | To fix: Run npm install; the results then correct themselves. | ↻ Restart typescript | Build (last build): 0 errors, 0 warnings · Language server (live): 17 errors, 0 warnings (17 provisional) · the same error can appear once per source | ● | LIVE · TS · PROVISIONAL | Cannot find module 'react' or its corresponding type declarations. | wizapp · main.tsx:1:28 · 2307 | ● | LIVE · TS · PROVISIONAL | Cannot find module 'react-dom/client' or its corresponding type declarations. | wizapp · main.tsx:2:28 · 2307 | ● | LIVE · TS"}
+# install: copied packages (offline install failed: npm error code ENOTCACHED npm error request to https://registry.npmjs.org/@tauri-apps%2fapi failed: cache mode is 'only-if-cached' but no cached response is available. npm error A complete log of this run can be found in: ~/.npm/_logs/2026-12-23T22_41_35_559Z-debug-0.log)
+# after install: {"chip":{"text":"typescript","title":"/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)\nRoot: /tmp/cui-v-wiz-gbQUya/wizapp\nFile watching: Craidd watches 6 folders\nEditor: TypeScript 7.1.2. This project builds with 6.0.3."},"squiggles":0,"rows":"Output | Problems | Terminal | No problems from the last build or the language server."}
+# hover useState: (alias) function React.useState<string>(initialState: string | (() => string)): [string, React.Dispatch<React.SetStateAction<string>>]
+
+Returns a stateful value, and a function to update it.
+
+@version — 16.8.0
+
+@see — https://react.dev/reference/react/useState
+# signature: 1/2
+useState(initialState: string | (() => string)): [ string, React.Dispatch<React.SetStateAction<string>> ]
+
+Returns a stateful value, and a function to update it.
+# completion on message.: ["Symbol, Variable","charAt, Method","charCodeAt, Method","codePointAt, Method","concat, Method","endsWith, Method"]
+# definition of useState: index.d.ts /tmp/cui-v-wiz-gbQUya/wizapp/node_modules/@types/react Definitions (2) index.d.ts:1697:15 index.d.ts:1705:15
+# definition of invoke: file:///tmp/cui-v-wiz-gbQUya/wizapp/node_modules/@tauri-apps/api/core.d.ts
+# rust file: {"text":"rust-analyzer: indexing","title":"/usr/bin/rust-analyzer (rust-analyzer 2026-12-21 (93f48034d8 2026-12-20))\nRoot: /tmp/cui-v-wiz-gbQUya/wizapp/src-tauri\nFile watching: server-side\nWorking: Fetching"}
+# servers: [[{"pid":1497656,"exe":"/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc","cwd":"/tmp/cui-v-wiz-gbQUya/wizapp"}],1]
+✔ a wizard Tauri project: all five features, npm install noticed, rust-analyzer beside it (29109.641074ms)
+# files: {"web/src/use.ts":{"squiggles":1,"chip":"typescript"},"tool/main.js":{"squiggles":1,"chip":"typescript"},"tool/other.mjs":{"squiggles":1,"chip":"typescript"},"tool/common.cjs":{"squiggles":1,"chip":"typescript"},"web/src/m.mts":{"squiggles":1,"chip":"typescript"},"web/src/c.cts":{"squiggles":1,"chip":"typescript"}}
+# problems: Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 6 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'number' is not assignable to type 'string'. | Web · use.ts:2:14 · 2322 | ● | LIVE · TS | Argument of type 'string' is not assignable to parameter of type 'number'. | Tool · main.js:2:7 · 2345 | ● | LIVE · TS | Identifier expected. | Tool · other.mjs:2:3 · 1003 | ● | LIVE · TS | Type 'number' is not assignable to type 'string'. | Tool · common.cjs:2:7 · 2322 | ● | LIVE · TS | Type 'number' is not assignable to type 'string'. | Web · m.mts:1:14 · 2322 | ● | LIVE · TS | Type 'number' is not assignable to type 'string'. | Web · c.cts:1:14 · 2322
+# servers: [{"pid":1498266,"exe":"/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc","cwd":"/tmp/cui-v-NcbE8B/web"},{"pid":1498353,"exe":"/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc","cwd":"/tmp/cui-v-NcbE8B/tool"}]
+✔ a JavaScript project and a TypeScript project in one solution (33392.013078ms)
+# running: ["1498893 /usr/bin/rust-analyzer ","1499009 /usr/lib/rust-analyzer-proc-macro-srv ","1499010 /usr/lib/rust-analyzer-proc-macro-srv ","1499199 /usr/bin/clangd --log=error ","1499254 /tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc --lsp --stdio "]
+# Exit IDE: {"left":[],"afterMs":209}
+✔ all three servers end on Exit IDE (12254.809826ms)
+# running: ["1499715 /usr/bin/rust-analyzer ","1499852 /usr/lib/rust-analyzer-proc-macro-srv ","1499853 /usr/lib/rust-analyzer-proc-macro-srv ","1500072 /usr/bin/clangd --log=error ","1500353 /tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc --lsp --stdio "]
+# killing the app: {"left":[],"afterMs":241}
+✔ all three servers end on killing the app (12255.165035ms)
+# with two windows: {"typescript":2,"clangd":2,"rustAnalyzer":2}
+# after Ctrl+Q in window 2: {"typescript":1,"clangd":1,"rustAnalyzer":1}
+# after closing the solution: []
+✔ Ctrl+Q closes one of two windows: its three servers end, the other's stay (34010.314101ms)
+# running: 5
+# after Ctrl+Q: {"appStillRunning":true,"left":[],"handles":["page-8407A035-FA44-45C7-89A0-682DA450001C"]}
+✔ Ctrl+Q on the only window: its servers end (21230.690882ms)
+# running: 5
+# after closing itself, 1 open: {"processesLeft":0,"handles":1}
+✔ close_linked_window on the window itself (1 open): its servers end (21080.577059ms)
+# running: 10
+# after closing itself, 2 open: {"processesLeft":5,"handles":2}
+✔ close_linked_window on the window itself (2 open): its servers end (32906.736831ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 196284.87044

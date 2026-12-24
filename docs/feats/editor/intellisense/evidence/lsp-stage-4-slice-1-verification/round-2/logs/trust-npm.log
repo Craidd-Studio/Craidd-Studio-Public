@@ -1,0 +1,24 @@
+# node_modules-bin: {"chip":{"text":"language server unavailable · limited to open files","title":"TypeScript 7 or later was not found. Install it with \"npm install -g typescript\" and press Rescan in File → Preferences → Toolchain, or choose its tsc there."},"ran":[]}
+✔ a tsc inside the solution, on PATH (node_modules-bin), is never run (8815.062881ms)
+# plain-bin: {"chip":{"text":"language server unavailable · limited to open files","title":"/tmp/cui-v-wY6oLF/tools/bin/tsc is inside the open solution. Craidd never runs a language server that a project supplies. Choose a TypeScript installed outside it in File → Preferences → Toolchain."},"ran":[]}
+✔ a tsc inside the solution, on PATH (plain-bin), is never run (8919.025081ms)
+# package-bin: {"chip":{"text":"language server unavailable · limited to open files","title":"/tmp/cui-v-x2HRTs/node_modules/typescript/bin/tsc is inside the open solution. Craidd never runs a language server that a project supplies. Choose a TypeScript installed outside it in File → Preferences → Toolchain."},"ran":[]}
+✔ a tsc inside the solution, on PATH (package-bin), is never run (9000.942351ms)
+# symlink-into-solution: {"chip":{"text":"language server unavailable · limited to open files","title":"/tmp/cui-v-8usilC-outside/tsc is inside the open solution. Craidd never runs a language server that a project supplies. Choose a TypeScript installed outside it in File → Preferences → Toolchain."},"ran":[]}
+✔ a tsc inside the solution, on PATH (symlink-into-solution), is never run (8946.769181ms)
+# set_tool_default: Error: POST /session/51c0a029-2629-4571-89dc-a1a06254f94e/execute/async: /tmp/cui-v-FaU4xj/tools/bin/tsc is inside the open solution. Craidd never runs a language server that a project supplies. Choose a TypeScript installed outside it in File → Preferences → Toolchain.
+# ran by choosing it: []
+# prefs inside solution: {"chip":{"text":"language server unavailable · limited to open files","title":"TypeScript 7 or later was not found. Install it with \"npm install -g typescript\" and press Rescan in File → Preferences → Toolchain, or choose its tsc there."},"ran":[],"servers":0}
+✔ a Preferences path inside the solution is refused (8001.053816ms)
+# package-manager calls (each with its caller): ["/tmp/cui-v-BzAgTt-fake/pnpm --version (cwd /tmp/claude-1000/s/450038227313/scratchpad/build2, parent /tmp/claude-1000/s/450038227313/scratchpad/build2/src-tauri/target/debug/craidd-studio )","/tmp/cui-v-BzAgTt-fake/yarn --version (cwd /tmp/claude-1000/s/450038227313/scratchpad/build2, parent /tmp/claude-1000/s/450038227313/scratchpad/build2/src-tauri/target/debug/craidd-studio )","/tmp/cui-v-BzAgTt-fake/npm --version (cwd /tmp/claude-1000/s/450038227313/scratchpad/build2, parent /tmp/claude-1000/s/450038227313/scratchpad/build2/src-tauri/target/debug/craidd-studio )","/tmp/cui-v-BzAgTt-fake/bun --version (cwd /tmp/claude-1000/s/450038227313/scratchpad/build2, parent /tmp/claude-1000/s/450038227313/scratchpad/build2/src-tauri/target/debug/craidd-studio )"]
+# chip: {"text":"typescript","title":"/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)\nRoot: /tmp/cui-v-BzAgTt\nFile watching: Craidd watches 3 folders"}
+# problems: Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 5 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Cannot find module 'express' or its corresponding type declarations. | Js · index.js:2:21 · 2307 | ● | LIVE · TS | Property 'map' does not exist on type '{}'. | Js · index.js:3:3 · 2339 | ● | LIVE · TS | Parameter 'x' implicitly has an 'any' type. | Js · index.js:3:13 · 7006 | ● | LIVE · TS | Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig. | Js · index.js:5:1 · 2591 | ● | LIVE · TS | Could not find a declaration file for module 'lodash'. '/tmp/cui-v-BzAgTt/node_modules/lodash/index.js' implicitly has an 'any' type. Try `npm i --save-dev @types/lodash` if it exists or add a new declaration (.d.ts) file containing `declare module 'lodash';` | Js · index.js:1:19 · 7016 | ● | LIVE · TS | Cannot find module 'jquery' or its corresponding type declarations. | Js · app.ts:1:15 · 2307
+✔ the server never runs npm (no downloads of type packages) (16489.901436ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 60218.97569

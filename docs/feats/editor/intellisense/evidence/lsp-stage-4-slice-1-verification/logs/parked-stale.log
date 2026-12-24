@@ -1,0 +1,48 @@
+# markers after show: {"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Class 'Square' incorrectly implements interface 'Shape'. Property 'size' is missing in type 'Square' but required in type 'Shape'. | Plain · fix.ts:2:7 · 2420"}
+# quick fix offered at: {"used":"2:9","offered":["Quick Fix","Implement interface 'Shape'"]}
+# before: ["// added one","// added two","// added three","// added four","import type { Shape } from \"./util\";","class Square implements Shape {}","export const made = new Square();",""]
+# after the fix: ["// added one","// added two","    size: number;","","// added three","// added four","import type { Shape } from \"./util\";","class Square implements Shape {}","export const made = new Square();",""]
+✖ a quick fix after show, when lines were added on disk while parked, edits the right place (26890.649388ms)
+# after show: {"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Class 'Square' incorrectly implements interface 'Shape'. Property 'size' is missing in type 'Square' but required in type 'Shape'. | Plain · fix.ts:2:7 · 2420"}
+# after closing and reopening the tab: {"squiggles":2,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 2 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Class 'Square' incorrectly implements interface 'Shape'. Property 'size' is missing in type 'Square' but required in type 'Shape'. | Plain · fix.ts:4:7 · 2420 | ● | LIVE · TS | Type 'number' is not assignable to type 'string'. | Plain · fix.ts:6:14 · 2322"}
+✔ closing and reopening the tab brings the server back in step (29898.620129ms)
+# C++ after show: {"editorShows":["// one","// two","static int add(int a, int b) { return a + b; }","int main() {","    const char* total = add(1, 2);","    return total;","}",""],"squiggles":0,"rows":"Output | Problems | Terminal | No problems from the last build or the language server."}
+✖ C++: a file changed on disk while its window is parked (23145.210429ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 1
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 79973.978677
+
+✖ failing tests:
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/parked-stale.test.mjs:27:1
+✖ a quick fix after show, when lines were added on disk while parked, edits the right place (26890.649388ms)
+  AssertionError [ERR_ASSERTION]: the member goes inside the class
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/parked-stale.test.mjs:50:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '// added one\n// added two\n    size: number;\n\n// added three\n// added four\nimport type { Shape } from "./util";\nclass Square implements Shape {}\nexport const made = new Square();\n',
+    expected: /class Square implements Shape \{\s*size: number;?\s*\}/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/parked-stale.test.mjs:65:1
+✖ C++: a file changed on disk while its window is parked (23145.210429ms)
+  AssertionError [ERR_ASSERTION]: the error that is on screen at line 5 is reported
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/parked-stale.test.mjs:73:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'Output | Problems | Terminal | No problems from the last build or the language server.',
+    expected: /main\.cpp:5/,
+    operator: 'match',
+    diff: 'simple'
+  }

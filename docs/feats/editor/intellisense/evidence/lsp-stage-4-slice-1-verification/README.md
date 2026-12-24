@@ -10,6 +10,13 @@
 
 `round-2/` has the logs and screenshots for the fixes at `7d950c5`. Run `recheck-park.test.mjs` (`CONTROL=1` for the side view without hiding) and `recheck-trust.test.mjs` as below, on a build of that commit. For `master`, point `CRAIDD_UI_APP` at a build of `d0bf396`.
 
+## About the logs
+
+- They were added on 24 December, after the reports' commits: the repository ignores folders named `logs`. The home folder in paths is written as `~`.
+- `round-2/logs/impl-first-1.log` to `-3.log` are the three reruns of the Go to Definition test.
+- Not saved: the second round's `projects` run that passed 7 of 7. The wizard-only rerun wrote over its log, so `round-2/logs/projects.log` shows the wizard test alone.
+- Earlier runs with script faults were also written over or left out. The logs hold the runs the report counts, apart from the one above.
+
 ## Run them again
 
 Work in a copy of the repository under `/tmp`, at commit `6951b2b`, with these scripts copied in at the same path.
@@ -33,5 +40,5 @@ node --test --test-concurrency=1 docs/feats/editor/intellisense/evidence/lsp-sta
 
 ---
 
-*Last updated: 23 December 2026 (Stage 4 slice 1 verification). Author: ShinkuKira21*
+*Last updated: 24 December 2026 (Stage 4 slice 1 verification). Author: ShinkuKira21*
 *This document is a record.*

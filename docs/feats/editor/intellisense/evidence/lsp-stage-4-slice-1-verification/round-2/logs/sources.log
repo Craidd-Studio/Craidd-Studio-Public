@@ -1,0 +1,27 @@
+# v-server features: {"chip":"typescript","squiggles":3,"hover":"(alias) function addNumbers(first: number, second: number): number\n\nAdds two numbers.","signature":"addNumbers(first: number, second: number): number\n\nAdds two numbers.","completions":12,"duplicateCompletions":[],"references":"NONE","symbols":[],"problems":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 3 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Identifier expected. | Plain · use.ts:3:7 · 1003 | ● | LIVE · TS | Type 'number' is not assignable to type 'string'. | Plain · use.ts:2:7 · 2322 | ● | LIVE · TS | Expected 2 arguments, but got 1. | Plain · use.ts:4:1 · 2554","monacoWorker":false,"servers":1}
+# v-server rename: {"renameBox":false,"commands":[],"contextMenu":["Go to DefinitionCtrl+F12","Go to Definition","Go to ReferencesShift+F12","Go to References","Go to Symbol...Ctrl+Shift+O","Go to Symbol...","Peek","Peek","Change All OccurrencesCtrl+F2","Change All Occurrences","Format DocumentCtrl+Shift+I","Format Document","Cut","Cut","Copy","Copy","Paste","Paste","Command PaletteF1","Command Palette"]}
+✔ with a server: one of each result, no Rename (18356.766687ms)
+# v-lsp0 features: {"chip":"","squiggles":1,"hover":"import addNumbers","signature":"NONE","completions":12,"duplicateCompletions":[],"references":"NONE","symbols":[],"problems":"Output | Problems | Terminal | No build problems for this run.","monacoWorker":true,"servers":0}
+# v-lsp0 rename: {"renameBox":false,"commands":[],"contextMenu":["Go to DefinitionCtrl+F12","Go to Definition","Go to ReferencesShift+F12","Go to References","Go to Symbol...Ctrl+Shift+O","Go to Symbol...","Peek","Peek","Change All OccurrencesCtrl+F2","Change All Occurrences","Format DocumentCtrl+Shift+I","Format Document","Cut","Cut","Copy","Copy","Paste","Paste","Command PaletteF1","Command Palette"]}
+✔ CRAIDD_LSP=0: no server, Monaco answers, no chip (23231.855836ms)
+# v-noproject features: {"chip":"","squiggles":1,"hover":"import addNumbers","signature":"NONE","completions":12,"duplicateCompletions":[],"references":"NONE","symbols":[],"problems":"Output | Problems | Terminal | No problems from the last build or the language server.","monacoWorker":true,"servers":0}
+# v-noproject rename: {"renameBox":false,"commands":[],"contextMenu":["Go to DefinitionCtrl+F12","Go to Definition","Go to ReferencesShift+F12","Go to References","Go to Symbol...Ctrl+Shift+O","Go to Symbol...","Peek","Peek","Change All OccurrencesCtrl+F2","Change All Occurrences","Format DocumentCtrl+Shift+I","Format Document","Cut","Cut","Copy","Copy","Paste","Paste","Command PaletteF1","Command Palette"]}
+✔ a file in no project: Monaco answers, no server, no chip (23334.16731ms)
+# v-nosrv features: {"chip":"language server unavailable · limited to open files","squiggles":1,"hover":"import addNumbers","signature":"NONE","completions":12,"duplicateCompletions":[],"references":"NONE","symbols":[],"problems":"Output | Problems | Terminal | No problems from the last build or the language server.","monacoWorker":true,"servers":0}
+# v-nosrv rename: {"renameBox":false,"commands":[],"contextMenu":["Go to DefinitionCtrl+F12","Go to Definition","Go to ReferencesShift+F12","Go to References","Go to Symbol...Ctrl+Shift+O","Go to Symbol...","Peek","Peek","Change All OccurrencesCtrl+F2","Change All Occurrences","Format DocumentCtrl+Shift+I","Format Document","Cut","Cut","Copy","Copy","Paste","Paste","Command PaletteF1","Command Palette"]}
+✔ no server installed: chip says so, Monaco answers (23213.648249ms)
+# loose file beside a server: {"chip":"","squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'number' is not assignable to type 'string'. | App · x.ts:1:14 · 2322"}
+# back to the project file: {"chip":"typescript","squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'number' is not assignable to type 'string'. | App · x.ts:1:14 · 2322"}
+✔ a file in no project while a server runs for another file (12341.774386ms)
+# server fixes: {"member.ts":{"squiggles":1,"offered":[],"applied":[]},"method.ts":{"squiggles":1,"offered":[],"applied":[]},"unexported.ts":{"squiggles":1,"offered":[],"applied":[]},"excess.ts":{"squiggles":1,"offered":[],"applied":[]}}
+✔ no quick fix edits another file (server) (39491.069616ms)
+# fallback fixes: {"member.ts":{"squiggles":1,"offered":[],"applied":[]},"method.ts":{"squiggles":1,"offered":[],"applied":[]},"unexported.ts":{"squiggles":1,"offered":[],"applied":[]},"excess.ts":{"squiggles":1,"offered":[],"applied":[]}}
+✔ no quick fix edits another file (fallback) (39300.644004ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 179312.711413

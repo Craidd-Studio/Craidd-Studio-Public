@@ -1,0 +1,69 @@
+# servers while parked: 2
+# shown window: {"text":"File Edit View Project Run Help 🔨 2 Add configuration… ▶ 2 ⏹ 🐛 2 White · idle Viewing: workspace-2: CS2 2 windows · 0 hidden ▾ SOLUTION EXPLORER lab TY Plain (root) src tsconfig.json FILE DISCOVERY on disk cui-v-v39st6 src lab.cln Plain.craidd tsconfig.json main.ts × cui-v-v39st6 › src › main.ts 123 import { addNumbers } from \"./util\";export const total: number = addNumbers(1, 2); Output Problem","uri":"file:///tmp/cui-v-v39st6/src/main.ts"}
+# after show: {"uri":"file:///tmp/cui-v-v39st6/src/main.ts","chip":"typescript","squiggles":0}
+# outside change to util.ts after show: {"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Argument of type 'number' is not assignable to parameter of type 'string'. | Plain · main.ts:2:44 · 2345"}
+# servers after show: 2
+✔ park, show again with no change on disk (21026.403264ms)
+# shown window: {"text":"File Edit View Project Run Help 🔨 2 Add configuration… ▶ 2 ⏹ 🐛 2 White · idle Viewing: workspace-2: CS2 2 windows · 0 hidden ▾ SOLUTION EXPLORER lab TY Plain (root) src tsconfig.json FILE DISCOVERY on disk cui-v-DfGFKY src lab.cln Plain.craidd tsconfig.json main.ts × cui-v-DfGFKY › src › main.ts 123456 // one// two// threeimport { addNumbers } from \"./util\";export const total: string = addNumber","uri":"file:///tmp/cui-v-DfGFKY/src/main.ts"}
+# after show: {"editorShows":["// one","// two","// three","import { addNumbers } from \"./util\";","export const total: string = addNumbers(1, 2);",""],"squiggles":0,"rows":"Output | Problems | Terminal | No problems from the last build or the language server.","hoverOnTotal":"NO HOVER (Timed out: hover. Last: {\"done\":false,\"value\":\"\"})"}
+# after typing a correct line 6: {"editorShows":["// one","// two","// three","import { addNumbers } from \"./util\";","export const total: string = addNumbers(1, 2);","export const more = addNumbers(3, 4);"],"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 4 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | ',' expected. | Plain · main.ts:3:33 · 1005 | ● | LIVE · TS | ';' expected. | Plain · main.ts:3:37 · 1005 | ● | LIVE · TS | Expected 2 arguments, but got 0. | Plain · main.ts:3:21 · 2554 | ● | LIVE · TS | Left side of comma operator is unused and has no side effects. | Plain · main.ts:3:33 · 2695","hover":"NO HOVER (Timed out: hover. Last: {\"done\":false,\"value\":\"\"})"}
+✖ a file changed on disk while its window is parked: the shown window matches the disk (40498.570475ms)
+# shown window: {"text":"File Edit View Project Run Help 🔨 2 Add configuration… ▶ 2 ⏹ 🐛 2 White · idle Viewing: workspace-2: CS2 2 windows · 0 hidden ▾ SOLUTION EXPLORER lab TY Plain (root) src tsconfig.json FILE DISCOVERY on disk cui-v-0pr8Ng src lab.cln Plain.craidd tsconfig.json main.ts × util.ts × cui-v-0pr8Ng › src › main.ts 123 import { addNumbers } from \"./util\";export const total: number = addNumbers(1, 2); Outp","uri":"file:///tmp/cui-v-0pr8Ng/src/main.ts"}
+# window that was parked: {"squiggles":0,"rows":"Output | Problems | Terminal | No problems from the last build or the language server."}
+# window that stayed: {"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Argument of type 'number' is not assignable to parameter of type 'string'. | Plain · main.ts:2:44 · 2345"}
+✖ a tab open before parking, not reactivated, then changed on disk: other files see the new text (28422.73596ms)
+# chip title after restart: /tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)
+Root: /tmp/cui-v-I7rGze
+File watching: Craidd watches 2 folders
+✔ one window: crash, then Restart at once; outside changes are still noticed (10754.390121ms)
+# chip title after restart: /tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)
+Root: /tmp/cui-v-HfexaA
+File watching: Craidd watches 2 folders
+✔ one window: crash, then Restart after the watcher had time to retire; outside changes are still noticed (17598.915844ms)
+# other window's chip while window 2 is crashed: typescript
+✔ two windows: one server crashes and restarts; both still notice outside changes; closing the other leaves it watching (17133.557756ms)
+✔ park, close the parked window: its server ends; the other keeps watching (14837.055752ms)
+# shown window: {"text":"File Edit View Project Run Help 🔨 2 Add configuration… ▶ 2 ⏹ 🐛 2 White · idle Viewing: workspace-2: CS2 2 windows · 0 hidden ▾ SOLUTION EXPLORER lab TY Plain (root) src tsconfig.json FILE DISCOVERY on disk cui-v-VfyC8X src lab.cln Plain.craidd tsconfig.json main.ts × cui-v-VfyC8X › src › main.ts 123 import { addNumbers } from \"./util\";export const total: number = addNumbers(1, 2); Output Problem","uri":"file:///tmp/cui-v-VfyC8X/src/main.ts"}
+✔ park, change a file that was never opened, show: the change is known (19558.256563ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 6
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 169874.734324
+
+✖ failing tests:
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/linked.test.mjs:47:1
+✖ a file changed on disk while its window is parked: the shown window matches the disk (40498.570475ms)
+  AssertionError [ERR_ASSERTION]: the type error that is on disk and on screen is reported
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/linked.test.mjs:67:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'Output | Problems | Terminal | No problems from the last build or the language server.',
+    expected: /2322/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/linked.test.mjs:70:1
+✖ a tab open before parking, not reactivated, then changed on disk: other files see the new text (28422.73596ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /2345/. Input:
+  
+  'Output | Problems | Terminal | No problems from the last build or the language server.'
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/linked.test.mjs:86:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Output | Problems | Terminal | No problems from the last build or the language server.',
+    expected: /2345/,
+    operator: 'match',
+    diff: 'simple'
+  }

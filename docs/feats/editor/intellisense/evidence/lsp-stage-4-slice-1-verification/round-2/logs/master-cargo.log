@@ -1,0 +1,29 @@
+# cargo inside: {"chip":{"text":"rust-analyzer: indexing","title":"/usr/bin/rust-analyzer (rust-analyzer 2026-12-21 (93f48034d8 2026-12-20))\nRoot: /tmp/cui-v-TsytK0/rs\nFile watching: server-side\nCargo workspace discovery failed; using the project folder (cargo metadata output is not JSON: expected value at line 1 column 1)\nWorking: Fetching"},"ran":["/tmp/cui-v-TsytK0/tools/bin/cargo --version | cwd /tmp/claude-1000/s/450038227313/scratchpad/build2 | parent /tmp/claude-1000/s/450038227313/scratchpad/master/src-tauri/target/debug/craidd-studio ","/tmp/cui-v-TsytK0/tools/bin/rustc --version | cwd /tmp/claude-1000/s/450038227313/scratchpad/build2 | parent /tmp/claude-1000/s/450038227313/scratchpad/master/src-tauri/target/debug/craidd-studio ","/tmp/cui-v-TsytK0/tools/bin/cargo metadata --no-deps --format-version 1 | cwd /tmp/cui-v-TsytK0/rs | parent /tmp/claude-1000/s/450038227313/scratchpad/master/src-tauri/target/debug/craidd-studio ","/tmp/cui-v-TsytK0/tools/bin/rustc --print sysroot | cwd /tmp/cui-v-TsytK0/rs | parent /usr/bin/rust-analyzer"]}
+✖ Rust: a cargo and rustc inside the solution, on PATH, when a file is opened (19353.965294ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19393.233361
+
+✖ failing tests:
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/recheck-trust.test.mjs:167:1
+✖ Rust: a cargo and rustc inside the solution, on PATH, when a file is opened (19353.965294ms)
+  AssertionError [ERR_ASSERTION]: a program inside the solution was run
+  
+  4 !== 0
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/recheck-trust.test.mjs:178:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 4,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

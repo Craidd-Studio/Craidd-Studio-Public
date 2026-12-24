@@ -1,0 +1,60 @@
+# file: {"file":"src/App.tsx","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/main.tsx","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/monacoSetup.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/lib/lsp/bridge.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/lib/lsp/completion.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/lib/lsp/monacoTypescript.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/lib/languages.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/lib/shortcuts.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/store/solutionStore.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/store/buildStore.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/store/lspStore.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/store/linkedWindowsStore.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/components/panels/TerminalPanel.tsx","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/components/layout/StatusBar.tsx","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/components/sidebar/solution/SolutionExplorer.tsx","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/components/dialogs/NewProjectDialog.tsx","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/components/preferences/PreferencesDialog.tsx","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/types/project.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"src/vite-env.d.ts","chip":"language server unavailable · limited to open files","squiggles":1}
+# file: {"file":"vite.config.ts","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"tests/lspTypescript.test.mjs","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"tests/ui/lib/harness.mjs","chip":"language server unavailable · limited to open files","squiggles":0}
+# file: {"file":"tests/ui/project-wizard.tsx","chip":"language server unavailable · limited to open files","squiggles":0}
+# problems after all files: Output | Problems | Terminal | No problems from the last build or the language server.
+✖ Craidd's own source shows no false errors (163549.01596ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 163590.29662
+
+✖ failing tests:
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/craidd-source.test.mjs:13:1
+✖ Craidd's own source shows no false errors (163549.01596ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   {
+  +     chip: 'language server unavailable · limited to open files',
+  +     file: 'src/vite-env.d.ts',
+  +     squiggles: 1
+  +   }
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/craidd-source.test.mjs:28:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ { file: 'src/vite-env.d.ts', chip: 'language server unavailable · limited to open files', squiggles: 1 } ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

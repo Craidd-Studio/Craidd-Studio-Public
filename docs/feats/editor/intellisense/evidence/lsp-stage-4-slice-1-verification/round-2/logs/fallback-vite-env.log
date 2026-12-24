@@ -1,0 +1,16 @@
+# marker: Timed out: hover. Last: {"done":false,"value":""}
+# text: /// <reference types="vite/client" />
+
+// Shipped and exported by Monaco without types; used by lib/lsp/monacoTypescript.ts.
+declare module "monaco-editor/languages/features/typescript/tsMode";
+
+# chip: language server unavailable · limited to open files
+✔ fallback on src/vite-env.d.ts (17403.482801ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17442.227291

@@ -1,0 +1,29 @@
+# wizard: {"destination":"/tmp/cui-v-wiz-o0NgYb/wizapp","files":[".gitignore","README.md","index.html","package.json","src-tauri/Cargo.toml","src-tauri/build.rs","src-tauri/capabilities/default.json","src-tauri/icons/icon.png","src-tauri/src-tauri.craidd","src-tauri/src/lib.rs","src-tauri/src/main.rs","src-tauri/tauri.conf.json","src/main.tsx","src/style.css","src/vite-env.d.ts","tsconfig.json","wizapp.cln","wizapp.craidd"]}
+# before install: {"chip":{"text":"typescript · provisional ⚠","title":"Diagnostics are provisional. Missing node_modules: the project's packages are not installed, so their imports show as errors. To fix: Run npm install; the results then correct themselves.\n/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)\nRoot: /tmp/cui-v-wiz-o0NgYb/wizapp\nFile watching: Craidd watches 6 folders\nEditor: TypeScript 7.1.2. This project asks for ~5.8.3, which is not installed."},"squiggles":6,"rows":"Output | Problems | Terminal | ⚠ typescript: diagnostics are provisional — missing node_modules | the project's packages are not installed, so their imports show as errors. | To fix: Run npm install; the results then correct themselves. | ↻ Restart typescript | Build (last build): 0 errors, 0 warnings · Language server (live): 17 errors, 0 warnings (17 provisional) · the same error can appear once per source | ● | LIVE · TS · PROVISIONAL | Cannot find module 'react' or its corresponding type declarations. | wizapp · main.tsx:1:28 · 2307 | ● | LIVE · TS · PROVISIONAL | Cannot find module 'react-dom/client' or its corresponding type declarations. | wizapp · main.tsx:2:28 · 2307 | ● | LIVE · TS"}
+# install: copied packages (offline install failed: npm error code ENOTCACHED npm error request to https://registry.npmjs.org/@tauri-apps%2fapi failed: cache mode is 'only-if-cached' but no cached response is available. npm error A complete log of this run can be found in: ~/.npm/_logs/2026-12-23T23_25_11_458Z-debug-0.log)
+# after install: {"chip":{"text":"typescript","title":"/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)\nRoot: /tmp/cui-v-wiz-o0NgYb/wizapp\nFile watching: Craidd watches 6 folders\nEditor: TypeScript 7.1.2. This project builds with 6.0.3."},"squiggles":0,"rows":"Output | Problems | Terminal | No problems from the last build or the language server."}
+# hover useState: (alias) function React.useState<string>(initialState: string | (() => string)): [string, React.Dispatch<React.SetStateAction<string>>]
+
+Returns a stateful value, and a function to update it.
+
+@version — 16.8.0
+
+@see — https://react.dev/reference/react/useState
+# signature: 1/2
+useState(initialState: string | (() => string)): [ string, React.Dispatch<React.SetStateAction<string>> ]
+
+Returns a stateful value, and a function to update it.
+# completion on message.: ["Symbol, Variable","charAt, Method","charCodeAt, Method","codePointAt, Method","concat, Method","endsWith, Method"]
+# definition of useState: index.d.ts /tmp/cui-v-wiz-o0NgYb/wizapp/node_modules/@types/react Definitions (2) index.d.ts:1697:15 index.d.ts:1705:15
+# definition of invoke: file:///tmp/cui-v-wiz-o0NgYb/wizapp/node_modules/@tauri-apps/api/core.d.ts
+# rust file: {"text":"rust-analyzer: indexing","title":"/usr/bin/rust-analyzer (rust-analyzer 2026-12-21 (93f48034d8 2026-12-20))\nRoot: /tmp/cui-v-wiz-o0NgYb/wizapp/src-tauri\nFile watching: server-side\nWorking: Fetching"}
+# servers: [[{"pid":1623930,"exe":"/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc","cwd":"/tmp/cui-v-wiz-o0NgYb/wizapp"}],1]
+✔ a wizard Tauri project: all five features, npm install noticed, rust-analyzer beside it (28962.624283ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29007.951231
