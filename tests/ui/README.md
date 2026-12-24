@@ -123,7 +123,7 @@ both files. One test makes release builds, which takes a minute the first time.
 `CRAIDD_TEST_TAURI_RELEASE` may name the app's release build, to check that it
 opens nothing when started by itself. `CRAIDD_TEST_TAURI_ROUNDS` sets how often the
 tests of two paused windows repeat (3 unless set). It needs `lldb-dap`, WebKitGTK,
-`ss` and an X11 display.
+CMake with a C++ compiler, `ss` and an X11 display.
 `node --test tests/tauriDebugAdapter.test.mjs` tests the adapter with stand-ins
 and needs none of them.
 

@@ -373,6 +373,8 @@ test("WebKit's garbage collection does not stop Rust in 45 reloads, and a SIGUSR
     assert.equal(existsSync(join(ide.flags, "reload")), false, `the app took reload ${round}`);
   }
   assert.ok(collectors(pid) > 0, "there was garbage collection");
+  assert.match(readFileSync(`/proc/${pid}/environ`, "utf8"), /JSC_SIGNAL_FOR_GC=63/);
+  assert.doesNotMatch(await ide.output(), /invalid option/); // WebKit's complaint about that setting.
   process.kill(pid, "SIGUSR1"); // Started by this test.
   await signalled(ide);
   await ide.app.screenshot("signal-named");

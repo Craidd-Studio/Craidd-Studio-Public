@@ -999,6 +999,16 @@ fn separate_collector_signal(language: &str, cwd: &Path, env: &mut BTreeMap<Stri
     env.entry(COLLECTOR_SIGNAL.into()).or_insert_with(|| (libc::SIGRTMAX() - 1).to_string());
 }
 
+/// WebKit obeys that setting, but another part of it takes every `JSC_` variable for an option and
+/// prints an error. The line would look like a fault in the user's program.
+fn without_collector_complaint(text: &str) -> Option<String> {
+    let complaint = |line: &str| line.trim_end().strip_prefix("ERROR: invalid option: ")
+        .and_then(|option| option.strip_prefix(COLLECTOR_SIGNAL)).is_some_and(|rest| rest.starts_with('='));
+    if !text.contains(COLLECTOR_SIGNAL) { return Some(text.into()); }
+    let kept: String = text.split_inclusive('\n').filter(|line| !complaint(line)).collect();
+    (!kept.is_empty()).then_some(kept)
+}
+
 fn window_switched_off(env: &BTreeMap<String, String>) -> bool {
     env.get(WINDOW_SWITCH).cloned().or_else(|| std::env::var(WINDOW_SWITCH).ok()).is_some_and(|value| value == "0")
 }
@@ -1809,8 +1819,9 @@ fn start_prepared(
                         super::native_debug::module(&app_reader, &label_reader, pgid, &message["body"]);
                     },
                     "output" => {
-                        if !native_receipt_output(&message["body"]) {
-                            emit(&app_reader, &label_reader, json!({"status":"output", "text":message["body"]["output"]}));
+                        let text = message["body"]["output"].as_str().map_or(Some(Value::Null), |text| without_collector_complaint(text).map(Value::from));
+                        if let Some(text) = text.filter(|_| !native_receipt_output(&message["body"])) {
+                            emit(&app_reader, &label_reader, json!({"status":"output", "text":text}));
                         }
                     }
                     "exited" => {
@@ -3284,6 +3295,15 @@ mod tests {
         assert_eq!(given("rust", &plain, None), None);
         assert_eq!(given("cpp", &tauri, None), None);
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn webkits_complaint_about_the_collectors_signal_is_left_out() {
+        assert_eq!(without_collector_complaint("ERROR: invalid option: JSC_SIGNAL_FOR_GC=63\r\n"), None);
+        assert_eq!(without_collector_complaint("one\nERROR: invalid option: JSC_SIGNAL_FOR_GC=63\ntwo").as_deref(), Some("one\ntwo"));
+        for kept in ["", "ERROR: invalid option: JSC_other=1\n", "my JSC_SIGNAL_FOR_GC=63\n"] {
+            assert_eq!(without_collector_complaint(kept).as_deref(), Some(kept));
+        }
     }
 
     #[test]

@@ -121,7 +121,7 @@ was tried in the IDE with Rust and with a C++ program built by CMake.
 
 | Check | Result |
 | --- | --- |
-| Rust test suite | 423 pass and 1 fails. The failure needs `netcoredbg`, which this machine does not have |
+| Rust test suite | 424 pass and 1 fails. The failure needs `netcoredbg`, which this machine does not have |
 | Real `lldb-dap` tests for Rust and C++ | 9 of 9 pass |
 | JavaScript tests outside the IDE | 395 of 395 pass |
 | Step 1's Node tests in the IDE | 9 of 9 pass, including a new one for a command that names a Node |
@@ -209,6 +209,52 @@ paused, and what further presses of Continue do.
 
 If you choose a running window while Rust is paused, Continue now says that Rust
 is what is paused, and names the thread to choose.
+
+## Rust stopped on `SIGUSR1` after many reloads
+
+The [last recheck](evidence/2026-12-24-final/README.md) found that Rust stopped with
+"exception" after 16 or 17 reloads. LLDB called it `signal SIGUSR1`.
+
+**Who sends it.** The app itself: WebKit's JavaScript garbage collector. It runs in
+the Rust process too, for the answers that pages give to Rust, and holds the other
+threads still with a signal while it looks through memory.
+[The recording](evidence/2026-12-24-sigusr1/plain-lldb-sender.log) shows one of its
+`HeapHelper` threads, inside WebKit's library, sending signal 10 to the main
+thread. The first collection comes when enough has piled up, so it took many reloads.
+
+**It is not new.** The recording is of LLDB by itself, with neither Craidd nor the window's
+debugger. It stopped 408 times on a busy page. Debugging the Rust of a Tauri
+app could stop there before the window was debugged as well.
+
+**The fix.** WebKit lets the signal be chosen, with `JSC_SIGNAL_FOR_GC`. Debug on a
+Tauri project now sets it to 63, a real-time signal that LLDB passes on without
+stopping. LLDB's own signal settings are untouched, so a `SIGUSR1` meant for your
+app still stops it. If you set the variable yourself, your choice is kept. Other
+Rust programs and all C++ programs are started as before.
+
+A stop on a signal now also says which one it was, for all Rust and C++ programs:
+"exception · signal SIGUSR1" ([picture](evidence/2026-12-24-sigusr1/signal-named.png)).
+
+| Check, in the IDE | Before | After |
+| --- | --- | --- |
+| 45 reloads while the collector runs often | Stopped at the first | No stop, and the app took every reload |
+| Two paused windows, one reloads | Stopped at round 29 | 45 of 45 rounds |
+| `SIGUSR1` sent to the Tauri app | | Stops, is named, and reaches the app on Continue |
+| `SIGUSR1` sent to a plain Rust and a plain C++ program | Stopped, without a name | Stops, is named, and reaches the program on Continue |
+
+WebKit follows the setting, but another part of it prints "invalid option:
+JSC_SIGNAL_FOR_GC=63" as each page process starts. Craidd leaves that one line out
+of the output.
+
+What remains:
+
+- Attach can't change a running app, so attaching to a Tauri app can still stop on
+  the collector's signal.
+- While debugging, WebKit no longer takes `SIGUSR1` for itself. In a normal Run it does,
+  so an app that handles `SIGUSR1` itself may behave differently there.
+- Programs that the app starts inherit the variable. Only WebKit reads it.
+- C++ or Rust programs that use WebKitGTK without Tauri can still stop. Set
+  `JSC_SIGNAL_FOR_GC=63` in their build profile's environment.
 
 ## Limits
 

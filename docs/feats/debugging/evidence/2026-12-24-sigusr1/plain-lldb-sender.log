@@ -1,0 +1,42 @@
+# A plain LLDB run of the app, without Craidd and without the inspector, on a page that sends many messages.
+# A breakpoint on pthread_kill for signal 10, then the first stop on the signal.
+launch success 936935
+CALL pthread_kill(signal 10) by thread 937114 HeapHelper app pid 936935
+     libc.so.6 pthread_kill
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_15c7fe0
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_158ea80
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_15d2030
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_15d70b0
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_1562ef0
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_2422400
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_24223b0
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_23ece90
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_25192e0
+     libc.so.6 ___lldb_unnamed_symbol_97e80
+     libc.so.6 ___lldb_unnamed_symbol_120c65
+SIGNAL 10 at reload 0 to tid 936935 app-reload app pid 936935
+(__lldb_siginfo_t) __lldb_siginfo = {
+  si_signo = 10
+  si_errno = 0
+  si_code = -6
+  __pad0 = 0
+...
+-- 941568 app-reload signal SIGUSR1
+     libc.so.6 ___lldb_unnamed_symbol_a0a90
+     libc.so.6 ___lldb_unnamed_symbol_94d70
+     libc.so.6 pthread_cond_wait
+     libjavascriptcoregtk-4.1.so.0 WTF::ThreadCondition::timedWait(WTF::Mutex&, WTF::WallTime)
+     libjavascriptcoregtk-4.1.so.0 WTF::ParkingLot::parkConditionallyImpl(void const*, WTF::ScopedLambda<bool ()> const&, WTF::ScopedLambda<void ()> const&, WTF::TimeWithDynamicClo
+     libjavascriptcoregtk-4.1.so.0 JSC::Heap::acquireAccessSlow()
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_1aeb820
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_1b8f620
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_25139c0
+     libjavascriptcoregtk-4.1.so.0 ___lldb_unnamed_symbol_25105e0
+     libglib-2.0.so.0 ___lldb_unnamed_symbol_615b0
+     libglib-2.0.so.0 ___lldb_unnamed_symbol_6a850
+     libglib-2.0.so.0 g_main_context_iteration
+     libgtk-3.so.0 gtk_main_iteration_do
+-- 941599 [pango] fontcon 
+     libc.so.6 syscall
+...
+ended after 30 reloads, SIGUSR1 stops: 408
