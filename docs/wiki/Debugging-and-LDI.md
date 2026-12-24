@@ -52,7 +52,9 @@ window. Web pages can't. Don't debug on a computer you share with people or
 software you do not trust. The port closes when the session ends, however it
 ends, because the app ends with it. A normal Run opens none. Neither does
 debugging a program that Cargo built without debug assertions, as `--release`
-does: then only Rust is debugged. To debug Rust alone and open no port, set
+does: then only Rust is debugged. Craidd goes by what Cargo reports, and Cargo
+does not report assertions turned off through `RUSTFLAGS`, so such a build still
+opens the port. To debug Rust alone and open no port, set
 `CRAIDD_DEBUG_WINDOW=0` in the build profile's environment.
 
 ## Threads

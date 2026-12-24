@@ -3,6 +3,8 @@
 **Status:** Built and tested on the Arch host on 24 December 2026. Awaiting lead review.
 An [independent check](verification-typescript-debugging.md) found two cases where the
 port stayed or came open. Both are fixed: see [what it changed](#after-the-independent-check).
+A [recheck](evidence/2026-12-24-recheck/README.md) confirmed that and found a paused window
+left behind. That is fixed too: see [after the recheck](#after-the-recheck).
 
 CJB job `8a634b6d-1c32-49c3-95ce-1f1f76d04a43`. Design:
 [TypeScript debugging](design-typescript-debugging.md), option B. Step 1:
@@ -42,6 +44,8 @@ pretend `lldb-dap` and a pretend inspector (`tests/tauriDebugAdapter.test.mjs`).
 | Uncaught error in the window | Direct | Pass: stops on the line |
 | Stop ends the app, while paused and while running | IDE | Pass |
 | An app with two windows: each is a thread of its own, steps by itself, and Rust can stop between | Direct | Pass |
+| Two windows are paused, and the viewed one reloads, closes or continues | IDE, stand-in | Pass, 25 times each: the other is shown and Continue works |
+| One paused window reloads or closes, by itself and with Rust paused too | IDE | Pass |
 | The app ends by itself | IDE | Pass: the session ends |
 | Two Craidd windows at once: Stop in one leaves the other stepping | IDE | Pass |
 | Node missing or too old | IDE (too old) | Pass: Rust is still debugged and the output gives the reason |
@@ -77,6 +81,7 @@ operator accepted this as D-6 in the design.
 | A normal Run (`npm run tauri dev`) | Opens nothing |
 | A release build started by itself | Opens nothing |
 | Debug of a build without debug assertions: the release profile, or `--release`, `-r` or `--profile release` in the command | Opens nothing. Rust is debugged and the output says why the window isn't |
+| The same through `RUSTFLAGS="-C debug-assertions=off"` | **Opens.** Cargo still reports debug assertions as on, and Craidd goes by Cargo's report |
 | Debug with `CRAIDD_DEBUG_WINDOW=0` | Opens nothing |
 
 **Remaining risk, larger than Node's.** WebKit's port has no password. While you
@@ -88,8 +93,9 @@ program that got in first and was then replaced by Craidd would not be reported.
 
 **Release builds and the variable.** Craidd sets `WEBKIT_INSPECTOR_HTTP_SERVER`
 only for a Debug of a program that Cargo reports it built with debug assertions,
-never for a Run. If someone sets
-it by hand, a release build opens the port as well. That is WebKit's behaviour,
+never for a Run. `RUSTFLAGS` can turn the assertions off without Cargo
+reporting it, and then the port opens. If someone sets the variable by hand, a
+release build opens the port as well. That is WebKit's behaviour,
 with or without Craidd.
 
 ## WebKitGTK versions
@@ -117,7 +123,7 @@ was tried in the IDE with Rust and with a C++ program built by CMake.
 | --- | --- |
 | Rust test suite | 423 pass and 1 fails. The failure needs `netcoredbg`, which this machine does not have |
 | Real `lldb-dap` tests for Rust and C++ | 9 of 9 pass |
-| JavaScript tests outside the IDE | 385 of 385 pass |
+| JavaScript tests outside the IDE | 389 of 389 pass |
 | Step 1's Node tests in the IDE | 9 of 9 pass, including a new one for a command that names a Node |
 
 C# debugging was not run here, for the same missing `netcoredbg`. No C# code changed.
@@ -148,6 +154,30 @@ language-server code changed.
 
 The tests for the first two failed on the code before the fix (`a890564`) and pass after it.
 
+## After the recheck
+
+With two windows paused, the one still paused could be left behind while the
+session said it was running. It happened when the *viewed* window reloaded or
+closed and the *other* window had stopped last.
+
+The [recorded messages](evidence/2026-12-24-typescript-tauri/left-behind-reload.log)
+([closing](evidence/2026-12-24-typescript-tauri/left-behind-close.log)) show why.
+Craidd takes the whole session for running when it hears that one window goes on,
+so the adapter has to announce the other window's stop again. It never did. It
+remembered only which window stopped last, not which one was viewed, and so took
+the other stop as still shown.
+
+Now the adapter forgets what was shown each time it says that a window goes on,
+and after a reload or close it announces the other window at once, without a
+delay. Continue on the window that had stopped first had the same fault, which
+the recheck did not report. It is fixed by the same change.
+
+The tests for reload, close and Continue failed before the fix, in the IDE and
+with the stand-in, and passed 25 times each in the IDE after it.
+
+If you choose a running window while Rust is paused, Continue now says that Rust
+is what is paused, and names the thread to choose.
+
 ## Limits
 
 - The Pause button pauses the side that stopped last, and Rust at first. To pause
@@ -157,7 +187,7 @@ The tests for the first two failed on the code before the fix (`a890564`) and pa
 - Pause takes effect when the window's own code next runs.
 - A breakpoint shows as set at once, even on a line with no code.
 - The window is debugged when its files come from Vite. In a build
-  without debug assertions only Rust is debugged, so that it never opens the port.
+  that Cargo reports as having no debug assertions only Rust is debugged, so that it never opens the port.
 - Web workers, frames from other sites, and `.vue` or `.svelte` files are not covered.
 - With a linked Native window (Live Driver Injection), only Rust is debugged.
 - Browsers remain deferred.
