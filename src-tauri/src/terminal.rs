@@ -311,6 +311,27 @@ pub async fn terminal_read(
     .await
     .map_err(err)?
 }
+/// Clipboard text for a paste the user asked for. WebKitGTK refuses clipboard
+/// reads from the page, so GTK reads it here. None means there was no text or
+/// the owner did not hand it over; GTK does not say which.
+#[tauri::command]
+pub async fn terminal_clipboard(window: Window) -> Result<Option<String>> {
+    let (tx, rx) = mpsc::channel();
+    // Asynchronous on the GTK thread: a slow clipboard owner must not freeze the IDE.
+    window
+        .run_on_main_thread(move || {
+            gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD).request_text(move |_, text| {
+                let _ = tx.send(text.map(str::to_owned));
+            });
+        })
+        .map_err(err)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        rx.recv_timeout(std::time::Duration::from_secs(5))
+            .map_err(|_| "The program that owns the copied text did not answer".into())
+    })
+    .await
+    .map_err(err)?
+}
 #[tauri::command]
 pub async fn terminal_control(
     window: Window,
