@@ -182,12 +182,15 @@ at `82f37f2`, the same code as `f85a30d`.
 | Rust library tests | `82f37f2` | 423 pass; the same one needs `netcoredbg` |
 | Desktop: Tauri debugging, Node debugging | `82f37f2` | 20 of 20, 9 of 9 |
 | Independent: two paused windows | `82f37f2` | 122 of 122 counted rounds |
+| After both later merges: Node tests, Rust library tests | `d30f2d3` | 397 of 397; 425 pass and the same one needs `netcoredbg` |
+| After both later merges: Tauri debugging, Node debugging | `d30f2d3` | 23 of 23, 9 of 9 |
+| Desktop: TypeScript, side view, Rust trust | `4512e03` | 31 pass and 2 skipped, 6 of 6, 5 of 5 |
 
 Known limits:
 
-- Rust can stop on the signal `SIGUSR1` after about 16 window reloads in one
-  session. Three independent runs ended early there. The sender is not known
-  (`05f6c684`).
+- Rust stopped on the signal `SIGUSR1` after many window reloads. WebKit's
+  garbage collector sent it. Fixed in `d30f2d3` (`05f6c684`); attaching to a
+  running Tauri app can still stop on it.
 - Once, on `6c277c6`, a window stayed paused after Continue. It did not return
   in later runs and is not explained.
 - If Craidd is killed outright, the project's development server keeps running
@@ -264,7 +267,6 @@ Updated 24 December. Blockers are the four in the [verdict](#verdict).
 | `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
 | `9f917374` | High | Retest in the VMs what the host could not settle |
 | `e3b32cd0` | High, decision | Whether to ask before a project's own build scripts run on opening |
-| `05f6c684` | Medium | Rust stops on `SIGUSR1` after many window reloads |
 | `45fcd8f5` | Medium | A Tauri project's development server keeps running if Craidd is killed |
 | `124c4c36`, `697ce4d7` | High | Release assets and checksums; pinned tools and a clean build machine. The version tool (`5f78f234`) is done |
 | `14ddabbd` | High | Choose and probe the C# language server |
