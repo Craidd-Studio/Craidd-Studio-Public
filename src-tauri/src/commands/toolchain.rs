@@ -191,12 +191,61 @@ fn typescript_missing(found: &[PathBuf], version: &dyn Fn(&Path) -> Result<Strin
 pub(crate) fn find_executable(name: &str) -> Option<PathBuf> { find_executables(name).into_iter().next() }
 
 /// Every program of that name, in the order they would be found.
-fn find_executables(name: &str) -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+fn find_executables(name: &str) -> Vec<PathBuf> { executables_in(name, &|key| std::env::var_os(key)) }
+
+fn executables_in(name: &str, var: &dyn Fn(&str) -> Option<std::ffi::OsString>) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = var("PATH")
         .map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
     // Desktop launches often do not inherit the interactive shell's PATH.
-    if let Some(home) = std::env::var_os("HOME") { dirs.push(PathBuf::from(home).join(".cargo/bin")); }
+    if let Some(home) = var("HOME") { dirs.push(PathBuf::from(home).join(".cargo/bin")); }
     dirs.into_iter().map(|dir| dir.join(name)).filter(|candidate| candidate.is_file()).collect()
+}
+
+/// What opening a Rust file may run: the cargo Craidd runs itself, and the
+/// environment that keeps rust-analyzer to tools outside every open solution.
+pub(crate) struct RustOpening { pub cargo: Result<PathBuf, String>, pub env: Vec<(String, String)> }
+
+/// `Err` when cargo or rustc is only inside an open solution, or in a
+/// `CARGO_HOME` there. A build the user
+/// starts does not come through here and keeps its tools.
+pub(crate) fn rust_for_opening() -> Result<RustOpening, String> {
+    rust_opening(&|role| resolve_tool("rust", role), &|key| std::env::var_os(key))
+}
+
+fn rust_opening(chosen: &dyn Fn(&str) -> Result<PathBuf, String>, var: &dyn Fn(&str) -> Option<std::ffi::OsString>) -> Result<RustOpening, String> {
+    use open_solutions::contains;
+    let cargo_home = var("CARGO_HOME").filter(|home| !home.is_empty()).map(PathBuf::from).or_else(|| Some(PathBuf::from(var("HOME")?).join(".cargo")));
+    if let Some(tool) = cargo_home.iter().flat_map(|home| ["cargo", "rustc"].map(|name| home.join("bin").join(name))).find(|tool| tool.is_file() && contains(tool)) {
+        return Err(open_solutions::explain_cargo_home(&tool));
+    }
+    let text = |value: std::ffi::OsString| value.to_string_lossy().into_owned();
+    let path = open_solutions::safe_path_for(var("PATH"), &["cargo", "rustc", "rustup", "rustdoc", "rustfmt"]);
+    let mut limited = path.is_some();
+    let mut env: Vec<(String, String)> = path.map(|path| ("PATH".into(), text(path))).into_iter().collect();
+    let mut use_tool = |name: &str, role: &str, variable: &str| -> Result<Result<PathBuf, String>, String> {
+        let chosen = chosen(role);
+        // rust-analyzer looks at the variable before PATH.
+        let mut seen: Vec<PathBuf> = var(variable).map(PathBuf::from).into_iter().collect();
+        seen.extend(executables_in(name, var));
+        let inside = chosen.iter().chain(&seen).find(|tool| contains(tool)).cloned();
+        let Some(inside) = inside else { return Ok(chosen) };
+        limited = true;
+        chosen.into_iter().chain(seen).find(|tool| tool.is_absolute() && tool.is_file() && !contains(tool)).map(Ok)
+            .ok_or_else(|| open_solutions::explain_tool(&inside, name))
+    };
+    let cargo = use_tool("cargo", "build", "CARGO")?;
+    let rustc = use_tool("rustc", "compiler", "RUSTC")?;
+    if limited {
+        // Named outright: a clean PATH alone does not stop an inherited variable.
+        for (variable, tool) in [("CARGO", &cargo), ("RUSTC", &rustc)] {
+            if let Ok(tool) = tool { env.push((variable.into(), tool.to_string_lossy().into_owned())); }
+        }
+    }
+    for wrapper in ["RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER"] {
+        // Cargo reads an empty wrapper as none.
+        if var(wrapper).is_some_and(|tool| Path::new(&tool).components().count() > 1 && contains(Path::new(&tool))) { env.push((wrapper.into(), String::new())); }
+    }
+    Ok(RustOpening { cargo, env })
 }
 
 // DotRush's Mono debugger is a framework-dependent .dll, not a PATH executable.
@@ -928,5 +977,54 @@ mod tests {
         assert_eq!(found[0].version, "DotRush 26.10.277 (.vscode)");
         assert!(found[0].path.ends_with("nromanov.dotrush-26.10.277/extension/bin/DebuggerMono/monodbg.dll"));
         fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn opening_a_rust_file_uses_only_tools_outside_every_open_solution() {
+        use std::os::unix::fs::symlink;
+        let base = std::env::temp_dir().join(format!("craidd-rust-opening-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (ws, own, good, links) = (base.join("ws"), base.join("ws/tools/bin"), base.join("good"), base.join("links"));
+        for dir in [&own, &good, &links] { fs::create_dir_all(dir).unwrap(); }
+        for tool in ["cargo", "rustc", "wrap"] { fs::write(own.join(tool), "").unwrap(); fs::write(good.join(tool), "").unwrap(); }
+        symlink(own.join("rustc"), links.join("rustc")).unwrap();
+        let path = |dirs: &[&Path]| std::env::join_paths(dirs).unwrap().into_string().unwrap();
+        let open = |chosen: &Path, vars: &[(&str, String)]| rust_opening(
+            &|role| Ok(chosen.join(if role == "build" { "cargo" } else { "rustc" })),
+            &|key| vars.iter().find(|(name, _)| *name == key).map(|(_, value)| value.into()));
+        let limited = |mut env: Vec<(String, String)>| { env.retain(|(name, _)| name != "PATH"); env };
+        let outside = vec![("CARGO".to_string(), good.join("cargo").display().to_string()), ("RUSTC".to_string(), good.join("rustc").display().to_string())];
+
+        // Nothing is open: whatever is first on PATH is an ordinary tool.
+        assert!(open(&own, &[("PATH", path(&[&own, &good]))]).unwrap().env.is_empty());
+        open_solutions::register("rust-opening-test", Some(&ws));
+        let clean = open(&good, &[("PATH", path(&[&good]))]).unwrap();
+        assert!(clean.env.is_empty(), "an ordinary setup is started as before");
+
+        let first = open(&own, &[("PATH", path(&[&own, &links, Path::new("tools/bin"), &good]))]).unwrap();
+        assert_eq!(first.cargo.unwrap(), good.join("cargo"));
+        assert_eq!(first.env[0], ("PATH".into(), path(&[&good])), "inside, linked to inside, and relative to the project are left out");
+        assert_eq!(limited(first.env), outside);
+        for (name, value) in [("CARGO", own.join("cargo")), ("RUSTC", own.join("rustc"))] {
+            assert_eq!(open(&good, &[("PATH", path(&[&good])), (name, value.display().to_string())]).unwrap().env, outside, "{name}");
+        }
+        // Nothing overrides this one, so the server is not started.
+        for vars in [[("CARGO_HOME", ws.join("tools"))], [("HOME", ws.join("home"))]] {
+            fs::create_dir_all(ws.join("home/.cargo/bin")).unwrap();
+            fs::write(ws.join("home/.cargo/bin/cargo"), "").unwrap();
+            let vars = vars.map(|(name, value)| (name, value.display().to_string()));
+            assert!(open(&good, &[&[("PATH", path(&[&good]))], &vars[..]].concat()).err().unwrap().contains("Keep CARGO_HOME outside"));
+        }
+        let wrapped = open(&good, &[("PATH", path(&[&good])), ("RUSTC_WRAPPER", own.join("wrap").display().to_string())]).unwrap();
+        assert_eq!(wrapped.env, vec![("RUSTC_WRAPPER".to_string(), String::new())]);
+        assert!(open(&good, &[("PATH", path(&[&good])), ("RUSTC_WRAPPER", "sccache".into())]).unwrap().env.is_empty());
+
+        let why = open(&own, &[("PATH", path(&[&own]))]).err().unwrap();
+        assert!(why.starts_with(&format!("{} is inside the open solution", own.join("cargo").display())), "{why}");
+        fs::remove_file(good.join("rustc")).unwrap();
+        assert!(open(&good, &[("PATH", path(&[&own, &good]))]).err().unwrap().contains("never runs a rustc"), "one of the two is not enough");
+        open_solutions::closed("rust-opening-test");
+        assert!(open(&own, &[("PATH", path(&[&own]))]).is_ok(), "allowed again once closed");
+        let _ = fs::remove_dir_all(&base);
     }
 }

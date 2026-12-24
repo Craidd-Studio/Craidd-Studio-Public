@@ -15,6 +15,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{json, Value};
 
+use crate::commands::toolchain::RustOpening;
 use super::adapter::{LanguageAdapter, ProjectRef, ResolveNote, ServerContext, ToolRef};
 
 /// ◇ Bound on one `cargo metadata --no-deps` run (V8 measured ~9 ms on small workspaces).
@@ -49,7 +50,8 @@ struct Flight { done: Mutex<Option<Root>>, ready: Condvar }
 
 pub(crate) struct RustAdapter {
     tool: Box<dyn Fn() -> Result<ToolRef, String> + Send + Sync>,
-    cargo: Box<dyn Fn() -> Result<PathBuf, String> + Send + Sync>,
+    /// What opening a file may run; `Err` when that is only inside an open solution.
+    opening: Box<dyn Fn() -> Result<RustOpening, String> + Send + Sync>,
     timeout: Duration,
     cache: Mutex<HashMap<PathBuf, Cached>>,
     flights: Mutex<HashMap<PathBuf, Arc<Flight>>>,
@@ -58,16 +60,22 @@ pub(crate) struct RustAdapter {
 
 impl RustAdapter {
     pub(crate) fn new() -> Self {
-        Self::with(
+        Self::opening_with(
             || crate::commands::toolchain::resolve_tool_entry("rust", "language_server")
                 .map(|tool| ToolRef { path: PathBuf::from(tool.path), version: tool.version }),
-            || crate::commands::toolchain::resolve_tool("rust", "build"),
+            crate::commands::toolchain::rust_for_opening,
             METADATA_TIMEOUT)
     }
 
+    #[cfg(test)]
     pub(crate) fn with(tool: impl Fn() -> Result<ToolRef, String> + Send + Sync + 'static,
         cargo: impl Fn() -> Result<PathBuf, String> + Send + Sync + 'static, timeout: Duration) -> Self {
-        Self { tool: Box::new(tool), cargo: Box::new(cargo), timeout, cache: Mutex::default(), flights: Mutex::default(), runs: AtomicUsize::new(0) }
+        Self::opening_with(tool, move || Ok(RustOpening { cargo: cargo(), env: vec![] }), timeout)
+    }
+
+    fn opening_with(tool: impl Fn() -> Result<ToolRef, String> + Send + Sync + 'static,
+        opening: impl Fn() -> Result<RustOpening, String> + Send + Sync + 'static, timeout: Duration) -> Self {
+        Self { tool: Box::new(tool), opening: Box::new(opening), timeout, cache: Mutex::default(), flights: Mutex::default(), runs: AtomicUsize::new(0) }
     }
 
     /// A user restart retries discovery even if the manifest is unchanged.
@@ -82,7 +90,10 @@ impl RustAdapter {
     /// cached too; concurrent callers for one folder share one subprocess.
     pub(crate) fn workspace_root(&self, folder: &Path) -> Result<PathBuf, String> { self.workspace(folder).map(|w| w.root) }
 
-    pub(crate) fn workspace(&self, folder: &Path) -> Root {
+    /// A refused cargo is not cached: closing the other solution allows it again.
+    pub(crate) fn workspace(&self, folder: &Path) -> Root { let opening = (self.opening)()?; self.workspace_with(folder, &opening) }
+
+    fn workspace_with(&self, folder: &Path, opening: &RustOpening) -> Root {
         let key = folder.canonicalize().unwrap_or_else(|_| folder.to_path_buf());
         if let Some(cached) = self.cache.lock().unwrap_or_else(|p| p.into_inner()).get(&key) {
             if cached.stamps.iter().all(|(path, old)| stamp(path) == *old) { return cached.root.clone(); }
@@ -101,7 +112,7 @@ impl RustAdapter {
         }
         let manifest = key.join("Cargo.toml");
         let before = stamp(&manifest);
-        let root = (self.cargo)().and_then(|cargo| { self.runs.fetch_add(1, Ordering::AcqRel); run_metadata(&cargo, &key, self.timeout) });
+        let root = opening.cargo.clone().and_then(|cargo| { self.runs.fetch_add(1, Ordering::AcqRel); run_metadata(&cargo, &opening.env, &key, self.timeout) });
         let mut stamps = vec![(manifest, before)];
         if let Ok(found) = &root {
             let workspace = found.root.join("Cargo.toml");
@@ -117,9 +128,10 @@ impl RustAdapter {
 
 /// Supervised like every IDE-owned child: registered before it can run,
 /// bounded in time and output, never on the UI thread.
-fn run_metadata(cargo: &Path, folder: &Path, timeout: Duration) -> Root {
+fn run_metadata(cargo: &Path, env: &[(String, String)], folder: &Path, timeout: Duration) -> Root {
     let mut command = Command::new(cargo);
     command.args(["metadata", "--no-deps", "--format-version", "1"]).current_dir(folder)
+        .envs(env.iter().cloned())
         .env("CARGO_TERM_COLOR", "never").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     unsafe { command.pre_exec(|| { if libc::setsid() == -1 { return Err(std::io::Error::last_os_error()); } Ok(()) }); }
     let mut child = crate::process_supervisor::spawn(&mut command).map_err(|e| format!("could not run cargo metadata: {e}"))?;
@@ -175,12 +187,13 @@ impl LanguageAdapter for RustAdapter {
 
     fn resolve(&self, project: &ProjectRef) -> Result<ServerContext, ResolveNote> {
         let implementation = (self.tool)().map_err(ResolveNote)?;
-        let (root, manifests, notes) = match self.workspace(&project.folder) {
+        let opening = (self.opening)().map_err(ResolveNote)?;
+        let (root, manifests, notes) = match self.workspace_with(&project.folder, &opening) {
             Ok(found) => (found.root, Some(found.manifests), vec![]),
             Err(error) => (project.folder.clone(), None, vec![format!("Cargo workspace discovery failed; using the project folder ({error})")]),
         };
         Ok(ServerContext { implementation, args: vec![], root, projects: vec![project.clone()],
-            init_options: default_init_options(), settings: None, env: vec![], lsp_language_id: "rust", section: "rust-analyzer",
+            init_options: default_init_options(), settings: None, env: opening.env, lsp_language_id: "rust", section: "rust-analyzer",
             // Decision 17: silent workspace-load and proc-macro failures are reported this way.
             experimental: serde_json::json!({ "serverStatusNotification": true }),
             // V27: health stays `error` after a fixed manifest until the workspace reloads.

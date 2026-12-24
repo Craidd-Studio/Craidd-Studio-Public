@@ -87,7 +87,7 @@ export async function launch(scenario, { port = 0, environment = {}, driverTimeo
     XDG_CACHE_HOME: join(home, ".cache"),
     XDG_DATA_HOME: join(home, ".local/share"),
     CRAIDD_PROFILE_NAMESPACE: environment.CRAIDD_PROFILE_NAMESPACE ?? `ui-${randomUUID()}`,
-    CARGO_HOME: process.env.CARGO_HOME ?? join(homedir(), ".cargo"),
+    CARGO_HOME: environment.CARGO_HOME ?? process.env.CARGO_HOME ?? join(homedir(), ".cargo"),
     RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(homedir(), ".rustup"),
     CRAIDD_TRACE_TITLES: "1",
   };

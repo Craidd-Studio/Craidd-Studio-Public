@@ -64,6 +64,19 @@ pub(crate) fn explain(program: &Path, language: &str) -> String {
         program.display())
 }
 
+/// The same for a build tool that opening a file would have run.
+pub(crate) fn explain_tool(program: &Path, tool: &str) -> String {
+    format!("{} is inside the open solution. Opening a file never runs a {tool} that a project supplies. Install {tool} outside it, or choose one in File → Preferences → Toolchain.",
+        program.display())
+}
+
+/// rust-analyzer takes a tool in `CARGO_HOME/bin` before any it is given, so
+/// it cannot be pointed at another one.
+pub(crate) fn explain_cargo_home(program: &Path) -> String {
+    format!("{} is inside the open solution. Opening a file never runs a tool that a project supplies, and rust-analyzer always prefers the ones in CARGO_HOME. Keep CARGO_HOME outside the folder you open.",
+        program.display())
+}
+
 pub(crate) fn contains(program: &Path) -> bool { roots().iter().any(|root| leads_inside(program, root)) }
 
 /// Why this language server may not be run, if it is inside any open solution.
@@ -72,11 +85,15 @@ pub(crate) fn refusal(program: &Path, language: &str) -> Option<String> { contai
 /// `PATH` for a version check: a script such as npm's `tsc` finds its
 /// interpreter there, and that must not come from an open solution either.
 /// `None` when nothing has to be left out.
-pub(crate) fn safe_path(path: Option<OsString>) -> Option<OsString> {
+pub(crate) fn safe_path(path: Option<OsString>) -> Option<OsString> { safe_path_for(path, &[]) }
+
+/// The same for a process that also runs `tools` by name. A relative entry
+/// means the folder the process runs in, which is the project's.
+pub(crate) fn safe_path_for(path: Option<OsString>, tools: &[&str]) -> Option<OsString> {
     let (path, roots) = (path?, roots());
     let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
-    let safe: Vec<&PathBuf> = dirs.iter().filter(|dir| !roots.iter().any(|root| leads_inside(dir, root)
-        || ["node", "sh", "bash"].iter().any(|name| dir.join(name).is_file() && leads_inside(&dir.join(name), root)))).collect();
+    let safe: Vec<&PathBuf> = dirs.iter().filter(|dir| (dir.is_absolute() || roots.is_empty()) && !roots.iter().any(|root| leads_inside(dir, root)
+        || ["node", "sh", "bash"].iter().chain(tools).any(|name| dir.join(name).is_file() && leads_inside(&dir.join(name), root)))).collect();
     if safe.len() == dirs.len() { return None; }
     std::env::join_paths(safe).ok()
 }
