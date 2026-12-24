@@ -23,8 +23,8 @@ The false "Save failed" on VirtualBox shared folders is
 [fixed](#fixed-after-this-report) and passes on a real share in Linux Mint.
 
 The TypeScript blocker of 23 December is closed: see
-[since this report](#since-this-report). TypeScript debugging is approved for
-January and still being built (`8a634b6d`).
+[since this report](#since-this-report). Debugging Node programs and a
+Tauri app's window is also in local `master`, and passed its independent test.
 
 The three-language Alpha goal also needs C#, where no server has been chosen
 (`14ddabbd`). The roadmap gate accepts C++ in its place.
@@ -159,9 +159,38 @@ Merged into local `master` on 24 December 2026, each after lead review:
 | Desktop: metric import, metric UX, metric defects | `2f9cebd` | Pass. Metric UX fails on an X11 private desktop at a narrow width and passes on Wayland; the cause is not known |
 | Linux Mint: terminal, installed `.deb`, saving on a share, TypeScript | `2f9cebd` | Pass |
 
-**Not in `master` yet:** debugging Node programs, on `candidate/node-debug`
-(`69dbdee`). It passed lead review. It waits for the Tauri window part and an
-independent test (`ed57b715`).
+**Later on 24 December, also merged:**
+
+| Commit | What it adds |
+| --- | --- |
+| `1c7c98d` | The Rust tool security fix below |
+| `942ad99` | F2 just after opening a file waits for its server; a timing-dependent test repaired (`e6333b8`) |
+| `af96b85` | After an edit, Problems rechecks open files behind other tabs |
+| `fdd13f6` | Old-style mouse clicks reach terminal programs |
+| `f85a30d` | Debugging Node programs, and a Tauri app's window beside its Rust |
+
+**Debugging Node and Tauri windows.** The independent tester failed it twice:
+a release build started by a command opened the debug port, and with two paused
+windows one could be left stuck. Both are fixed, and the
+[last recheck](../feats/debugging/evidence/2026-12-24-final/README.md) passes
+at `82f37f2`, the same code as `f85a30d`.
+
+| Check | Code | Result |
+| --- | --- | --- |
+| TypeScript check, Node tests | `82f37f2` | Pass, 395 of 395 |
+| Rust library tests | `82f37f2` | 423 pass; the same one needs `netcoredbg` |
+| Desktop: Tauri debugging, Node debugging | `82f37f2` | 20 of 20, 9 of 9 |
+| Independent: two paused windows | `82f37f2` | 122 of 122 counted rounds |
+
+Known limits:
+
+- Rust can stop on the signal `SIGUSR1` after about 16 window reloads in one
+  session. Three independent runs ended early there. The sender is not known
+  (`05f6c684`).
+- Once, on `6c277c6`, a window stayed paused after Continue. It did not return
+  in later runs and is not explained.
+- Only this Arch host was tested, not the other distributions' WebKitGTK.
+- Debugging TypeScript in a browser is not included.
 
 **Security, fixed after `7d2ef41`:** opening a Rust file no longer runs a `cargo`
 or `rustc` that sits inside an open solution (`07a149b3`). The five new desktop
@@ -182,7 +211,7 @@ From the [quality gates](../uiux/public-release-quality-gates.md).
 | PR-02 Install and first launch | Partly | Passes on Mint with a test package. Other distributions and upgrades (`9569c896`), package details (`6e419b4c`) |
 | PR-03 Create, edit, build, debug | Partly | Rust, C/C++ and TypeScript have language servers. A person's first-use run (`1fa256d1`) |
 | PR-04 Project creation | Scripted pass for Rust | Other templates and a person's review |
-| PR-05 Debugger | Native checks pass | C# needs `netcoredbg`; hover exists in the code but was not exercised here |
+| PR-05 Debugger | Native, Node and Tauri window checks pass on the Arch host | C# needs `netcoredbg`; hover exists in the code but was not exercised here |
 | PR-06 Linked windows | Scripted pass for servers and exit | Debug pairing in a VM |
 | PR-07 Standard profiling | Workspace passes | Unity event loss K01 and layout items (`4f797fc4`) |
 | PR-08 Imported metrics | Editor passes | Outdated suites repaired; the release-build suite waits for the frozen candidate; a person's review |
@@ -232,7 +261,8 @@ Updated 24 December. Blockers are the four in the [verdict](#verdict).
 | `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
 | `9f917374` | High | Retest in the VMs what the host could not settle |
 | `e3b32cd0` | High, decision | Whether to ask before a project's own build scripts run on opening |
-| `8a634b6d`, `ed57b715` | High | Node and Tauri window debugging (in progress), then its independent test |
+| `05f6c684` | Medium | Rust stops on `SIGUSR1` after many window reloads |
+| `f9f39748` | Medium | Recheck open files behind tabs after a Git switch or outside edit (approved, being built) |
 | `124c4c36`, `697ce4d7` | High | Release assets and checksums; pinned tools and a clean build machine. The version tool (`5f78f234`) is done |
 | `14ddabbd` | High | Choose and probe the C# language server |
 | `4f797fc4` | High if Unity is advertised | Unity event loss, replay and profiler layout |
@@ -243,9 +273,8 @@ Updated 24 December. Blockers are the four in the [verdict](#verdict).
 | `510f1af3`, `d6d7bdd7` | Low to Medium | Small message and colour faults; test and contributor set-up gaps |
 | `fe3a5a64` | Medium | Getting Started window after the last solution closes |
 | `5d22fec2` | Medium | Terminal in the Fedora VM (use current master, not `0d04535`) |
-| `ffee31f3`, `b2e55085` | Low | Two clangd gaps; one timing-dependent test |
+| `ffee31f3` | Low | Two clangd gaps |
 | `d336574b`, `ba0fc8d5` | Low | Mixed line endings evened out on save; three rare CommonJS layouts break on rename |
-| `34605072`, `13f51da0` | Low | Old-style mouse clicks in terminal programs; rename refused just after a file is opened |
 | `3453631a` | Close | An earlier version of this consolidation; the operator can cancel it |
 
 
