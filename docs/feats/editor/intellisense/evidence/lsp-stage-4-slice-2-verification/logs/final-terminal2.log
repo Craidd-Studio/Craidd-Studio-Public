@@ -1,0 +1,83 @@
+libmutter-Message: 01:06:10.899: Running Mutter (using mutter 51.2) as a Wayland display server
+libmutter-Message: 01:06:10.928: Added device '/dev/dri/renderD128' (amdgpu) using no mode setting.
+libmutter-Message: 01:06:10.937: Added device '/dev/dri/renderD129' (amdgpu) using no mode setting.
+libmutter-Message: 01:06:10.938: Created gbm renderer for '/dev/dri/renderD128'
+libmutter-Message: 01:06:10.939: Created gbm renderer for '/dev/dri/renderD129'
+libmutter-Message: 01:06:10.939: Boot VGA GPU /dev/dri/renderD128 selected as primary
+** Message: 01:06:10.940: Obtained a high priority EGL context
+libmutter-Message: 01:06:10.951: Added virtual monitor Meta-0
+libmutter-Message: 01:06:10.952: Using public X11 display :2, (using unix:/tmp/.X11-unix/X3 for managed services)
+libmutter-Message: 01:06:10.952: Using Wayland display name 'craidd-ui'
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.1' (uid=1000 pid=2647110 comm="/tmp/claude-1000/s/450038227313/scratchpad/build2/")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.2' (uid=1000 pid=2647121 comm="/usr/lib/xdg-desktop-portal")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.portal.Documents' requested by ':1.2' (uid=1000 pid=2647121 comm="/usr/lib/xdg-desktop-portal")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Successfully activated service 'org.freedesktop.portal.Documents'
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gnome' requested by ':1.2' (uid=1000 pid=2647121 comm="/usr/lib/xdg-desktop-portal")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.gnome.Settings.GlobalShortcutsProvider' requested by ':1.5' (uid=1000 pid=2647144 comm="/usr/lib/xdg-desktop-portal-gnome")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Successfully activated service 'org.gnome.Settings.GlobalShortcutsProvider'
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gnome'
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.2' (uid=1000 pid=2647121 comm="/usr/lib/xdg-desktop-portal")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gtk'
+
+(/usr/lib/xdg-desktop-portal:2647121): xdg-desktop-portal-WARNING **: 01:06:11.224: Failed to connect to PipeWire: Couldn't connect to PipeWire
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.secrets' requested by ':1.2' (uid=1000 pid=2647121 comm="/usr/lib/xdg-desktop-portal")
+** Message: 01:06:11.228: couldn't access control socket: /tmp/craidd-ui.wHpjbd/keyring/control: No such file or directory
+discover_other_daemon: 0dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Successfully activated service 'org.freedesktop.secrets'
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Successfully activated service 'org.freedesktop.portal.Desktop'
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.a11y.Bus' requested by ':1.1' (uid=1000 pid=2647110 comm="/tmp/claude-1000/s/450038227313/scratchpad/build2/")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+✔ interactive Linux terminal (11082.445881ms)
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+✔ terminal host reaps jobs on close and survives shell crashes (4644.846138ms)
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+✔ explorer terminal, Unicode, ANSI, job control and hidden panel (3635.854352ms)
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.14' (uid=1000 pid=2647206 comm="/usr/bin/dbus-broker-launch --config-file=/usr/sha")
+dbus-daemon[2647051]: [session uid=1000 pid=2647051 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+✔ terminal theme, prompt and controls preserve the shell (3193.9327ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 22600.301702
+Gdk-Message: 01:06:33.576: Lost connection to Wayland compositor.
+Gdk-Message: 01:06:33.576: Lost connection to Wayland compositor.
+Gdk-Message: 01:06:33.576: Error reading events from display: Broken pipe
+libmutter-Message: 01:06:33.584: Removed virtual monitor Meta-0

@@ -1,0 +1,33 @@
+# after four cycles: {"chip":"typescript","shows":7,"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'string' is not assignable to type 'number'. | Plain · b.ts:5:14 · 2322","refusals":[],"servers":1}
+✔ four hide and show cycles as fast as the app accepts them (22952.742543ms)
+# twice: [{"n":2,"lines":[3],"shows":5,"squiggles":1},{"n":4,"lines":[5],"shows":7,"squiggles":1}]
+✔ hide twice, the shown window never touched in between (27231.666463ms)
+# starting: {"pids":1,"chipWhenStopped":"typescript","chip":"typescript","shows":6,"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'string' is not assignable to type 'number'. | Plain · b.ts:4:14 · 2322"}
+✔ hidden while its server is still starting (23323.522566ms)
+# while stalled: {"chip":"typescript","shows":9,"squiggles":0,"rows":"Output | Problems | Terminal | No build problems. Language-server results are not available yet for 1 open file (the workspace is still loading or has not been checked)."}
+# after the server resumed: {"pids":1,"chip":"typescript","shows":9,"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'string' is not assignable to type 'number'. | Plain · b.ts:7:14 · 2322"}
+✔ hidden and shown twice while its server is stalled (small file) (39220.339973ms)
+# while stalled: {"chip":"typescript","shows":26,"squiggles":0,"rows":"Output | Problems | Terminal | No build problems. Language-server results are not available yet for 1 open file (the workspace is still loading or has not been checked)."}
+# after the server resumed: {"pids":1,"chip":"typescript","shows":26,"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'string' is not assignable to type 'number'. | Plain · b.ts:7:14 · 2322"}
+✔ hidden and shown twice while its server is stalled (1 MB file, writer blocked) (39335.45361ms)
+# stayed, while hidden: {"chip":"typescript","shows":3,"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'string' is not assignable to type 'number'. | Plain · b.ts:1:14 · 2322"}
+# shown: {"chip":"typescript","shows":6,"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'string' is not assignable to type 'number'. | Plain · b.ts:4:14 · 2322"}
+# stayed, after: {"chip":"typescript","shows":3,"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'string' is not assignable to type 'number'. | Plain · b.ts:1:14 · 2322"}
+✔ both linked windows on one file (23178.558083ms)
+# side view before hiding: {"editors":[{"lines":3,"errors":0,"file":"a.ts","first":"import { label } from \"./b\";"},{"lines":3,"errors":1,"file":"b.ts","first":"export const bad: number = \"s\";"}],"rows":"Output | Problems | Terminal | No problems from the last build or the language server."}
+# restored: {"editors":[{"lines":3,"errors":0,"file":"a.ts","first":"import { label } from \"./b\";"}],"rows":"Output | Problems | Terminal | No problems from the last build or the language server."}
+# opened beside again: {"editors":[{"lines":3,"errors":0,"file":"a.ts","first":"import { label } from \"./b\";"},{"lines":7,"errors":2,"file":"b.ts","first":"// line"}],"rows":"Output | Problems | Terminal | No problems from the last build or the language server."}
+✔ a file in the side view when the window is hidden (27558.092454ms)
+# hide ended with: POST /session/780b1ab9-a2e5-4abe-8799-7d128320d0fb/execute/sync: no such window
+# hide refused while: {"why":["Save or discard unsaved files in that IDE window before hiding it"],"times":1,"ms":172,"onDisk":"// typed"}
+# windows left: 2
+# typed, saved, hidden: {"saved":["// typed","export const bad: number = \"s\";","export const label = \"x\";",""],"chip":"typescript","shows":6,"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'string' is not assignable to type 'number'. | Plain · b.ts:4:14 · 2322"}
+✔ hidden straight after typing and saving (20250.009078ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 223101.529522

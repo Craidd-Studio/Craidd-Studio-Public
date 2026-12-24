@@ -1,0 +1,54 @@
+# Rescan in the Y window while X is open: {"typescript":["runtime:/tmp/cui-v-l2gRdu/tools/bin/node","package_manager:~/.nvm/versions/node/v24.21.0/bin/npm","language_server:/tmp/claude-1000/s/450038227313/scratchpad/ts7bin/tsc"],"rust":["build:/tmp/cui-v-l2gRdu/tools/bin/cargo","compiler:/tmp/cui-v-l2gRdu/tools/bin/rustc","debugger:/usr/bin/lldb-dap","language_server:/usr/bin/rust-analyzer"],"cpp":["compiler:/usr/bin/g++","compiler:/usr/bin/clang++","build_system:/tmp/cui-v-l2gRdu/tools/bin/cmake","build_system:/usr/bin/ninja","build_system:/usr/bin/make","debugger:/usr/bin/lldb-dap","language_server:/usr/bin/clangd"]}
+# Preferences choice of X's servers from the Y window: {"typescript":"POST /session/5adfbf0f-9532-4cb2-a23d-cc6464951749/execute/async: /tmp/cui-v-l2gRdu/tools/bin/tsc is inside the open solution. Craidd never runs a language serv","rust":"POST /session/5adfbf0f-9532-4cb2-a23d-cc6464951749/execute/async: /tmp/cui-v-l2gRdu/tools/bin/rust-analyzer is inside the open solution. Craidd never runs a lan","cpp":"POST /session/5adfbf0f-9532-4cb2-a23d-cc6464951749/execute/async: /tmp/cui-v-l2gRdu/tools/bin/clangd is inside the open solution. Craidd never runs a language s"}
+# calls while X is open: []
+# servers: ["/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc","/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc"]
+# Rescan after X closed: ["runtime:/tmp/cui-v-l2gRdu/tools/bin/node","package_manager:~/.nvm/versions/node/v24.21.0/bin/npm","language_server:/tmp/cui-v-l2gRdu/tools/bin/tsc"]
+# calls after X closed: ["/tmp/cui-v-l2gRdu/tools/bin/node --version | cwd /tmp/claude-1000/s/450038227313/scratchpad/build2 | parent /tmp/claude-1000/s/450038227313/scratchpad/build2/src-tauri/target/debug/craidd-studio ","/tmp/cui-v-l2gRdu/tools/bin/node ~/.nvm/versions/node/v24.21.0/bin/npm --version | cwd /tmp/claude-1000/s/450038227313/scratchpad/build2 | parent /tmp/claude-1000/s/450038227313/scratchpad/build2/src-tauri/target/debug/craidd-studio ","/tmp/cui-v-l2gRdu/tools/bin/tsc --version | cwd /tmp/claude-1000/s/450038227313/scratchpad/build2 | parent /tmp/claude-1000/s/450038227313/scratchpad/build2/src-tauri/target/debug/craidd-studio"]
+✔ X open in one window: the other window, Rescan and Preferences never run it; after closing X its tools count again (16709.53446ms)
+# servers: ["/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc","/usr/bin/clangd"]
+# cargo and git calls, and any other: []
+✔ X's servers are refused and ones outside start, for Rust, C++ and TypeScript (14908.079803ms)
+# through links: {"chip":{"text":"language server unavailable · limited to open files","title":"/tmp/cui-v-Lxuo4C-links/tsc is inside the open solution. Craidd never runs a language server that a project supplies. Choose a TypeScript installed outside it in File → Preferences → Toolchain."},"scan":["runtime:/tmp/cui-v-Lxuo4C-links/node","package_manager:~/.nvm/versions/node/v24.21.0/bin/npm"],"ran":[]}
+✔ X opened through a symlink, and a symlink outside that leads into X (9012.49506ms)
+# scan with no solution open: {"found":["runtime:/tmp/cui-v-qtOp6Z/tools/bin/node","package_manager:~/.nvm/versions/node/v24.21.0/bin/npm","language_server:/tmp/cui-v-qtOp6Z/tools/bin/tsc"],"ran":3}
+# after opening: {"chip":{"text":"language server unavailable · limited to open files","title":"/tmp/cui-v-qtOp6Z/tools/bin/tsc is inside the open solution. Craidd never runs a language server that a project supplies. Choose a TypeScript installed outside it in File → Preferences → Toolchain."},"shown":["runtime:/tmp/cui-v-qtOp6Z/tools/bin/node","package_manager:~/.nvm/versions/node/v24.21.0/bin/npm"],"rescanned":["runtime:/tmp/cui-v-qtOp6Z/tools/bin/node","package_manager:~/.nvm/versions/node/v24.21.0/bin/npm"],"newCalls":[],"servers":[]}
+✔ scanned before X was opened, then opened (9043.433545ms)
+# home-like: {"chip":{"text":"language server unavailable · limited to open files","title":"/tmp/cui-v-zNybGm/.npm-global/bin/tsc is inside the open solution. Craidd never runs a language server that a project supplies. Choose a TypeScript installed outside it in File → Preferences → Toolchain."},"problems":"Output | Problems | Terminal | No problems from the last build or the language server.","ran":[]}
+✔ a folder like a home directory, opened as a solution, with its only TypeScript inside (9066.998968ms)
+# folder window offers: ["File","Edit","View","Project","Run","Help","🔨","No solution","▶","⏹","🐛","↻","Output","Problems","Terminal","Build / Debug","Language Server","↓ Following","+ New","Clear","Debugger","Profiler","Open Parent SolutionLoad lab instead","Browse This Folder (default)Just show files. No solution here.","Create Solution HereWrite a new .cln in this folder","Add Existing Project…Start a solution here and pick a .craidd from anywhere"]
+# title after: Rs: cargo run: CS1 - Craidd Studio - lab
+# after the switch: {"chip":{"text":"typescript","title":"/tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)\nRoot: /tmp/cui-v-nzNqQf\nFile watching: Craidd watches 7 folders"},"scan":["runtime:/tmp/cui-v-nzNqQf/tools/bin/node","package_manager:~/.nvm/versions/node/v24.21.0/bin/npm","language_server:/tmp/claude-1000/s/450038227313/scratchpad/ts7bin/tsc"],"ran":[]}
+✔ a folder window inside X that moves to the parent solution (18189.405552ms)
+# tsc build step: {"output":["$ tsc --noEmit -p .  (in /tmp/cui-v-bZEcX8)","src/a.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'."],"problems":"Output | Problems (2) | Terminal | Build (last build): 1 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | BUILD | Type 'string' is not assignable to type 'number'. | a.ts:1:14 · TS2322 | ● | LIVE · TS | Type 'string' is not assignable to type 'number'. | Plain · a.ts:1:14 · 2322"}
+✔ a user's tsc build step still runs (12444.147445ms)
+# cargo inside: {"chip":{"text":"rust-analyzer: indexing","title":"/usr/bin/rust-analyzer (rust-analyzer 2026-12-21 (93f48034d8 2026-12-20))\nRoot: /tmp/cui-v-HBLX2R/rs\nFile watching: server-side\nCargo workspace discovery failed; using the project folder (cargo metadata output is not JSON: expected value at line 1 column 1)\nWorking: Fetching"},"ran":["/tmp/cui-v-HBLX2R/tools/bin/cargo metadata --no-deps --format-version 1 | cwd /tmp/cui-v-HBLX2R/rs | parent /tmp/claude-1000/s/450038227313/scratchpad/build2/src-tauri/target/debug/craidd-studio ","/tmp/cui-v-HBLX2R/tools/bin/rustc --print sysroot | cwd /tmp/cui-v-HBLX2R/rs | parent /usr/bin/rust-analyzer"]}
+✖ Rust: a cargo and rustc inside the solution, on PATH, when a file is opened (19446.716172ms)
+# cargo build: ["$ cargo build --message-format=json  (in /tmp/cui-v-5jyejx/rs)","error[E0308]: mismatched types","For more information about this error, try `rustc --explain E0308`.","error: could not compile `rs` (bin \"rs\") due to 1 previous error"]
+✔ a cargo build still runs (17501.850796ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 8
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 126366.021131
+
+✖ failing tests:
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/recheck-trust.test.mjs:168:1
+✖ Rust: a cargo and rustc inside the solution, on PATH, when a file is opened (19446.716172ms)
+  AssertionError [ERR_ASSERTION]: a program inside the solution was run
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/recheck-trust.test.mjs:179:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

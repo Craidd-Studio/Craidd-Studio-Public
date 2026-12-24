@@ -1,0 +1,24 @@
+# Escape at the name box: {"dialog":"","disk":[],"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+# searching: Rename area |  |  | Finding every use… |  | Cancel | Show changes
+# left while searching: {"dialog":"","disk":[],"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+# Escape with the list up: {"dialog":"","disk":[],"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+# Enter three times at once: {"dialog":"Rename area 3 edits in 2 files. Nothing has been changed yet. src/m.ts open 1 src/u1.ts 2 1 open file will be edited but not saved. 1 other file will be written to disk. Files outside every loaded TypeScript project are not searched. Cancel Rename","disk":[],"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ Escape and Cancel with the box, the search and the list up; Enter held down (19879.698173ms)
+# hidden with the list up: {"disk":[]}
+# hidden with the list up, shown again: {"dialog":"","disk":[],"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+# hidden while searching: {"disk":[]}
+# hidden while searching, shown again: {"dialog":"","disk":[],"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+# closed with the list up: {"disk":[]}
+# closed while searching: {"disk":[]}
+✔ the window hidden or closed while searching and with the list up (80900.976856ms)
+# names: {"\"\"":"no: Type a new name.","\"1a\"":"no: \"1a\" is not a valid name. Use letters, digits, _ and $, and do not start with a digit.","\"a b\"":"no: \"a b\" is not a valid name. Use letters, digits, _ and $, and do not start with a digit.","\"a-b\"":"no: \"a-b\" is not a valid name. Use letters, digits, _ and $, and do not start with a digit.","\"class\"":"no: \"class\" is a reserved word or a built-in type.","\"await\"":"no: \"await\" is a reserved word or a built-in type.","\"string\"":"no: \"string\" is a reserved word or a built-in type.","\"undefined\"":"no: \"undefined\" is a reserved word or a built-in type.","\"#x\"":"no: Only private names start with #.","\"area\"":"no: ","\" zone\"":"no: \" zone\" is not a valid name. Use letters, digits, _ and $, and do not start with a digit.","\"zone \"":"no: \"zone \" is not a valid name. Use letters, digits, _ and $, and do not start with a digit.","\"let\"":"no: \"let\" is a reserved word or a built-in type.","\"of\"":"allowed","\"async\"":"allowed","\"type\"":"allowed","\"arguments\"":"no: \"arguments\" is a reserved word or a built-in type.","\"as\"":"allowed","\"from\"":"allowed","\"get\"":"allowed","\"π\"":"allowed","\"$\"":"allowed","\"_\"":"allowed","\"a‍b\"":"allowed"}
+# after: {"dialog":"","disk":[],"tabs":["m.ts *"],"text":"export function area(size: number) { return size; }\n"}
+✔ names at the edges (18238.484179ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 119222.198181

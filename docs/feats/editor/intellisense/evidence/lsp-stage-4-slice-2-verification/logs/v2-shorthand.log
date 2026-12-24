@@ -1,0 +1,17 @@
+# CommonJS, at lib.thrice: {"before":"clean","after":"src/common.cjs(2,28): error TS2304: Cannot find name 'triple'.\nsrc/need.cjs(3,9): error TS2305: Module '\"./common.cjs\"' has no exported member 'triple'.","texts":{"src/common.cjs":"function thrice(n) { return n * 3; }\nmodule.exports = { thrice: triple };\n","src/need.cjs":"const lib = require(\"./common.cjs\");\nlib.triple(2);\nconst { triple: thrice } = require(\"./common.cjs\");\nthrice(1);\n"}}
+# CommonJS, at the function: {"before":"clean","after":"clean","texts":{"src/common.cjs":"function triple(n) { return n * 3; }\nmodule.exports = { thrice: triple };\n","src/need.cjs":"unchanged"}}
+# CommonJS, at the destructured use: {"before":"clean","after":"clean","texts":{"src/common.cjs":"unchanged","src/need.cjs":"const lib = require(\"./common.cjs\");\nlib.thrice(2);\nconst { thrice: triple } = require(\"./common.cjs\");\ntriple(1);\n"}}
+# CommonJS, at the shorthand in module.exports: {"before":"clean","after":"clean","texts":{"src/common.cjs":"function triple(n) { return n * 3; }\nmodule.exports = { thrice: triple };\n","src/need.cjs":"unchanged"}}
+# TypeScript, at api.thrice: {"before":"clean","after":"clean","texts":{"src/a.ts":"unchanged","src/b.ts":"import { thrice } from \"./a\";\nexport const api = { triple: thrice };\nexport function make(width: number) { return { width }; }\n","src/c.ts":"import { api, make } from \"./b\";\napi.triple(1);\nexport const w: number = make(2).width;\nconst { triple: thrice } = api;\nthrice(3);\n"}}
+# TypeScript, at the property in a returned shorthand: {"before":"clean","after":"clean","texts":{"src/a.ts":"unchanged","src/b.ts":"import { thrice } from \"./a\";\nexport const api = { thrice };\nexport function make(width: number) { return { breadth: width }; }\n","src/c.ts":"import { api, make } from \"./b\";\napi.thrice(1);\nexport const w: number = make(2).breadth;\nconst { thrice } = api;\nthrice(3);\n"}}
+# TypeScript, at the parameter used as shorthand: {"before":"clean","after":"clean","texts":{"src/a.ts":"unchanged","src/b.ts":"import { thrice } from \"./a\";\nexport const api = { thrice };\nexport function make(breadth: number) { return { width: breadth }; }\n","src/c.ts":"unchanged"}}
+# TypeScript, at the exported function: {"before":"clean","after":"clean","texts":{"src/a.ts":"export function triple(n: number) { return n * 3; }\n","src/b.ts":"import { triple } from \"./a\";\nexport const api = { thrice: triple };\nexport function make(width: number) { return { width }; }\n","src/c.ts":"unchanged"}}
+✔ shorthand properties (91105.740437ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 91471.136984

@@ -1,0 +1,46 @@
+# said: Renamed area to zone: 7 edits in 4 files. |  | 2 open files not saved yet. Undo works in each one separately. |  | 2 files written to disk. Undo does not cover them; Revert does. |  | Revert rename | Dismiss
+# external change: {"said":"Renamed area to zone: 7 edits in 4 files. 2 open files not saved yet. Undo works in each one separately. 2 files written to disk. Undo does not cover them; Revert does. /tmp/cui-v-JEzM2V/src/u2.ts has changed. No file was written. Revert rename Dismiss","diskChangedByRevert":[],"editorChanged":false,"tabsBefore":["open.ts *","m.ts"],"tabsAfter":["open.ts *","m.ts"]}
+# u1: import { zone } from "./m"; | export const v1 = zone(1); | 
+✔ after saving, and after a written file was changed by another program (15875.034867ms)
+# said: Renamed area to zone: 7 edits in 4 files. |  | 2 open files not saved yet. Undo works in each one separately. |  | 2 files written to disk. Undo does not cover them; Revert does. |  | Revert rename | Dismiss
+# further edit: {"said":"Renamed area to zone: 7 edits in 4 files. 2 open files not saved yet. Undo works in each one separately. 2 files written to disk. Undo does not cover them; Revert does. open.ts has changed since the rename, so nothing was reverted. Revert rename Dismiss","diskChangedByRevert":[],"editorChanged":false,"tabsBefore":["open.ts [Unsaved changes] *","m.ts [Unsaved changes]"],"tabsAfter":["open.ts [Unsaved changes] *","m.ts [Unsaved changes]"]}
+✔ after a further edit in an open file (19186.378072ms)
+# said: Renamed area to zone: 7 edits in 4 files. |  | 2 open files not saved yet. Undo works in each one separately. |  | 2 files written to disk. Undo does not cover them; Revert does. |  | Revert rename | Dismiss
+# tab closed: {"said":"Renamed area to zone: 7 edits in 4 files. 2 open files not saved yet. Undo works in each one separately. 2 files written to disk. Undo does not cover them; Revert does. open.ts has been closed. Open it and try again. Revert rename Dismiss","diskChangedByRevert":[],"editorChanged":false,"tabsBefore":["m.ts *"],"tabsAfter":["m.ts *"]}
+# tab opened again: {"said":"(panel gone)","diskChangedByRevert":["src/u1.ts","src/u2.ts"],"editorChanged":true,"tabsBefore":["m.ts","open.ts *"],"tabsAfter":["m.ts [Unsaved changes]","open.ts [Unsaved changes] *"]}
+# differs from the start: []
+✔ after closing a saved tab, then opening it again (25166.304715ms)
+# said: Rename area |  |  | 7 edits in 4 files. Nothing has been changed yet. |  | src/m.ts | open | 1 | src/open.ts | open | 2 | src/u1.ts | 2 | src/u2.ts | 2 |  | 2 open files will be edited but not saved. 2 other files will be written to disk. Files outside every loaded TypeScript project are not searched. |  | Cancel | Renaming…
+# tabs: ["m.ts [Unsaved changes] *"]
+# discarded tab: {"said":"Renamed area to zone: 7 edits in 4 files. 2 open files not saved yet. Undo works in each one separately. 2 files written to disk. Undo does not cover them; Revert does. open.ts has been closed. Open it and try again. Revert rename Dismiss","diskChangedByRevert":[],"editorChanged":false,"tabsBefore":["m.ts [Unsaved changes] *"],"tabsAfter":["m.ts [Unsaved changes] *"]}
+# discarded tab opened again: {"said":"(panel gone)","diskChangedByRevert":["src/u1.ts","src/u2.ts"],"editorChanged":false,"tabsBefore":["m.ts [Unsaved changes]","open.ts *"],"tabsAfter":["m.ts","open.ts *"]}
+# open.ts on disk: import { area } from "./m"; | export const v0 = area(1); | 
+✔ after closing an unsaved renamed tab and discarding (20699.76414ms)
+# said: Rename area |  |  | 7 edits in 4 files. Nothing has been changed yet. |  | src/m.ts | open | 1 | src/open.ts | open | 2 | src/u1.ts | 2 | src/u2.ts | 2 |  | 2 open files will be edited but not saved. 2 other files will be written to disk. Files outside every loaded TypeScript project are not searched. |  | Cancel | Renaming…
+# own unsaved edit in a written file: {"said":"(panel gone)","diskChangedByRevert":["src/u1.ts","src/u2.ts"],"editorChanged":false,"tabsBefore":["open.ts [Unsaved changes]","m.ts [Unsaved changes]","u1.ts [Unsaved changes] *"],"tabsAfter":["open.ts","m.ts","u1.ts [Unsaved changes] *"]}
+# u1 on disk: import { area } from "./m"; | export const v1 = area(1); | 
+# u1 in editor: import { zone } from "./m"; | export const v1 = zone(1); | // typed after the rename
+# after Ctrl+S: {"disk":"import { area } from \"./m\";\nexport const v1 = area(1);\n","tabs":["open.ts","m.ts","u1.ts [Unsaved changes] *"],"page":["",""]}
+✔ a written file opened afterwards, typed in but not saved, then Revert, then Save (26646.441157ms)
+# said: Rename area |  |  | 7 edits in 4 files. Nothing has been changed yet. |  | src/m.ts | open | 1 | src/open.ts | open | 2 | src/u1.ts | 2 | src/u2.ts | 2 |  | 2 open files will be edited but not saved. 2 other files will be written to disk. Files outside every loaded TypeScript project are not searched. |  | Cancel | Renaming…
+# unsaved elsewhere: {"said":"Renamed area to zone: 7 edits in 4 files. 2 open files not saved yet. Undo works in each one separately. 2 files written to disk. Undo does not cover them; Revert does. /tmp/cui-v-Ulhxp3/src/u1.ts has unsaved changes in window CS2. Save or discard them there first. Revert rename Dismiss","diskChangedByRevert":[],"editorChanged":false,"tabsBefore":["open.ts [Unsaved changes]","m.ts [Unsaved changes] *"],"tabsAfter":["open.ts [Unsaved changes]","m.ts [Unsaved changes] *"]}
+✔ a written file has unsaved changes in another window (29426.971201ms)
+# said: Renamed area to zone: 7 edits in 4 files. |  | 2 open files not saved yet. Undo works in each one separately. |  | 2 files written to disk. Undo does not cover them; Revert does. |  | Revert rename | Dismiss
+# panel after cancelled second rename: Renamed area to zone: 7 edits in 4 files. |  | 2 open files not saved yet. Undo works in each one separately. |  | 2 files written to disk. Undo does not cover them; Revert does. |  | Revert rename | Dismiss
+# after a cancelled second rename: {"said":"(panel gone)","diskChangedByRevert":["src/u1.ts","src/u2.ts"],"editorChanged":true,"tabsBefore":["open.ts [Unsaved changes]","m.ts [Unsaved changes] *"],"tabsAfter":["open.ts","m.ts *"]}
+# panel after hide and show: (none)
+✔ a second rename started and cancelled keeps Revert; hiding the window loses it (31728.404579ms)
+# said: Renamed area to zone: 7 edits in 4 files. |  | 2 open files not saved yet. Undo works in each one separately. |  | 2 files written to disk. Undo does not cover them; Revert does. |  | Revert rename | Dismiss
+# open.ts after Undo: import { area } from "./m"; | export const v0 = area(1); | 
+# m.ts after Undo: export function area(size: number) { return size; } | 
+# after Undo: {"said":"(panel gone)","diskChangedByRevert":["src/u1.ts","src/u2.ts"],"editorChanged":false,"tabsBefore":["open.ts","m.ts *"],"tabsAfter":["open.ts","m.ts *"]}
+# differs from the start: []
+✔ Undo in every open file first, then Revert (13602.60561ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 182401.084051

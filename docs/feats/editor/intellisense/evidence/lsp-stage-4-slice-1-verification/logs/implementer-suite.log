@@ -1,0 +1,21 @@
+✔ TypeScript 7: the five features in one.ts and two.tsx, from one source (13825.86551ms)
+✔ TypeScript 7: the five features in three.js and four.jsx, from one source (13973.748677ms)
+✔ quick fixes stay in the file and undo in one step; a fix for another file is not offered (S4-7b) (12993.786941ms)
+✔ without a usable server Monaco answers and the chip says what is missing; a crash falls back and Restart recovers (S4-6) (9054.468425ms)
+✔ a TypeScript that is too old is named, with what to do, and Monaco still helps (S4-1, S4-6) (6741.549261ms)
+✔ an auto-import adds its import with the name, undone in one step; missing packages are provisional until installed (6488.067242ms)
+✔ two windows on one solution share no server, and closing one leaves the other working (V-T2, V-T4) (11984.512637ms)
+# Git switch shown after 718 ms
+✔ a Git switch in Craidd's own terminal reaches the server while the window keeps focus (V-T4) (7186.063274ms)
+✔ a project over the folder limit says so and checks after a terminal command (V-T4) (7740.761824ms)
+# Rust and C++ servers stopped after 100 ms
+✔ Rust and C++ still work beside it, and stop cleanly (V-T5) (16675.51745ms)
+﹣ a real project: time to the first result and memory (V-T1) (0.18978ms) # set CRAIDD_TS_PROJECT
+ℹ tests 11
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 106708.57113

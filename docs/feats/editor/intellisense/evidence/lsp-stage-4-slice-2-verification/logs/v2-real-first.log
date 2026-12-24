@@ -1,0 +1,46 @@
+✖ Craidd's own source (69869.562815ms)
+✖ a wizard Tauri project (4771.777487ms)
+# errors at the start: error TS5081: Cannot find a tsconfig.json file at the current directory: /tmp/cui-v-D7EBLr/tool/tsconfig.json.
+# util.ts addNumbers: {"header":"3 edits in 2 files","listed":2,"open":["web/src/util.ts"],"changed":2,"listMatches":true,"onlyTheName":true,"errorsBefore":"error TS18003: No inputs were found in config file '/tmp/cui-v-D7EBLr/tsconfig.json'. Specified 'include' paths were '[\"src\"]' and 'exclude' paths were '[]'.","errorsAfter":"error TS18003: No inputs were found in config file '/tmp/cui-v-D7EBLr/tsconfig.json'. Specified 'include' paths were '[\"src\"]' and 'exclude' paths were '[]'.","leftovers":0}
+# util.ts addNumbers project check: error TS5081: Cannot find a tsconfig.json file at the current directory: /tmp/cui-v-D7EBLr/tool/tsconfig.json.
+# util.ts addNumbers revert: (panel gone)
+# util.ts addNumbers after revert and save: {"differs":[],"gitStatus":"clean"}
+# def.ts Widget: {"said":"Rename Widget 3 edits in 2 files. Nothing has been changed yet. web/src/def.ts open 1 web/src/usedef.ts 2 1 open file will be edited but not saved. 1 other file will be written to disk. Files outside every loaded TypeScript project are not searched. Cancel Renaming…"}
+✖ plain TypeScript and JavaScript projects in one Git copy (30387.547527ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 105226.429335
+
+✖ failing tests:
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/real.test.mjs:37:1
+✖ Craidd's own source (69869.562815ms)
+  Error: Timed out: chip /^typescript$/. Last: {"done":false,"value":{"text":"","title":""}}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lib/harness.mjs:141:13)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/real.test.mjs:42:36)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/real.test.mjs:64:1
+✖ a wizard Tauri project (4771.777487ms)
+  Error: POST /session/3aa39b76-e77e-4d18-844c-cef56d571905/execute/async: Unknown project template
+      at request (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lib/webdriver.mjs:89:11)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/real.test.mjs:68:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/real.test.mjs:98:1
+✖ plain TypeScript and JavaScript projects in one Git copy (30387.547527ms)
+  Error: POST /session/9e1e4d50-bce3-4352-aabf-38568229544a/execute/sync: javascript error no button Cancel
+      at request (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lib/webdriver.mjs:89:11)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async round (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/real.test.mjs:18:96)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-2-verification/scripts/real.test.mjs:110:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

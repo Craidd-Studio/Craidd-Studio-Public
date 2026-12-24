@@ -1,0 +1,11 @@
+# side view before hiding: {"editors":[{"lines":3,"errors":0,"file":"a.ts","first":"import { label } from \"./b\";"},{"lines":3,"errors":1,"file":"b.ts","first":"export const bad: number = \"s\";"}],"rows":"Output | Problems | Terminal | No problems from the last build or the language server."}
+# control, never hidden: {"editors":[{"lines":3,"errors":1,"file":"b.ts","first":"export const bad: number = \"s\";"},{"lines":3,"errors":1,"file":"b.ts","first":"export const bad: number = \"s\";"}],"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'string' is not assignable to type 'number'. | Plain · b.ts:1:14 · 2322","chip":"typescript"}
+✔ a file in the side view when the window is hidden (19566.252871ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19614.233672

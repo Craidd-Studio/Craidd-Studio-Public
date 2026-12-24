@@ -1,0 +1,35 @@
+# servers while parked: 2
+# shown window: {"text":"File Edit View Project Run Help 🔨 2 Add configuration… ▶ 2 ⏹ 🐛 2 White · idle Viewing: workspace-2: CS2 2 windows · 0 hidden ▾ SOLUTION EXPLORER lab TY Plain (root) src tsconfig.json FILE DISCOVERY on disk cui-v-gbLFwY src lab.cln Plain.craidd tsconfig.json main.ts × cui-v-gbLFwY › src › main.ts 123 import { addNumbers } from \"./util\";export const total: number = addNumbers(1, 2); Output Problem","uri":"file:///tmp/cui-v-gbLFwY/src/main.ts"}
+# after show: {"uri":"file:///tmp/cui-v-gbLFwY/src/main.ts","chip":"typescript","squiggles":0}
+# outside change to util.ts after show: {"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Argument of type 'number' is not assignable to parameter of type 'string'. | Plain · main.ts:2:44 · 2345"}
+# servers after show: 2
+✔ park, show again with no change on disk (21226.704847ms)
+# shown window: {"text":"File Edit View Project Run Help 🔨 2 Add configuration… ▶ 2 ⏹ 🐛 2 White · idle Viewing: workspace-2: CS2 2 windows · 0 hidden ▾ SOLUTION EXPLORER lab TY Plain (root) src tsconfig.json FILE DISCOVERY on disk cui-v-o5CoOK src lab.cln Plain.craidd tsconfig.json main.ts × cui-v-o5CoOK › src › main.ts 123456 // one// two// threeimport { addNumbers } from \"./util\";export const total: string = addNumber","uri":"file:///tmp/cui-v-o5CoOK/src/main.ts"}
+# after show: {"editorShows":["// one","// two","// three","import { addNumbers } from \"./util\";","export const total: string = addNumbers(1, 2);",""],"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'number' is not assignable to type 'string'. | Plain · main.ts:5:14 · 2322","hoverOnTotal":"Type 'number' is not assignable to type 'string'.ts(2322)\nconst total: string\nView Problem (Alt+F8)\nNo quick fixes available"}
+# after typing a correct line 6: {"editorShows":["// one","// two","// three","import { addNumbers } from \"./util\";","export const total: string = addNumbers(1, 2);","export const more = addNumbers(3, 4);"],"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Type 'number' is not assignable to type 'string'. | Plain · main.ts:5:14 · 2322","hover":"const more: number"}
+✔ a file changed on disk while its window is parked: the shown window matches the disk (30919.724969ms)
+# shown window: {"text":"File Edit View Project Run Help 🔨 2 Add configuration… ▶ 2 ⏹ 🐛 2 White · idle Viewing: workspace-2: CS2 2 windows · 0 hidden ▾ SOLUTION EXPLORER lab TY Plain (root) src tsconfig.json FILE DISCOVERY on disk cui-v-EQ5cqc src lab.cln Plain.craidd tsconfig.json main.ts × util.ts × cui-v-EQ5cqc › src › main.ts 123 import { addNumbers } from \"./util\";export const total: number = addNumbers(1, 2); Outp","uri":"file:///tmp/cui-v-EQ5cqc/src/main.ts"}
+# window that was parked: {"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Argument of type 'number' is not assignable to parameter of type 'string'. | Plain · main.ts:2:44 · 2345"}
+# window that stayed: {"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | Argument of type 'number' is not assignable to parameter of type 'string'. | Plain · main.ts:2:44 · 2345"}
+✔ a tab open before parking, not reactivated, then changed on disk: other files see the new text (28808.322971ms)
+# chip title after restart: /tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)
+Root: /tmp/cui-v-XQp7fm
+File watching: Craidd watches 2 folders
+✔ one window: crash, then Restart at once; outside changes are still noticed (11729.074587ms)
+# chip title after restart: /tmp/claude-1000/s/450038227313/scratchpad/ts7/node_modules/@typescript/typescript-linux-x64/lib/tsc (7.1.2)
+Root: /tmp/cui-v-rSY2VF
+File watching: Craidd watches 2 folders
+✔ one window: crash, then Restart after the watcher had time to retire; outside changes are still noticed (17772.483153ms)
+# other window's chip while window 2 is crashed: typescript
+✔ two windows: one server crashes and restarts; both still notice outside changes; closing the other leaves it watching (17175.390554ms)
+✔ park, close the parked window: its server ends; the other keeps watching (14928.652688ms)
+# shown window: {"text":"File Edit View Project Run Help 🔨 2 Add configuration… ▶ 2 ⏹ 🐛 2 White · idle Viewing: workspace-2: CS2 2 windows · 0 hidden ▾ SOLUTION EXPLORER lab TY Plain (root) src tsconfig.json FILE DISCOVERY on disk cui-v-izRN8u src lab.cln Plain.craidd tsconfig.json main.ts × cui-v-izRN8u › src › main.ts 123 import { addNumbers } from \"./util\";export const total: number = addNumbers(1, 2); Output Problem","uri":"file:///tmp/cui-v-izRN8u/src/main.ts"}
+✔ park, change a file that was never opened, show: the change is known (19880.821012ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 162488.946111

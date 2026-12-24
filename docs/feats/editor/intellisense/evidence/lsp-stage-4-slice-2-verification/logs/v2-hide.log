@@ -1,0 +1,12 @@
+# rename: [{"delay":0,"reply":"null","windowGone":true,"tabs":["u.ts","m.ts *"],"m":"export function area(size: number) { return size; }","u":"import { area } from \"./m\";\nexport const v = area(1);"},{"delay":20,"reply":"null","windowGone":true,"tabs":["u.ts","m.ts *"],"m":"export function area(size: number) { return size; }","u":"import { area } from \"./m\";\nexport const v = area(1);"},{"delay":60,"reply":"null","windowGone":true,"tabs":["u.ts","m.ts *"],"m":"export function area(size: number) { return size; }","u":"import { area } from \"./m\";\nexport const v = area(1);"},{"delay":150,"reply":"Save or discard unsaved files in that IDE window before hidi","windowGone":false},{"delay":900,"reply":"Save or discard unsaved files in that IDE window before hidi","windowGone":false}]
+✔ hidden at once after rename (78257.842649ms)
+# CONTROL typing: [{"delay":0,"reply":"null","windowGone":true,"tabs":["u.ts","m.ts *"],"m":"export function area(size: number) { return size; }","u":"import { area } from \"./m\";\nexport const v = area(1);"},{"delay":20,"reply":"null","windowGone":true,"tabs":["u.ts","m.ts *"],"m":"export function area(size: number) { return size; }","u":"import { area } from \"./m\";\nexport const v = area(1);"},{"delay":60,"reply":"null","windowGone":true,"tabs":["u.ts","m.ts *"],"m":"export function area(size: number) { return size; }","u":"import { area } from \"./m\";\nexport const v = area(1);"},{"delay":150,"reply":"null","windowGone":true,"tabs":["u.ts","m.ts *"],"m":"export function area(size: number) { return size; }","u":"import { area } from \"./m\";\nexport const v = area(1);"},{"delay":900,"reply":"Save or discard unsaved files in that IDE window before hidi","windowGone":false}]
+✔ hidden at once after CONTROL typing (84719.142057ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 163018.365027

@@ -1,0 +1,12 @@
+# Rust: {"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 2 errors, 0 warnings · the same error can appear once per source | ● | LIVE · RUSTC | mismatched types expected `String`, found `i32` | Crate · main.rs:5:25 · E0308 | ● | LIVE · RUSTC | expected due to this | Crate · main.rs:5:16 · E0308 | ● | LIVE · RUSTC | try using a conversion method: `.to_string()` | Crate · main.rs:5:34 · E0308 | ● | LIVE · RUST-ANALYZER | expected String, found i32 | Crate · main.rs:5:25 · E0308"}
+✔ Rust: never hidden (13674.524ms)
+# C++: {"squiggles":1,"rows":"Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 1 errors, 0 warnings · the same error can appear once per source | ● | LIVE · CLANG | Cannot initialize a variable of type 'const char *' with an rvalue of type 'int' | Native · main.cpp:5:17 · init_conversion_failed"}
+✔ C++: never hidden (11870.494139ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25592.737263

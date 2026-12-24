@@ -1,0 +1,43 @@
+✖ TypeScript 7: the five features in one.ts and two.tsx, from one source (13353.641826ms)
+✔ TypeScript 7: the five features in three.js and four.jsx, from one source (14177.545775ms)
+✔ quick fixes stay in the file and undo in one step; a fix for another file is not offered (S4-7b) (13291.151449ms)
+✔ without a usable server Monaco answers and the chip says what is missing; a crash falls back and Restart recovers (S4-6) (9091.746928ms)
+✔ a TypeScript that is too old is named, with what to do, and Monaco still helps (S4-1, S4-6) (6736.626747ms)
+✔ an auto-import adds its import with the name, undone in one step; missing packages are provisional until installed (6526.65367ms)
+✔ two windows on one solution share no server, and closing one leaves the other working (V-T2, V-T4) (11995.511586ms)
+✔ a file changed while its window was hidden: the server has the text on screen (18820.385018ms)
+✔ a file open before hiding and not clicked since follows the disk (22838.386796ms)
+✔ a quick fix after hiding and showing lands in the class, not in the lines above (22640.979277ms)
+✔ Rust: a file changed while its window was hidden (19166.543627ms)
+✔ C++: a file changed while its window was hidden (14724.113458ms)
+▶ a tsc inside the solution is never run, and one outside is still found (S4-4)
+  ✔ only inside: refused with the reason (4522.707197ms)
+  ✔ found before the solution opened, then not used (5434.678175ms)
+✔ a tsc inside the solution is never run, and one outside is still found (S4-4) (9960.686108ms)
+✔ baseUrl is explained before the project's TypeScript is installed, and again after (5039.222847ms)
+✔ a missing `reference types` package is an error only from a server (8204.801292ms)
+# Git switch shown after 762 ms
+✔ a Git switch in Craidd's own terminal reaches the server while the window keeps focus (V-T4) (7322.48629ms)
+✔ a project over the folder limit says so and checks after a terminal command (V-T4) (7826.154776ms)
+# Rust and C++ servers stopped after 84 ms
+✔ Rust and C++ still work beside it, and stop cleanly (V-T5) (17344.388453ms)
+﹣ a real project: time to the first result and memory (V-T1) (0.194771ms) # set CRAIDD_TS_PROJECT
+ℹ tests 21
+ℹ suites 0
+ℹ pass 19
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 229110.519685
+
+✖ failing tests:
+
+test at tests/ui/lsp-typescript.test.mjs:62:3
+✖ TypeScript 7: the five features in one.ts and two.tsx, from one source (13353.641826ms)
+  Error: Timed out: definition in util.ts. Last: {"done":false,"value":"file:///tmp/cui-ts-p9LnF7/src/one.ts"}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lib/harness.mjs:139:13)
+      at async fiveFeatures (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lsp-typescript.test.mjs:58:3)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lsp-typescript.test.mjs:70:7)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)

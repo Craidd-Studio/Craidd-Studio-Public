@@ -1,0 +1,18 @@
+# server palette "format": ["Format Document, Control+Shift+I","Format Selection, Control+K Control+F"]
+# server references: ["use.ts /tmp/cui-v-24T8u5/src References (4) 123456 import { addNumbers } from \"./util\";const total = addNumbers(1, 2);export const again = addNumbers(total, 2);class Own { run() { this.count = 1; } }export function f() { return new Own(); } use.ts/tmp/cui-v-24T8u5/src 3 import { addNumbers } from \"./util\"; total = addNumbers(1, 2); again = addNumbers(total, 2); util.ts/tmp/cui-v-24T8u5/src 1","use.ts /tmp/cui-v-24T8u5/src References (4) 123456 import { addNumbers } from \"./util\";const total = addNumbers(1, 2);export const again = addNumbers(total, 2);class Own { run() { this.count = 1; } }export function f() { return new Own(); } use.ts/tmp/cui-v-24T8u5/src 3 import { addNumbers } from \"./util\"; total = addNumbers(1, 2); again = addNumbers(total, 2); util.ts/tmp/cui-v-24T8u5/src 1"]
+# server symbols: ["total (variable), symbols (5)","again (variable)","Own (class)","run (method)","f (function)"]
+# server in-file fix offered: Timed out: quick fixes. Last: {"done":false,"value":[]}
+✔ controls (server): references, symbols, palette and an in-file fix (22238.401084ms)
+# fallback palette "format": ["Format Document, Control+Shift+I","Format Selection, Control+K Control+F"]
+# fallback references: ["use.ts /tmp/cui-v-ODEIgd/src References (4) 123456 import { addNumbers } from \"./util\";const total = addNumbers(1, 2);export const again = addNumbers(total, 2);class Own { run() { this.count = 1; } }export function f() { return new Own(); } use.ts/tmp/cui-v-ODEIgd/src 3 import { addNumbers } from \"./util\"; total = addNumbers(1, 2); again = addNumbers(total, 2); util.ts/tmp/cui-v-ODEIgd/src 1","use.ts /tmp/cui-v-ODEIgd/src References (4) 123456 import { addNumbers } from \"./util\";const total = addNumbers(1, 2);export const again = addNumbers(total, 2);class Own { run() { this.count = 1; } }export function f() { return new Own(); } use.ts/tmp/cui-v-ODEIgd/src 3 import { addNumbers } from \"./util\"; total = addNumbers(1, 2); again = addNumbers(total, 2); util.ts/tmp/cui-v-ODEIgd/src 1"]
+# fallback symbols: ["addNumbers (variable), symbols (6)","total (variable)","again (variable)","Own (class)","run (method)","f (function)"]
+# fallback in-file fix offered: ["Quick Fix","Declare property 'count'","Add index signature for property 'count'"]
+✔ controls (fallback): references, symbols, palette and an in-file fix (17402.06076ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 39681.765627

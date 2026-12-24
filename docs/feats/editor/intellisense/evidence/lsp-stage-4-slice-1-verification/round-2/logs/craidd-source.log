@@ -1,0 +1,66 @@
+# file: {"file":"src/App.tsx","chip":"typescript","squiggles":0}
+# file: {"file":"src/main.tsx","chip":"typescript","squiggles":0}
+# file: {"file":"src/monacoSetup.ts","chip":"typescript","squiggles":0}
+# file: {"file":"src/lib/lsp/bridge.ts","chip":"typescript","squiggles":0}
+# file: {"file":"src/lib/lsp/completion.ts","chip":"typescript","squiggles":0}
+# file: {"file":"src/lib/lsp/monacoTypescript.ts","chip":"typescript","squiggles":0}
+# file: {"file":"src/lib/languages.ts","chip":"typescript","squiggles":0}
+# file: {"file":"src/lib/shortcuts.ts","chip":"typescript","squiggles":0}
+# file: {"file":"src/store/solutionStore.ts","chip":"typescript","squiggles":0}
+# file: {"file":"src/store/buildStore.ts","chip":"typescript","squiggles":0}
+# file: {"file":"src/store/lspStore.ts","chip":"typescript","squiggles":0}
+# file: {"file":"src/store/linkedWindowsStore.ts","chip":"typescript","squiggles":0}
+# file: {"file":"src/components/panels/TerminalPanel.tsx","chip":"typescript","squiggles":0}
+# file: {"file":"src/components/layout/StatusBar.tsx","chip":"typescript","squiggles":0}
+# file: {"file":"src/components/sidebar/solution/SolutionExplorer.tsx","chip":"typescript","squiggles":0}
+# file: {"file":"src/components/dialogs/NewProjectDialog.tsx","chip":"typescript","squiggles":0}
+# file: {"file":"src/components/preferences/PreferencesDialog.tsx","chip":"typescript","squiggles":0}
+# file: {"file":"src/types/project.ts","chip":"typescript","squiggles":0}
+# file: {"file":"src/vite-env.d.ts","chip":"typescript","squiggles":0}
+# file: {"file":"vite.config.ts","chip":"typescript","squiggles":1}
+# file: {"file":"tests/lspTypescript.test.mjs","chip":"typescript","squiggles":0}
+# file: {"file":"tests/ui/lib/harness.mjs","chip":"typescript","squiggles":0}
+# file: {"file":"tests/ui/project-wizard.tsx","chip":"typescript","squiggles":1}
+# problems after all files: Output | Problems | Terminal | Build (last build): 0 errors, 0 warnings · Language server (live): 2 errors, 0 warnings · the same error can appear once per source | ● | LIVE · TS | The signature '(commandId: string, showUI?: boolean | undefined, value?: string | undefined): boolean' of 'document.execCommand' is deprecated. | Craidd · TerminalPanel.tsx:223:48 · 6387 | ● | LIVE · TS | The signature '(commandId: string, showUI?: boolean | undefined, value?: string | undefined): boolean' of 'document.execCommand' is deprecated. | Craidd · TerminalPanel.tsx:227:30 · 6387 | ● | LIVE · TS | Cannot find name 'node:process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig. | Craidd · vite.config.ts:4:21 · 2591 | ● | LIVE · TS | 'file' is declared but its value is never read. | Craidd · lspTypescript.test.mjs:132:9 · 6133 | ● | LIVE · TS | Property 'closed' may not exist on type '{ wd: WebDriver; dir: any; home: any; log: any[]; records: any[]; driverPid: any; namespace: any; hostIdentity: () => Promise<{ pid: number; birth: number; parent: number; state: any; }>; ... 4 more ...; close(): Promise<...>; }'. Did you mean 'close'? | Craidd · harness.mjs:142:15 · 2568 | ● | LIVE · TS | Property 'closed' may not exist on type '{ wd: WebDriver; dir: any; home: any; log: any[]; records: any[]; driverPid: any; namespace: any; hostIdentity: () => Promise<{ pid: number; birth: number; parent: number; state: any; }>; ... 4 more ...; close(): Promise<...>; }'. Did you mean 'close'? | Craidd · harness.mjs:143:11 · 2568 | ● | LIVE · TS | Cannot find module or type declarations for side-effect import of '../../src/assets/styles/index.css'. | Craidd · project-wizard.tsx:4:8 · 2882
+# server memory: {"rssMb":145,"peakMb":145}
+✖ Craidd's own source shows no false errors (106098.672152ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 106138.824706
+
+✖ failing tests:
+
+test at docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/craidd-source.test.mjs:13:1
+✖ Craidd's own source shows no false errors (106098.672152ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   {
+  +     chip: 'typescript',
+  +     file: 'vite.config.ts',
+  +     squiggles: 1
+  +   },
+  +   {
+  +     chip: 'typescript',
+  +     file: 'tests/ui/project-wizard.tsx',
+  +     squiggles: 1
+  +   }
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/docs/feats/editor/intellisense/evidence/lsp-stage-4-slice-1-verification/scripts/craidd-source.test.mjs:28:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ { file: 'vite.config.ts', chip: 'typescript', squiggles: 1 }, { file: 'tests/ui/project-wizard.tsx', chip: 'typescript', squiggles: 1 } ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

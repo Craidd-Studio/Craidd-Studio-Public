@@ -1,0 +1,40 @@
+# type check before: clean
+# list: Rename area |  |  | 3 edits in 2 files. Nothing has been changed yet. |  | src/m.ts | open | 1 | src/u.ts | 2 |  | 1 open file will be edited but not saved. 1 other file will be written to disk. Files outside every loaded TypeScript project are not searched. |  | Cancel | Rename
+# said: Renamed area to zone: 3 edits in 2 files. |  | 1 open file not saved yet. Undo works in each one separately. |  | 1 file written to disk. Undo does not cover it; Revert does. |  | Revert rename | Dismiss
+# tabs: ["m.ts [Unsaved changes] *"]
+# changed: ["src/m.ts","src/u.ts"]
+# u.ts after: "import { zone } from \"./m\";\nexport const s = \"x y\";\nexport const one = zone(1);\n// ................area stays in this comment\n"
+# type check after: clean
+✔ U+2028 in a string above a use, file not open (8576.116619ms)
+# type check before: clean
+# list: Rename area |  |  | 3 edits in 2 files. Nothing has been changed yet. |  | src/m.ts | open | 1 | src/u.ts | open | 2 |  | 2 open files will be edited but not saved. Files outside every loaded TypeScript project are not searched. |  | Cancel | Rename
+# said: Renamed area to zone: 3 edits in 2 files. |  | 2 open files not saved yet. Undo works in each one separately. |  | Revert rename | Dismiss
+# tabs: ["u.ts [Unsaved changes]","m.ts [Unsaved changes] *"]
+# changed: ["src/m.ts","src/u.ts"]
+# u.ts after: "import { zone } from \"./m\";\nexport const s = \"xy\";\nexport const one = zone(1);\n// ................area stays in this comment\n"
+# type check after: clean
+✔ U+2028 in a string above a use, file open (11386.482205ms)
+# type check before: clean
+# list: Rename area |  |  | 3 edits in 2 files. Nothing has been changed yet. |  | src/m.ts | open | 1 | src/u.ts | 2 |  | 1 open file will be edited but not saved. 1 other file will be written to disk. Files outside every loaded TypeScript project are not searched. |  | Cancel | Rename
+# said: Renamed area to zone: 3 edits in 2 files. |  | 1 open file not saved yet. Undo works in each one separately. |  | 1 file written to disk. Undo does not cover it; Revert does. |  | Revert rename | Dismiss
+# tabs: ["m.ts [Unsaved changes] *"]
+# changed: ["src/m.ts","src/u.ts"]
+# u.ts after: "import { zone } from \"./m\";\nexport const s = \"x y\";\nexport const one = zone(1);\n// ................area stays in this comment\n"
+# type check after: clean
+✔ U+2029 in a string above a use, file not open (8762.118286ms)
+# type check before: clean
+# list: Rename area |  |  | 3 edits in 2 files. Nothing has been changed yet. |  | src/m.ts | open | 1 | src/u.ts | open | 2 |  | 2 open files will be edited but not saved. Files outside every loaded TypeScript project are not searched. |  | Cancel | Rename
+# said: Renamed area to zone: 3 edits in 2 files. |  | 2 open files not saved yet. Undo works in each one separately. |  | Revert rename | Dismiss
+# tabs: ["u.ts [Unsaved changes]","m.ts [Unsaved changes] *"]
+# changed: ["src/m.ts","src/u.ts"]
+# u.ts after: "import { zone } from \"./m\";\nexport const s = \"xy\";\nexport const one = zone(1);\n// ................area stays in this comment\n"
+# type check after: clean
+✔ U+2029 in a string above a use, file open (11388.177863ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 40148.67102

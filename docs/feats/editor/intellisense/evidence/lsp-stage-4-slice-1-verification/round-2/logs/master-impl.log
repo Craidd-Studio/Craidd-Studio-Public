@@ -1,0 +1,28 @@
+✖ Rust: a file changed while its window was hidden (39174.005523ms)
+✖ C++: a file changed while its window was hidden (35005.565251ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 74225.771079
+
+✖ failing tests:
+
+test at tests/ui/lsp-typescript.test.mjs:280:4
+✖ Rust: a file changed while its window was hidden (39174.005523ms)
+  Error: Timed out: the error at the line on screen. Last: {"done":false,"value":"Output\nProblems\nTerminal\nNo problems from the last build or the language server."}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lib/harness.mjs:139:13)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lsp-typescript.test.mjs:284:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at tests/ui/lsp-typescript.test.mjs:280:4
+✖ C++: a file changed while its window was hidden (35005.565251ms)
+  Error: Timed out: the error at the line on screen. Last: {"done":false,"value":"Output\nProblems\nTerminal\nNo problems from the last build or the language server."}
+      at Object.waitFor (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lib/harness.mjs:139:13)
+      at async TestContext.<anonymous> (file:///tmp/claude-1000/s/450038227313/scratchpad/build2/tests/ui/lsp-typescript.test.mjs:284:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
