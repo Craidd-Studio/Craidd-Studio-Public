@@ -67,6 +67,8 @@ function errorKind(error: unknown): string | null {
 export class DocumentTracker {
   private docs = new Map<string, Doc>();
   private clock = 0;
+  /** How often the writer reported room. An operation refused for lack of it may learn so only after the report. */
+  private rooms = 0;
   readonly stats = { opens: 0, changes: 0, resyncs: 0, desyncs: 0, aliases: 0 };
 
   private transport: DocTransport;
@@ -157,6 +159,7 @@ export class DocumentTracker {
     doc.state = "open";
     doc.eol = model.getEOL();
     return this.run(doc, async () => {
+      const rooms = this.rooms;
       try {
         const view = await this.transport.open(binding.session, binding.uri, binding.languageId, model.getValue());
         if (doc.binding !== binding) return;
@@ -166,7 +169,10 @@ export class DocumentTracker {
         this.events.opened(fileId, binding);
       } catch (error) {
         // Busy or closed: stay Pending; the next activation or capacity event retries.
-        if (doc.binding === binding) doc.state = "pending";
+        if (doc.binding === binding) {
+          doc.state = "pending";
+          if (errorKind(error) === "busy" && this.rooms !== rooms) { void this.activate(fileId); return; }
+        }
         throw error;
       }
     });
@@ -206,13 +212,16 @@ export class DocumentTracker {
       if ((doc.state !== "open" && doc.state !== "suspended") || doc.queue.length === 0 || doc.binding !== binding) return;
       const changes = doc.queue;
       doc.queue = [];
+      const rooms = this.rooms;
       const view = await this.transport.change(binding.session, binding.uri, doc.epoch, changes).catch((error) => {
         if (errorKind(error) === "notOpen") { doc.state = "pending"; void this.activate(fileId); return null; }
         throw error;
       });
       if (!view) return;
       this.stats.changes++;
-      if (view.sync.state === "desynced") this.enterDesync(doc, view);
+      if (view.sync.state !== "desynced") return;
+      this.enterDesync(doc, view);
+      if (this.rooms !== rooms) void this.resync(fileId);
     });
   }
 
@@ -254,6 +263,7 @@ export class DocumentTracker {
 
   /** Writer room came back: resync the active document first, then the most recently active. */
   retryResyncs(activeFileId: string | null): Promise<void> {
+    this.rooms++;
     const waiting = [...this.docs.values()].filter((d) => d.state === "desynced")
       .sort((a, b) => (b.fileId === activeFileId ? 1 : 0) - (a.fileId === activeFileId ? 1 : 0) || b.activatedAt - a.activatedAt);
     return waiting.reduce((done, doc) => done.then(() => this.resync(doc.fileId)), Promise.resolve());

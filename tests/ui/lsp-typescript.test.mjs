@@ -111,6 +111,7 @@ test("without a usable server Monaco answers and the chip says what is missing; 
   await ed.open("src", "own.ts");
   await ed.waitChip(/^typescript$/);
   await ed.waitProblems((text) => /2322/.test(text) && /2307/.test(text), "the server's errors");
+  await ed.drawn();
   assert.equal(await ed.squiggles(), 2, "the wrong type and the missing module");
   assert.equal(await ed.monacoWorker(), false);
 
@@ -736,6 +737,7 @@ test("a project over the folder limit says so and checks after a terminal comman
   assert.match(chip.title, /8192 folders/);
   // The server must have read the old version first.
   await ed.waitProblems((text) => !/not available yet|results pending/.test(text), "the first results");
+  await ed.drawn();
   assert.equal(await ed.squiggles(), 0);
   await lab.write("src/util.ts", UTIL.replace("): number {\n  return first + second", "): string {\n  return String(first + second)"));
   await sleep(2500);
