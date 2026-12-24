@@ -407,8 +407,12 @@ export const useBuild = create<BuildState>((set, get) => ({
     }
 
     if (action === "debug") {
-      if (chosen.method !== "cargo" && chosen.method !== "dotnet" && chosen.method !== "cmake") {
-        set({ status: "failed", outputTurn: claimOutput(), output: `Debugging is available for Cargo, .NET, and CMake configurations.\n` });
+      if (chosen.method !== "cargo" && chosen.method !== "dotnet" && chosen.method !== "cmake" && chosen.method !== "node") {
+        set({ status: "failed", outputTurn: claimOutput(), output: `Debugging is available for Cargo, .NET, CMake and Node configurations. For Node, set the method to node and the command to, for example, node src/main.ts.\n` });
+        return;
+      }
+      if (chosen.method === "node" && spec.program.split("/").pop() !== "node") {
+        set({ status: "failed", outputTurn: claimOutput(), output: `Debugging with Node needs a command that starts with node, such as node src/main.ts. "${chosen.name}" runs ${spec.program}.\n` });
         return;
       }
       const { useDebug } = await import("./debugStore");

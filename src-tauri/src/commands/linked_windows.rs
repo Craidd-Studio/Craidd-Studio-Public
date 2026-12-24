@@ -1918,7 +1918,7 @@ pub fn start_linked_action(
     if action == "debug" && members.iter().any(|label| registry.windows.get(label)
         .and_then(|participant| participant.specs.get("debug"))
         .is_none_or(|spec| !super::debug::adapter_available_for_method(&spec.program))) {
-        return Err("Every linked debug configuration needs its installed debugger adapter (lldb-dap or netcoredbg)".into());
+        return Err("Every linked debug configuration needs its installed debugger (lldb-dap, netcoredbg or Node.js)".into());
     }
     if members.iter().any(|label| registry.windows.get(label).is_none_or(|participant| {
         if action == "build" { !participant.can_build } else if action == "debug" { !participant.can_debug } else { !participant.can_run }

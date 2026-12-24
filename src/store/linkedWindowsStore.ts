@@ -185,7 +185,7 @@ export async function publishLinkedWindow(solution: CraiddSolution | null, clnPa
     projectKind: project?.kind ?? null,
     canBuild: Boolean(build.mainChoices.build),
     canRun: Boolean(build.mainChoices.run),
-    canDebug: debugChoice?.kind === "debug" && ["cargo", "dotnet", "cmake"].includes(debugChoice.method ?? ""),
+    canDebug: debugChoice?.kind === "debug" && ["cargo", "dotnet", "cmake", "node"].includes(debugChoice.method ?? ""),
     debugging: ["building", "starting", "running", "paused"].includes(debug.status),
     activeAction: ["building", "starting", "running", "paused"].includes(debug.status) ? "debug"
       : ["starting", "running"].includes(build.status) ? build.action : null,
@@ -489,7 +489,7 @@ export async function dispatchLinkedWindowCommand(targetLabel: string, kind: str
       selectedConfigName: selected.name, selectedProfileName: profileName,
       projectPath: project?.path ?? null, projectName: project?.name ?? null, projectKind: project?.kind ?? null,
       canBuild: Boolean(choices.build), canRun: Boolean(choices.run),
-      canDebug: debugChoice?.kind === "debug" && ["cargo", "dotnet", "cmake"].includes(debugChoice.method ?? ""), specs,
+      canDebug: debugChoice?.kind === "debug" && ["cargo", "dotnet", "cmake", "node"].includes(debugChoice.method ?? ""), specs,
     } });
     return;
   }

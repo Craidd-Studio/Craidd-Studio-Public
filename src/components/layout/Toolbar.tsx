@@ -291,7 +291,7 @@ function GoldButton({ kind, linked, nativeOwner }: { kind: Kind; linked: LinkedS
   const missingDebug = linked.members.filter((member) => !member.canDebug && member.ldiRole !== "native-library");
   const debugBlockers = [
     missingDebug.length > 0 ? `Select a supported Debug configuration in ${missingDebug.map((member) => `CS${member.windowId} (${member.projectName})`).join(", ")}` : null,
-    !linked.debugAdapterAvailable ? "Install/select the required lldb-dap or netcoredbg adapter in Preferences → Toolchain, then rescan" : null,
+    !linked.debugAdapterAvailable ? "Install or select the required debugger (lldb-dap, netcoredbg or Node.js) in Preferences → Toolchain, then rescan" : null,
   ].filter(Boolean).join("; ");
   const title = nativeDebug
       ? nativeRunning

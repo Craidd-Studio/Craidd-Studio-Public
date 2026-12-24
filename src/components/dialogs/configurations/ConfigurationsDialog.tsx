@@ -142,7 +142,8 @@ export default function ConfigurationsDialog({ onClose, initialStartupSetup = fa
         const derived = entry.method === "cargo" || entry.method === "dotnet"
           || (entry.method === "cmake" && (entry.kind === "build" || entry.kind === "debug"));
         if (!entry.command?.trim() && !derived && entry.method !== "plan") return `${name}: add an executable command.`;
-        if (entry.kind === "debug" && !["cargo", "dotnet", "cmake"].includes(entry.method ?? "")) return `${name}: debugging requires a Cargo, .NET, or CMake configuration.`;
+        if (entry.kind === "debug" && !["cargo", "dotnet", "cmake", "node"].includes(entry.method ?? "")) return `${name}: debugging requires a Cargo, .NET, CMake or Node configuration.`;
+        if (entry.kind === "debug" && entry.method === "node" && !/^(\S*\/)?node\s/.test(entry.command?.trim() ?? "")) return `${name}: the command needs to start with node, such as node src/main.ts.`;
         if (entry.cwd && (entry.cwd.startsWith("/") || entry.cwd.split(/[\\/]/).includes(".."))) return `${name}: working directory must stay inside the solution.`;
       }
       if (entry.method === "plan" && (entry.kind !== "build" || !entry.order?.steps.length)) return `${name}: build orders need at least one step and kind Build.`;

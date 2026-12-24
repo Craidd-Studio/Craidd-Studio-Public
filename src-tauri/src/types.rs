@@ -150,7 +150,7 @@ pub struct ConfigEntry {
     /// "." means the whole solution.
     #[serde(default = "default_config_target")]
     pub target: String,
-    /// Tool category: "cargo" | "npm" | "dotnet" | "cmake" | "shell" | ...
+    /// Tool category: "cargo" | "npm" | "node" | "dotnet" | "cmake" | "shell" | ...
     /// Optional; if absent, the runner falls back to reading the target
     /// project's manifest.
     #[serde(default)]

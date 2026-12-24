@@ -43,7 +43,7 @@ export interface CraiddProject {
 
 export interface BuildEntry {
   target: string;                 // path to the .craidd
-  method?: string;                // "cargo" | "npm" | "cmake" | "dotnet" | ...
+  method?: string;                // "cargo" | "npm" | "node" | "cmake" | "dotnet" | ...
   command?: string;
   cwd?: string;
 }
@@ -134,7 +134,7 @@ export interface ConfigEntry {
   relatedProjects?: string[];
   /** Explicit action references for a saved solution composition. */
   slots?: { build?: string; run?: string; debug?: string };
-  method?: string;             // "cargo" | "npm" | "dotnet" | "cmake" | "shell" | "composed" | "python"
+  method?: string;             // "cargo" | "npm" | "node" | "dotnet" | "cmake" | "shell" | "composed" | "python"
   command?: string;            // literal command; overrides method+manifest
   cwd?: string;                // relative to solution root
   origin: ConfigOrigin;
