@@ -1,0 +1,33 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.517881ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.07038ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.04193ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.03877ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.046481ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.05428ms) # SKIP
+﹣ linked: two Craidd windows on the same app (0.04547ms) # SKIP
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.0344ms) # SKIP
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.04838ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.510991ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (0.08474ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.03405ms) # SKIP
+﹣ order1: both paused, Rust continues first (0.02143ms) # SKIP
+﹣ lldbdies: lldb-dap is killed under the app (0.0281ms) # SKIP
+﹣ lldbdies-off: the same with the window switched off, which starts lldb-dap as before this work (0.01876ms) # SKIP
+# paused: {"at":"paused tally.ts:4 breakpoint","windows":["Tauri window, ID 1125899906842625, paused ran for 911ms, inspect"]}
+# 5 s after the reload: {"at":"paused tally.ts:4 breakpoint","windows":["Tauri window, ID 1125899906842625, paused ran for 911ms, inspect"],"variables":"VARIABLES | value | 1 | total | 0 | ▸ | values | Array [1, 2, 3] | factor | 1"}
+# Continue: {"at":"paused tally.ts:4 breakpoint","windows":["Tauri window, ID 1125899906842625, paused ran for 911ms, inspect"],"said":"continue: the window is not paused; choose a paused thread first | "}
+# Step over: {"at":"paused tally.ts:4 breakpoint","windows":["Tauri window, ID 1125899906842625, paused ran for 911ms, inspect"],"said":"next: the window is not paused; choose a paused thread first | "}
+# Continue again: {"at":"paused tally.ts:4 breakpoint","windows":["Tauri window, ID 1125899906842625, paused ran for 911ms, inspect"],"said":"continue: the window is not paused; choose a paused thread first | "}
+# a new breakpoint in the reloaded code: {"at":"paused tally.ts:6 breakpoint","windows":["Tauri window, ID 1125899906842625, paused ran for 911ms, inspect"],"variables":"VARIABLES | total | 96 | ▸ | values | Array [1, 2, 3] | factor | 16"}
+# Continue after that: {"at":"paused tally.ts:6 breakpoint","windows":["Tauri window, ID 1125899906842625, paused ran for 1.8s, inspect"],"said":""}
+# after Stop: nothing left (169 ms), session: terminated
+✔ reload: the app navigates its window while it is paused (31382.67935ms)
+﹣ closeshown: the app closes the window that is paused and shown (0.127741ms) # SKIP
+ℹ tests 17
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 16
+ℹ todo 0
+ℹ duration_ms 31434.532082

@@ -1,0 +1,27 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.662702ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.11156ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.0822ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.151791ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.19016ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.06637ms) # SKIP
+﹣ linked: two Craidd windows on the same app (0.03868ms) # SKIP
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.03451ms) # SKIP
+# paused in the window before the step: paused main.tsx:11 breakpoint
+# F10 on main.tsx:11, which calls Rust: 5ms running > 108ms paused lib.rs:8 breakpoint
+# stack: CALL STACK | app_lib::echolib.rs:8 | app_lib::run::{closure#1}::{closure#0}lib.rs:6 | app_lib::run::{closure#1}lib.rs:6 
+# F10 in Rust on lib.rs:8: 42ms paused lib.rs:8 breakpoint
+# F10 in Rust again: 3ms paused lib.rs:8 breakpoint
+# continue Rust: 44ms paused lib.rs:8 breakpoint > 148ms paused lib.rs:10 step
+# window after: {"variables":"VARIABLES | value | 6","stack":"CALL STACK | app_lib::echolib.rs:10 | app_lib::run::{closure#1}::{closure#0}lib.rs:6 | app_lib::run::{closure#1}lib.rs:6 | <alloc::boxed::Box<dyn core::ops::function::Fn<(tauri::ipc::Invoke,), Output = bool> + core::marker::Send + core::marker::Sync> as core::ops::function::Fn<(tauri::ipc::Invoke,)>>::callboxed.rs:2409 | <tauri::manager::AppManager>::run_invoke_handlermod.rs:472 | <tauri::webview::Webview>::on_messagemod.rs:1909 | tauri::ipc::protocol::get::<tauri_runtime_wry::Wry<tauri::EventLo"}
+# Rust only: F10 on lib.rs:8: 45ms paused lib.rs:8 breakpoint > 151ms paused lib.rs:10 step
+# Rust only: continue: 44ms paused lib.rs:10 step > 147ms running
+# after Stop: nothing left (261 ms), session: terminated
+✔ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (37979.954462ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 8
+ℹ todo 0
+ℹ duration_ms 38047.556511

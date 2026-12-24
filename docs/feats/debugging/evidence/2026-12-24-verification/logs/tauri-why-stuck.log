@@ -1,0 +1,45 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.470621ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.07264ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.04436ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.04285ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.04446ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.03918ms) # SKIP
+﹣ linked: two Craidd windows on the same app (0.034631ms) # SKIP
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.04971ms) # SKIP
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.06608ms) # SKIP
+# variables while only the window is paused: VARIABLES | value | 1 | total | 0 | ▸ | values | Array [1, 2, 3] | factor | 1
+# choose: Tauri window, ID 1125899906842625, paused ran for 911ms, inspect
+# watch total: WATCH | total | Rust is paused, and the window can only answer while Rust runs. Continue Rust to see this. | × | 
+# hover: let total: number
+# call stack: CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15
+# panel: SESSION | paused | tally.ts:4 | breakpoint | CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15 | WATCH | total | Rust is paused, and the window can only answer while Rust runs. Continue Rust to see this. | × | BREAKPOINTS · 0 | Each breakpoint stops only the session it belongs to, or every session when set to All instances. The editor shows only the viewed session's breakpoints; outlined entries here belong to another session. Click a marker to remove it, o
+# output mentions Rust is paused: false
+# any element says it: true
+# after Stop: nothing left (190 ms), session: terminated
+✔ why: what is shown for the window's values while Rust is paused (21328.443867ms)
+# stopped: {"at":"paused lib.rs:8 breakpoint","thread":"app· 83 threads▾"}
+# F10 number 1: {"at":"paused lib.rs:10 step","thread":"app· 83 threads▾","newOutput":"","alert":""}
+# F10 number 2: {"at":"paused lib.rs:6 step","thread":"app· 83 threads▾","newOutput":"","alert":""}
+# F11: paused command.rs:201 step
+# F5: {"at":"running","thread":"Threads (83)▾","variables":""}
+# F5 again: running
+# after Stop: nothing left (192 ms), session: terminated
+✔ stuck: Step over in Rust reached by a window step, as Craidd leaves it (28226.690666ms)
+# stopped: {"at":"paused lib.rs:8 breakpoint","thread":"app· 83 threads▾"}
+# chose: app, ID 2788452, paused running time unavailable, inspect
+# then: {"at":"paused lib.rs:8 breakpoint","thread":"app· 83 threads▾"}
+# F10 number 1: {"at":"paused lib.rs:10 step","thread":"app· 83 threads▾","newOutput":"","alert":""}
+# F10 number 2: {"at":"paused lib.rs:6 step","thread":"app· 83 threads▾","newOutput":"","alert":""}
+# F11: paused command.rs:201 step
+# F5: {"at":"running","thread":"Threads (83)▾","variables":""}
+# F5 again: running
+# after Stop: nothing left (180 ms), session: terminated
+✔ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (29626.322902ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 9
+ℹ todo 0
+ℹ duration_ms 79234.74729

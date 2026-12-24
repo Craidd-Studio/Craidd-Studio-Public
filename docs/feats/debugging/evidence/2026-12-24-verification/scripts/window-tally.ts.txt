@@ -1,0 +1,7 @@
+export function tally(values: number[], factor: number): number {
+  let total: number = 0;
+  for (const value of values) {
+    total += value * factor;
+  }
+  return total;
+}

@@ -1,0 +1,33 @@
+﹣ ts: run directly, a second module, steps across await, condition, values, output, exit code (0.471221ms) # SKIP
+﹣ compiled: tsc with source maps, stops in .ts; a source newer than its build is said (0.06371ms) # SKIP
+﹣ js: plain JavaScript, and another real Node named in the command (0.04018ms) # SKIP
+﹣ crash: sync (0.03785ms) # SKIP
+﹣ crash: rejection (0.051ms) # SKIP
+﹣ crash: esmtop (0.04817ms) # SKIP
+﹣ crash: syntax (0.04795ms) # SKIP
+﹣ crash: nofile (0.033591ms) # SKIP
+﹣ port: address, browser, forged origin and host, and closed after every kind of end (0.04776ms) # SKIP
+﹣ linked: two windows, different programs, Stop and breakpoints stay their own (0.493711ms) # SKIP
+﹣ nonode: missing, too old, not a Node (3.254348ms) # SKIP
+# flag: {"session":{"reason":null,"where":null,"status":"running"},"listening":["127.0.0.1:44973"],"output":"Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node --inspect=0.0.0.0:9339 srv.ts | Starting the program with Node… | Left out while debugging: --inspect=0.0.0.0:9339 | serving 2896388 | "}
+✔ extra flag: inspector options cannot open the port to other computers (5239.321803ms)
+# portflag: {"session":{"reason":null,"where":null,"status":"running"},"listening":["127.0.0.1:39797"],"output":"Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node --inspect-port 0.0.0.0:9339 srv.ts | Starting the program with Node… | Left out while debugging: --inspect-port 0.0.0.0:9339 | serving 2896712 | "}
+✔ extra portflag: inspector options cannot open the port to other computers (5452.072132ms)
+# envfile: {"session":{"reason":null,"where":null,"status":"running"},"listening":["127.0.0.1:37891"],"output":"Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node --env-file=.env srv.ts | Starting the program with Node… | serving 2897037 | "}
+✔ extra envfile: inspector options cannot open the port to other computers (5464.466801ms)
+# processes: [{"pid":2897392,"ports":["127.0.0.1:45289"]},{"pid":2897402,"ports":[]}]
+# output: Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node main.mjs | Starting the program with Node… | child ran | from worker done | 
+# left after Stop: []
+✔ extra children: a worker and a child process run and end with Stop (7330.342562ms)
+# tsx: {"session":"terminated","output":"Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | $ node view.tsx | Starting the program with Node… | launch: Node cannot run .tsx files. To debug view.tsx, compile it with source maps and debug the JavaScript (your breakpoints in the TypeScript file still work). | "}
+✔ extra tsx: refused with a message (4744.249143ms)
+# npm: {"session":"idle","output":"Output | Problems | Terminal | Build / Debug | Language Server | ↓ Following | Debugging with Node needs a command that starts with node, such as node src/main.ts. \"Debug it\" runs npm. | "}
+✔ extra npm: refused with a message (4687.389841ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 11
+ℹ todo 0
+ℹ duration_ms 32968.146579

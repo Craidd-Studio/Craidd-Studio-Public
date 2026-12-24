@@ -1,0 +1,26 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.454331ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.06785ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.04112ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.038281ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.04356ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.03848ms) # SKIP
+﹣ linked: two Craidd windows on the same app (0.04902ms) # SKIP
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.03424ms) # SKIP
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.04941ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.154211ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (0.517141ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.05879ms) # SKIP
+# both paused: {"at":"paused lib.rs:13 breakpoint","windows":["Tauri window, ID 1125899906842625, paused ran for 909ms, inspect"]}
+# Continue with Rust selected: {"at":"paused tally.ts:4 breakpoint","thread":"Tauri window· 84 threads▾","variables":"VARIABLES | value | 1 | total | 0 | ▸ | values | Array [1, 2, 3] | factor | 1"}
+# then step the window: {"at":"paused tally.ts:3 step","variables":"VARIABLES | value | 1 | total | 1 | ▸ | values | Array [1, 2, 3] | factor | 1"}
+# continue: {"at":"running","windows":["Tauri window, ID 1125899906842625, running ran for 3.8s, pause this window"]}
+# after Stop: nothing left (156 ms), session: terminated
+✔ order1: both paused, Rust continues first (22614.013059ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 12
+ℹ todo 0
+ℹ duration_ms 22665.334779

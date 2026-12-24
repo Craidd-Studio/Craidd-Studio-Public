@@ -1,0 +1,15 @@
+import { invoke } from '@tauri-apps/api/core';
+import { tally } from './tally';
+
+const out = document.getElementById('root')!;
+const loaded: string = 'once';
+let round: number = 0;
+
+async function beat(): Promise<void> {
+  round += 1;
+  const sum: number = tally([1, 2, 3], round);
+  const reply: string = await invoke<string>('echo', { value: sum });
+  out.textContent = `${loaded} ${reply} beat ${round}`;
+}
+
+setInterval(() => void beat(), 900);

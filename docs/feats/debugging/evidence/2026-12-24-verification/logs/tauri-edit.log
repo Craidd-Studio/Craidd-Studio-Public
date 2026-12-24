@@ -1,0 +1,34 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.454781ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.068081ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.04177ms) # SKIP
+# A outside edit, breakpoint left in place, still paused: {"at":"paused tally.ts:6 breakpoint","listed":["tally.ts:6","tally.ts:6","tally.ts:6"],"editor":"export function tally(values: number[], factor: number): number { | let total: number = 0; | for (const value of values)"}
+# A continue: {"at":"paused tally.ts:6 breakpoint","listed":["tally.ts:6","tally.ts:6","tally.ts:6"],"windows":["Tauri window, ID 1125899906842625, paused ran for 1.8s, inspect"],"variables":"VARIABLES | value | 1 | total | 0 | ▸ | values | Array [1, 2, 3] | factor | 1"}
+# A editor after: export function tally(values: number[], factor: number): number { | let total: number = 0; | for (const value of values) { | total += value * factor; | } | retu
+# A continue again: {"at":"paused tally.ts:6 breakpoint","listed":["tally.ts:6","tally.ts:6","tally.ts:6"],"windows":["Tauri window, ID 1125899906842625, paused ran for 1.8s, inspect"],"variables":"VARIABLES | value | 2 | total | 1 | ▸ | values | Array [1, 2, 3] | factor | 1"}
+# A dialog or output: {"dialog":"","output":"I3 to get accelerated rendering | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:36115). | Reloading the window once, so breakpoints in code that runs as it loads can stop. | Native execution observed. Application readiness is separate from debugger startup. | "}
+# after Stop A: nothing left (160 ms), session: terminated
+# B typed and saved while paused: {"at":"paused tally.ts:6 breakpoint","listed":["tally.ts:6","tally.ts:6","tally.ts:8"],"editor":"// typed one | // typed two | export function tally(values: number[], factor: number): number { | let total: number = 0;","disk":["// typed one","// typed two","export function tally(values: number[], factor: number): number {"]}
+# B continue: {"at":"paused tally.ts:8 breakpoint","listed":["tally.ts:8","tally.ts:8","tally.ts:8"],"windows":["Tauri window, ID 1125899906842625, paused ran for 1.8s, inspect"],"variables":"VARIABLES | total | 6 | ▸ | values | Array [1, 2, 3] | factor | 1"}
+# B continue again: {"at":"paused tally.ts:8 breakpoint","listed":["tally.ts:8","tally.ts:8","tally.ts:8"],"windows":["Tauri window, ID 1125899906842625, paused ran for 2.7s, inspect"],"variables":"VARIABLES | total | 12 | ▸ | values | Array [1, 2, 3] | factor | 2"}
+# C syntax error: {"at":"paused tally.ts:8 breakpoint","windows":["Tauri window, ID 1125899906842625, paused ran for 2.7s, inspect"],"output":"I3 to get accelerated rendering | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:43081). | Reloading the window once, so breakpoints in code that runs as it loads can stop. | Native execution observed. Application readiness is separate from debugger startup. | "}
+# C fixed: {"at":"paused tally.ts:8 breakpoint","windows":["Tauri window, ID 1125899906842625, paused ran for 2.7s, inspect"],"output":"I3 to get accelerated rendering | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:43081). | Reloading the window once, so breakpoints in code that runs as it loads can stop. | Native execution observed. Application readiness is separate from debugger startup. | "}
+# C continue: {"at":"running","listed":null,"windows":["Tauri window, ID 1125899906842625, running ran for 6.5s, pause this window"],"variables":""}
+# after Stop B: nothing left (160 ms), session: terminated
+✔ edit: the file is changed while the window is paused, outside and inside Craidd (53006.621057ms)
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.250681ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.05698ms) # SKIP
+﹣ linked: two Craidd windows on the same app (0.03846ms) # SKIP
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.01964ms) # SKIP
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.01817ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.0241ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (0.016ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.015121ms) # SKIP
+﹣ order1: both paused, Rust continues first (0.01805ms) # SKIP
+ℹ tests 13
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 12
+ℹ todo 0
+ℹ duration_ms 53056.728045

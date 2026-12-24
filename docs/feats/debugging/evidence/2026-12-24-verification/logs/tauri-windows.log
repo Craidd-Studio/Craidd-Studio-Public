@@ -1,0 +1,35 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.438201ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.068041ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.04115ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.03788ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.04286ms) # SKIP
+# threads: ["app, ID 2812806, unknown observed for 3.1s, pause to inspect","Tauri window, ID 1125899906842625, running ran for 2.7s, pause this window","Tauri window 2, ID 1125899906842626, running ran for 2.7s, pause this window"]
+# breakpoint hit in two windows: {"at":"paused tally.ts:4 breakpoint","threads":["Tauri window, ID 1125899906842625, paused ran for 4.5s, inspect","Tauri window 2, ID 1125899906842626, paused ran for 4.5s, inspect"]}
+# step one: paused tally.ts:3 step
+# continue one: the other is shown: {"at":"paused tally.ts:4 breakpoint","threads":["Tauri window 2, ID 1125899906842626, paused ran for 4.5s, inspect","Tauri window, ID 1125899906842625, running ran for 6.7s, pause this window"]}
+# continue other: {"at":"running","threads":["Tauri window, ID 1125899906842625, running ran for 9.1s, pause this window","Tauri window 2, ID 1125899906842626, running ran for 6.7s, pause this window"]}
+# choose side: Tauri window 2, ID 1125899906842626, paused ran for 8.1s, inspect
+# before close: {"at":"paused tally.ts:4 breakpoint","threads":["Tauri window 2, ID 1125899906842626, paused ran for 8.1s, inspect","Tauri window, ID 1125899906842625, paused ran for 10.8s, inspect"]}
+# side closed while paused: {"at":"paused tally.ts:4 breakpoint","threads":["Tauri window 2, ID 1125899906842626, paused ran for 8.1s, inspect"],"output":"d rendering | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:38159). | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:38159). | Native execution observed. Application readiness is separate from debugger startup. | "}
+# continue after close: {"at":"running","threads":["Tauri window 2, ID 1125899906842626, running ran for 10.3s, pause this window"]}
+# paused before reload: paused tally.ts:4 breakpoint
+# reloaded by Rust while paused: {"at":"paused tally.ts:4 breakpoint","threads":["Tauri window 2, ID 1125899906842626, paused ran for 11.7s, inspect"],"stack":"CALL STACK | tallytally.ts:4 | beatmain.tsx:10 | beatmain.tsx:8 | (anonymous)main.tsx:15"}
+# continue after reload: {"at":"paused tally.ts:4 breakpoint","threads":["Tauri window 2, ID 1125899906842626, paused ran for 11.7s, inspect"],"output":" only this computer can reach (127.0.0.1:38159). | Debugging the window's TypeScript too, through a port only this computer can reach (127.0.0.1:38159). | Native execution observed. Application readiness is separate from debugger startup. | continue: the window is not paused; choose a paused thread first | "}
+# breakpoint after reload: paused tally.ts:4 breakpoint
+# after Stop, two-window app: nothing left (165 ms), session: terminated
+✔ windows: an app with two windows, one closed or reloaded while paused (48464.525468ms)
+﹣ linked: two Craidd windows on the same app (0.162331ms) # SKIP
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.04286ms) # SKIP
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.06667ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.0458ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (0.02049ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.030391ms) # SKIP
+﹣ order1: both paused, Rust continues first (0.01792ms) # SKIP
+ℹ tests 13
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 12
+ℹ todo 0
+ℹ duration_ms 48511.546548

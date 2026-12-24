@@ -1,0 +1,38 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.493431ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.06603ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.04073ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.03823ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.04643ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.04898ms) # SKIP
+﹣ linked: two Craidd windows on the same app (0.049071ms) # SKIP
+# Run: listening: {"app":[],"others":["127.0.0.1:38701","127.0.0.1:41887","127.0.0.1:51909"]}
+▶ off: Run, the release profile, the switch and an old Node open nothing
+  ✔ Run (10003.943181ms)
+# switch off: stop: {"at":"paused lib.rs:8 breakpoint","threads":[],"problems":"Remove breakpoint / Remove breakpoint"}
+# switch off: output: Debugger connected; waiting for native execution or a reported breakpoint stop…
+# switch off: listening: {"app":[],"others":["127.0.0.1:1461","127.0.0.1:36931","127.0.0.1:45321","127.0.0.1:58151"]}
+  ✔ switch off (16192.080896ms)
+# old Node: stop: {"at":"paused lib.rs:8 breakpoint","threads":[],"problems":"Remove breakpoint / Remove breakpoint"}
+# old Node: output: Debugging Rust only, not the window's TypeScript: Node 20.11.0 is too old to debug with. Debugging TypeScript and JavaScript needs Node 22.2 or later, and 22.18 or later to run .ts files directly. Install a newer Node, or choose one in File → Preferences → Toolchain. | Debugger connected; waiting for native execution or a reported breakpoint stop…
+# old Node: listening: {"app":[],"others":["127.0.0.1:1461","127.0.0.1:40311","127.0.0.1:42289","127.0.0.1:46333"]}
+  ✔ old Node (16237.309651ms)
+✔ off: Run, the release profile, the switch and an old Node open nothing (42434.54814ms)
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.047991ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.02157ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (0.01158ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.0126ms) # SKIP
+﹣ order1: both paused, Rust continues first (0.02029ms) # SKIP
+﹣ lldbdies: lldb-dap is killed under the app (0.01836ms) # SKIP
+﹣ lldbdies-off: the same with the window switched off, which starts lldb-dap as before this work (0.01531ms) # SKIP
+﹣ reload: the app navigates its window while it is paused (0.01286ms) # SKIP
+﹣ closeshown: the app closes the window that is paused and shown (0.01424ms) # SKIP
+﹣ release: Debug with the release profile (0.01172ms) # SKIP
+﹣ release: Debug with the release in the command (0.01118ms) # SKIP
+ℹ tests 22
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 18
+ℹ todo 0
+ℹ duration_ms 42488.595658

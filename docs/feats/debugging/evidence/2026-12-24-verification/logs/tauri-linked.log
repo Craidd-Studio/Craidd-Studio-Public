@@ -1,0 +1,29 @@
+﹣ flow: load code, a second file, condition, values, steps, and a step that calls Rust (0.445601ms) # SKIP
+﹣ both: Rust stops while the window is paused, continued in either order (0.06817ms) # SKIP
+﹣ stops: Stop at awkward moments, then Debug works again (0.04715ms) # SKIP
+﹣ edit: the file is changed while the window is paused, outside and inside Craidd (0.03763ms) # SKIP
+﹣ ports: address, browser, forged origin, another program, and every kind of end (0.0451ms) # SKIP
+﹣ windows: an app with two windows, one closed or reloaded while paused (0.045111ms) # SKIP
+# two apps: [{"pid":2814034,"ports":["127.0.0.1:36251","127.0.0.1:32999"]},{"pid":2814507,"ports":["127.0.0.1:34397","127.0.0.1:45571"]}]
+# window 2 paused: paused tally.ts:4 breakpoint
+# window 1 meanwhile: running
+# after Stop in window 1: {"apps":[{"pid":2814507,"ports":["127.0.0.1:34397","127.0.0.1:45571"]}],"vite":1}
+# window 2 steps: paused tally.ts:3 step
+# window 2 continues: running
+# window 1 stays over: terminated
+# after Stop in window 2: nothing left (188 ms), session: terminated
+✔ linked: two Craidd windows on the same app (20296.696592ms)
+﹣ off: Run, the release profile, the switch and an old Node open nothing (0.16808ms) # SKIP
+﹣ stepcall: a window step over a line that calls Rust, and a Rust step there, with a timeline (0.04439ms) # SKIP
+﹣ why: what is shown for the window's values while Rust is paused (0.03115ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, as Craidd leaves it (0.01627ms) # SKIP
+﹣ stuck: Step over in Rust reached by a window step, after choosing the Rust thread (0.02026ms) # SKIP
+﹣ order1: both paused, Rust continues first (0.0144ms) # SKIP
+ℹ tests 13
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 12
+ℹ todo 0
+ℹ duration_ms 20343.547622
