@@ -152,7 +152,7 @@ From the [quality gates](../uiux/public-release-quality-gates.md).
 | PR-09 Profiling at scale | Not run | Release build needed |
 | PR-10 Layout and keyboard | Menus pass | Scaling, sizes and accessibility |
 | PR-11 Data safety | Save checks pass, also on a VirtualBox share in Mint | Outside edits unnoticed while the window has focus (`59642eb4`) |
-| PR-12 Honest claims | Open | The README mentions published prerelease builds; there are none (`c3ad3a81`) |
+| PR-12 Honest claims | Open | The README now says no binary release has been published (`c3ad3a81`, done). Claims must be checked again on the frozen candidate |
 
 ## Cleanup
 
@@ -195,7 +195,7 @@ Blockers are the five in the [verdict](#verdict).
 | `9569c896` | Blocker | Install, upgrade, downgrade and uninstall tests |
 | `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
 | `9f917374` | High | Retest in the VMs what the host could not settle |
-| `124c4c36`, `5f78f234`, `697ce4d7` | High | Release assets and checksums; one version number everywhere; pinned tools and a clean build machine |
+| `124c4c36`, `697ce4d7` | High | Release assets and checksums; pinned tools and a clean build machine. The version tool (`5f78f234`) is done |
 | `14ddabbd` | High | Choose and probe the C# language server |
 | `4f797fc4` | High if Unity is advertised | Unity event loss, replay and profiler layout |
 | `26135ea2` | Medium | Merge the four VM lanes' evidence |
@@ -208,12 +208,11 @@ Blockers are the five in the [verdict](#verdict).
 | `67382ec8`, `171a0fe1` | Medium | Terminal: Ctrl+Shift+V on Mint, middle click |
 | `0a72c18f` | Close after a check | 24-bit colours; seen fixed on the host |
 | `5d22fec2` | Medium | Terminal in the Fedora VM (use current master, not `0d04535`) |
-| `c3ad3a81` | Low, before release | README claim about published builds |
 | `ffee31f3`, `d2cb1a0a` | Low | Two clangd gaps; one timing-dependent test |
 | `3453631a` | Close | An earlier version of this consolidation; the operator can cancel it |
 
 
 ---
 
-*Last updated: 23 December 2026. Author(s): ShinkuKira21.*
+*Last updated: 24 December 2026. Author(s): ShinkuKira21.*
 *This document is a record.*
