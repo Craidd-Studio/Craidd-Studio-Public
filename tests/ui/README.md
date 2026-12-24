@@ -101,8 +101,8 @@ open.
 desktop with a separate D-Bus, clipboard and keyboard focus, so it does not
 disturb the desktop you are using. `GDK_BACKEND=x11` runs the app under X11;
 the default is Wayland. It needs `mutter`, `dbus-run-session` and, for
-`terminal-clipboard.test.mjs`, Python with GTK 3. It is not a full desktop
-session: input methods, portals and settings daemons are missing.
+`terminal-clipboard.test.mjs`, Python with GTK 3 (`terminal-mouse.test.mjs` needs
+only Python 3). It is not a full desktop session: input methods, portals and settings daemons are missing.
 
 ## Language servers
 
