@@ -5,7 +5,8 @@
 **Status:** Style-only option (A) approved by ShinkuKira21 and applied on
 29 November 2026. The CSP string is unchanged. The
 [bug record](../bugs/29-11-2026/packaged-editor-csp.md) holds the cause, the
-evidence and what has not been tested. The visual result is not confirmed yet.
+evidence and what has not been tested. Rendering was confirmed on the Arch host
+on 24 December 2026; the distribution packages have not been retested.
 
 **Correction, 29 November:** an earlier approval (18 October) exists only in a
 Codex snapshot and never reached a branch. The analysis below also did not say:
@@ -68,5 +69,5 @@ and the installed `@tauri-apps/cli/config.schema.json` description of
 
 ---
 
-*Last updated: Phase 3.x / 3.5, 29 November 2026. Author: ShinkuKira21.*
+*Last updated: Phase 3.x / 3.5, 24 December 2026. Author: ShinkuKira21.*
 *This document is a record.*

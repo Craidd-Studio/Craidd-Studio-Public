@@ -107,6 +107,23 @@ nothing. Until 23 December 2026 this affected terminal paste and close, unsaved
 configuration changes, LDI origin moves and reproductions, and the linked
 action reset. `tests/confirmAction.test.mjs` rejects new uses.
 
+### 24-bit colours and the page's style policy
+
+xterm.js colours 24-bit text with an inline `style` attribute, so the embedded
+page has to allow inline styles. Tauri would add a nonce to `style-src`, and
+browsers then ignore `'unsafe-inline'`: that text fell back to the default
+colour, while the 16 and 256-colour palettes, which use classes, still worked.
+`tauri.conf.json` exempts `style-src`, and only that, from Tauri's change.
+`tauri dev` sends no policy and cannot show the fault.
+
+The trade-off is that HTML injected into the page could also style itself, for
+example to cover a control with a misleading one. It still cannot run inline
+scripts. Program output cannot use this: xterm.js draws it as text, never as
+HTML. The options and the approval are in the
+[bug record](../../bugs/29-11-2026/packaged-editor-csp.md).
+`tests/ui/inline-styles.test.mjs` checks the terminal, the editor and that an
+injected script stays blocked.
+
 ### Reading the clipboard
 
 WebKitGTK refuses `execCommand("paste")` and `navigator.clipboard.readText()`,

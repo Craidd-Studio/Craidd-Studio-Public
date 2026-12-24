@@ -2,8 +2,8 @@
 
 **Roadmap track:** Phase 3.x editor reliability.
 **Status:** Cause confirmed. Option A approved and applied, 29 November 2026.
-The embedded build's policy is checked. The editor has not been checked by
-eye, so F5 and F1 are not confirmed as fixed.
+The embedded build's policy and, since December, its rendering are checked on
+the Arch host. The Fedora and Debian packages have not been retested.
 **Findings:** Fedora F5 (E1), Debian F1. **Baseline:** `18af390`.
 
 ## Where the earlier fix went
@@ -114,6 +114,23 @@ same source, with the exemption turned off at build time.
 
 `tests/contentSecurityPolicy.test.mjs` checks the exemption and the CSP string.
 
+## Results, 24 December 2026
+
+The same fault removed 24-bit colours from the integrated terminal (Mint T4),
+because xterm.js also uses `style` attributes. Mint tested `0d04535`, which did
+not contain this fix. No further policy change was needed.
+
+`tests/ui/inline-styles.test.mjs` ran on embedded debug builds of `a8700e5`
+with WebKitGTK 2.54.5, under X11 and Wayland on a private headless desktop:
+
+| Build | 24-bit text `#ff8000` | 24-bit background `#123456` | `Program.cs` in the editor | Inline script |
+| --- | --- | --- | --- | --- |
+| With the exemption | `rgb(255, 128, 0)` | `rgb(18, 52, 86)` | 17 lines, none stacked or collapsed, 17 numbers, 6 colours | blocked |
+| Exemption turned off (Wayland only) | `rgb(228, 233, 241)`, the default colour | not reached | not reached | not reached |
+
+With the exemption, no other policy violation was reported before the script
+check. An installed package was not tested.
+
 ## Original plan after approval
 
 1. Apply the chosen option and update the proposal.
@@ -126,15 +143,12 @@ same source, with the exemption turned off at build time.
 
 ## Not tested
 
-- How the editor looks and behaves in the embedded build, including
-  keyboard focus on Wayland. The snapshot's Wayland runs lost focus, and
+- Keyboard focus on Wayland. The snapshot's Wayland runs lost focus, and
   the cause is unknown.
-- Whether an injected script is blocked in the running app. It was blocked
-  in the standalone Monaco page.
 - The Fedora and Debian packages. Each needs rebuilding from the fix
   commit and retesting in its own lane.
 
 ---
 
-*Last updated: Phase 3.x, 29 November 2026. Author(s): ShinkuKira21.*
+*Last updated: Phase 3.x, 24 December 2026. Author(s): ShinkuKira21.*
 *This document is a record.*
