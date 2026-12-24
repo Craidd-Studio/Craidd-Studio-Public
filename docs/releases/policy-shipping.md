@@ -97,7 +97,7 @@ distribution.
 
 ### Where the version is stored today
 
-All five read `0.1.0`. Nothing checks that they agree.
+All five read `0.1.0`.
 
 | File | What uses it |
 | --- | --- |
@@ -107,8 +107,20 @@ All five read `0.1.0`. Nothing checks that they agree.
 | `src-tauri/Cargo.lock` | Lock entry for `craidd-studio` |
 | `package-lock.json` | Lock entry for the root package |
 
-**Required before the first release:** one command that sets all five, and a
-check that fails when they differ from each other or from the tag.
+**Works today:** [`scripts/release-version.mjs`](../../scripts/release-version.mjs)
+sets all five and fails, naming each place, when they differ from each other
+or from a tag:
+
+```bash
+npm run version:set -- X.Y.Z
+```
+
+```bash
+npm run version:check -- vX.Y.Z
+```
+
+Without a tag, the check only compares the files. It accepts no pre-release
+suffix. No hook or workflow runs it, so the release procedure must.
 
 ### Rules
 
@@ -303,7 +315,8 @@ recorded as NOT RUN.
 
 ### Publication
 
-1. Freeze one commit. Version files agree; the tree is clean.
+1. Freeze one commit. `npm run version:check -- vX.Y.Z` passes; the tree is
+   clean.
 2. Pass the quality gates on that commit.
 3. Build in the release environment, rename, hash, write provenance.
 4. Run section 8 on those files. Any rebuild restarts this step.
@@ -355,7 +368,7 @@ Posted to the Clanker Job Board (CJB) on 23 December 2026.
 
 | Gap | Work needed before the first release | CJB job |
 | --- | --- | --- |
-| G1 | One command and a check for the version in five files and the tag | `5f78f234-53f7-47d2-97b0-a961810973cb` |
+| G1 | Version command and check: built, see section 4 | `5f78f234-53f7-47d2-97b0-a961810973cb` |
 | G2 | Release assembly: locked build, asset names, `SHA256SUMS`, provenance | `124c4c36-3c3c-4763-8a9d-45ae79444b8c` |
 | G3 | Licence, third-party notices, package metadata, `.rpm` launcher | `6e419b4c-9344-4ba8-828a-0da02fbef766` |
 | G4 | Install, upgrade, downgrade and uninstall of the candidate's packages (after G2, G3) | `9569c896-d4ae-40de-9498-1c4bd86a256a` |
@@ -382,5 +395,5 @@ decisions below.
 
 ---
 
-*Last updated: 23 December 2026. Author(s): ShinkuKira21.*
+*Last updated: 24 December 2026. Author(s): ShinkuKira21.*
 *This document is a design.*
