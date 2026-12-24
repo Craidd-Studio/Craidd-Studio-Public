@@ -15,9 +15,12 @@ export default function MetricImportPanel(){
  // A new source can be selected before its metadata arrives. Reset the entire
  // view at that boundary, before render: layout effects run too late to keep
  // old graphs, summaries and inspected rows away from a different schema.
- return <MetricSourceWorkbench key={`${state.selected}:${state.table}:${source?.tables[state.table]?.interpretationRevision}`}/>;
+ // Notices live out here because applying an interpretation is such a boundary, and must still be able to say so.
+ const [notice,setNotice]=useState("");
+ useEffect(()=>setNotice(""),[state.selected,state.table]);
+ return <MetricSourceWorkbench key={`${state.selected}:${state.table}:${source?.tables[state.table]?.interpretationRevision}`} notice={notice} setNotice={setNotice}/>;
 }
-function MetricSourceWorkbench(){
+function MetricSourceWorkbench({notice,setNotice}:{notice:string;setNotice:(notice:string)=>void}){
  const state=useMetrics(),source=state.sources.find(s=>s.id===state.selected),group=source?.tables[state.table],rows=source?.rows[state.table]??0;
  const focus=useLayout(s=>s.profilerFocus),setFocus=useLayout(s=>s.setProfilerFocus);
  const [tab,setTab]=useState("Time series"),[visible,setVisible]=useState<number[]>([]),[search,setSearch]=useState("");
@@ -26,7 +29,7 @@ function MetricSourceWorkbench(){
  const [inspection,setInspection]=useState<MetricInspection|null>(null),[rowIndex,setRowIndex]=useState(1),[rowDraft,setRowDraft]=useState(""),[column,setColumn]=useState(0),[keyChoice,setKeyChoice]=useState<number|null>(null),[worst,setWorst]=useState<MetricRow[]>([]);
  const [mode,setMode]=useState<"line"|"points"|"windows">("line"),[scale,setScale]=useState<"unit"|"separate">("unit"),[showSources,setShowSources]=useState(true),[inspector,setInspector]=useState<boolean|null>(null),[dockHeight,setDockHeight]=useState(240);
  const [compact,setCompact]=useState(false);
- const [paths,setPaths]=useState(""),[savePath,setSavePath]=useState(""),[notice,setNotice]=useState(""),[pending,setPending]=useState(false),[loaded,setLoaded]=useState("");
+ const [paths,setPaths]=useState(""),[savePath,setSavePath]=useState(""),[pending,setPending]=useState(false),[loaded,setLoaded]=useState("");
  const key=`${source?.id}:${state.table}:${group?.interpretationRevision}`,viewKey=`${source?.id}:${state.table}`,current=useRef(key);current.current=key;
  const main=useRef<HTMLDivElement>(null),rowSeq=useRef(0),rangeSeq=useRef(0),lastView=useRef<MetricView|null>(null),ready=!!group&&rows>0;
  const fail=(error:unknown)=>state.setError(String(error));

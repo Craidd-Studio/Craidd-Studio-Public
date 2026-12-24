@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { launch, openSolution } from './lib/harness.mjs';
 import { showProfiler } from './lib/profiler.mjs';
+import { sourceId as selectedSource, openPaths, showView, closeInspector, applyInterpretation } from './lib/metrics.mjs';
 
 const enabled = process.env.CRAIDD_TEST_METRICS === '1';
 const setValue = (app, selector, value) => app.wd.execute(`const el=document.querySelector(arguments[0]);
@@ -30,27 +31,31 @@ test('GR-001 M1 real desktop import, joins, immutable reopen, recovery and scale
   const env={XDG_RUNTIME_DIR:runtime};
   let app=await launch('metric-import',{environment:env});t.after(async()=>{if(app)await app.close();});
   await openSolution(app,solution);await showProfiler(app);await button(app,'Open in Editor Panel');await button(app,'Imported metrics');
-  await app.wd.execute("document.querySelector('.metric-paths').open=true");
+  await openPaths(app);
   await setValue(app,'[aria-label="Metric import paths"]',main+'\n'+companion);await button(app,'Import paths');
   await app.waitFor('CSV groups ready',async()=>({done:await app.wd.execute('return !!document.querySelector("[aria-label=\\"Metric range graph\\"]")')}));
-  const sourceId=await app.wd.execute('return document.querySelector("[aria-label=\\"Metric source set\\"]").value');
+  const sourceId=await selectedSource(app);
   const action=request=>app.invoke('metric_action',{request});
   const status=await action({op:'status',id:sourceId});
   assert.deepEqual(status.rows,[5,3]);assert.equal(status.tables[0].coverage.invalid,2);assert.equal(status.tables[0].coverage.unsupported,1);
   assert.equal(status.tables[0].sha256,originalHash);assert.equal(status.tables[0].axis.windowSeconds,null);
+  await showView(app,'Largest values');
   await app.wd.execute('const s=document.querySelector("[aria-label=\\"Metric series\\"]");s.value="1";s.dispatchEvent(new Event("change",{bubbles:true}));');
   await button(app,'Find worst windows / largest values');
   await app.waitFor('worst values',async()=>({done:await app.wd.execute('return document.querySelector("[aria-label=\\"Worst metric windows\\"] tbody tr")?.textContent.includes("70")')}));
-  await setValue(app,'[aria-label="Metric row number"]',2);await button(app,'Inspect row');
+  await showView(app,'Table');await setValue(app,'[aria-label="Metric row number"]',2);await button(app,'Inspect row');
   await app.waitFor('original row inspector',async()=>({done:await app.wd.execute('return document.querySelector("[aria-label=\\"Inspected metric row\\"]")?.textContent.includes("slow")')}));
-  await button(app,'Interpretation and joins');await button(app,'Set join rule');await button(app,'Inspect row');
+  // A join is now a staged edit: preview it, then apply it, before rows can use it.
+  await showView(app,'Columns…');await button(app,'Stage join rule');await applyInterpretation(app);
+  await app.waitFor('join applied',async()=>({done:(await action({op:'status',id:sourceId})).joins.length===1}));
+  await showView(app,'Table');await setValue(app,'[aria-label="Metric row number"]',2);await button(app,'Inspect row');
   await app.waitFor('named key companion',async()=>({done:await app.wd.execute('return document.querySelector("[aria-label=\\"Inspected metric row\\"]")?.textContent.includes("60")')}));
-  await setValue(app,'[aria-label="Metric row number"]',3);await button(app,'Inspect row');
-  await app.waitFor('unjoined row visible',async()=>({done:await app.wd.execute('return document.querySelector("[aria-label=\\"Inspected metric row\\"]")?.textContent.includes("Unjoined; no unique match")')}));
-  await setValue(app,'[aria-label="Metric snapshot path"]',snapshot);await button(app,'Save snapshot path');
+  await closeInspector(app);await setValue(app,'[aria-label="Metric row number"]',3);await button(app,'Inspect row');
+  await app.waitFor('unjoined row visible',async()=>({done:await app.wd.execute('return document.querySelector("[aria-label=\\"Inspected metric row\\"]")?.textContent.includes("Unjoined: no unique match")')}));
+  await openPaths(app);await setValue(app,'[aria-label="Metric snapshot path"]',snapshot);await button(app,'Save snapshot path');
   await app.waitFor('snapshot persisted',async()=>({done:await stat(snapshot).then(()=>true).catch(()=>false)}));
   // Editing the import later must not rewrite the saved artifact.
-  await setValue(app,'[aria-label="Unit p99_ms"]','us');await button(app,'Apply interpretation');
+  await showView(app,'Columns…');await setValue(app,'[aria-label="Unit p99_ms"]','us');await applyInterpretation(app);
   await app.waitFor('new interpretation',async()=>({done:(await action({op:'status',id:sourceId})).tables[0].columns[1].unit==='us'}));
   assert.equal(hash(await readFile(main)),originalHash,'import never modifies producer bytes');
   app.record('small-file-acceptance',{source:status,snapshot,producerHashUnchanged:true});
@@ -58,14 +63,15 @@ test('GR-001 M1 real desktop import, joins, immutable reopen, recovery and scale
   await unlink(main);await unlink(companion);
   app=await launch('metric-snapshot-reopen',{environment:env});
   await openSolution(app,solution);await showProfiler(app);await button(app,'Open in Editor Panel');await button(app,'Imported metrics');
-  await app.wd.execute("document.querySelector('.metric-paths').open=true");
+  await openPaths(app);
   await setValue(app,'[aria-label="Metric import paths"]',snapshot);await button(app,'Open snapshot path');
   await app.waitFor('snapshot reopened without CSVs',async()=>({done:await app.wd.execute('return !!document.querySelector("[aria-label=\\"Metric range graph\\"]")')}));
-  const snapId=await app.wd.execute('return document.querySelector("[aria-label=\\"Metric source set\\"]").value');
+  const snapId=await selectedSource(app);
   const reopened=await action({op:'status',id:snapId});assert.equal(reopened.tables[0].columns[1].unit,'ms');assert.equal(reopened.tables[0].snapshot,true);assert.equal(reopened.joins.length,1);
   await assert.rejects(action({op:'interpret',id:snapId,table:0,columns:reopened.tables[0].columns,axis:reopened.tables[0].axis}),/immutable/);
   app.record('snapshot-reopen',{source:reopened,originalFilesDeleted:true,restartedApp:true});
-  await button(app,'Remove source set');
+  await showView(app,'File details');await button(app,'Remove source set');
+  await openPaths(app);
   await setValue(app,'[aria-label="Metric import paths"]',join(root,'missing.csv'));await button(app,'Import paths');
   await app.waitFor('missing file state',async()=>({done:await app.wd.execute('return !!document.querySelector("[role=alert]")')}));
 
@@ -92,25 +98,27 @@ test('GR-001 M1 real desktop import, joins, immutable reopen, recovery and scale
     if(view.alert)throw new Error(view.alert);
     return {done:view.graph};
   },90000,50);
-  const graphVisible=await app.wd.executeAsync(`const done=arguments[arguments.length-1];document.querySelector('.metric-paths').open=false;const graph=document.querySelector('[aria-label="Metric range graph"]');graph.scrollIntoView({block:'center'});requestAnimationFrame(()=>requestAnimationFrame(()=>{const r=graph.getBoundingClientRect(),clip=document.querySelector('.metric-import-panel .profiler-results').getBoundingClientRect();done(r.top>=clip.top&&r.bottom<=clip.bottom&&r.left>=clip.left&&r.right<=clip.right);}));`);
+  const graphVisible=await app.wd.executeAsync(`const done=arguments[arguments.length-1];const graph=document.querySelector('[aria-label="Metric range graph"]');graph.scrollIntoView({block:'center'});requestAnimationFrame(()=>requestAnimationFrame(()=>{const r=graph.getBoundingClientRect(),clip=document.querySelector('.metric-import-panel .profiler-results').getBoundingClientRect();done(r.top>=clip.top&&r.bottom<=clip.bottom&&r.left>=clip.left&&r.right<=clip.right);}));`);
   assert.equal(graphVisible,true,'first view requires the plot to be inside the visible scroll viewport');
   const firstViewMs=performance.now()-started;
-  const millionId=await app.wd.execute('return document.querySelector("[aria-label=\\"Metric source set\\"]").value');
+  const millionId=await selectedSource(app);
   const millionStatus=await action({op:'status',id:millionId});assert.equal(millionStatus.rows[0],1000000);
   const interactions=[];
   await app.wd.execute(`window.__metricRoundTrips=[];window.__metricPerformanceObserver=new PerformanceObserver(list=>{for(const entry of list.getEntries())if(entry.name.startsWith('craidd.metrics.')&&window.__metricRoundTrips.length<100)window.__metricRoundTrips.push({op:entry.name,ms:entry.duration});});window.__metricPerformanceObserver.observe({entryTypes:['measure']});`);
   for (const text of ['Zoom in','Pan right','Pan left','Zoom out']) {
     const timing=await app.wd.executeAsync(`const [text,done]=arguments;const begin=performance.now();const before=document.querySelector('[aria-label="Metric range graph"]');const old=before?.getAttribute('data-start')+':'+before?.getAttribute('data-end');
-    const observer=new MutationObserver(()=>{const graph=document.querySelector('[aria-label="Metric range graph"]');if(graph&&graph.getAttribute('data-start')+':'+graph.getAttribute('data-end')!==old){observer.disconnect();graph.scrollIntoView({block:'center'});requestAnimationFrame(()=>requestAnimationFrame(()=>done(performance.now()-begin)));}});observer.observe(document.querySelector('.metric-import-panel'),{subtree:true,childList:true,attributes:true});[...document.querySelectorAll('button')].find(b=>b.textContent===text).click();`,[text]);
+    const observer=new MutationObserver(()=>{const graph=document.querySelector('[aria-label="Metric range graph"]');if(graph&&graph.getAttribute('data-start')+':'+graph.getAttribute('data-end')!==old){observer.disconnect();graph.scrollIntoView({block:'center'});requestAnimationFrame(()=>requestAnimationFrame(()=>done(performance.now()-begin)));}});observer.observe(document.querySelector('.metric-import-panel'),{subtree:true,childList:true,attributes:true});document.querySelector('.metric-segment button[aria-label="'+text+'"]').click();`,[text]);
     interactions.push({interaction:text,ms:timing});
   }
-  const seriesMs=await app.wd.executeAsync(`const done=arguments[arguments.length-1],begin=performance.now();const observer=new MutationObserver(()=>{const graph=document.querySelector('[aria-label="Metric range graph"]');if(graph?.getAttribute('data-column')==='2'){observer.disconnect();graph.scrollIntoView({block:'center'});requestAnimationFrame(()=>requestAnimationFrame(()=>done(performance.now()-begin)));}});observer.observe(document.querySelector('.metric-import-panel'),{subtree:true,childList:true});const s=document.querySelector('[aria-label="Metric series"]');s.value='2';s.dispatchEvent(new Event('change',{bubbles:true}));`);
-  interactions.push({interaction:'Series toggle',ms:seriesMs});
+  // A chart now plots any ticked columns, so switching series is ticking one and clearing the other.
+  await app.wd.executeAsync(`const done=arguments[arguments.length-1];(async()=>{for(;;){const box=[...document.querySelectorAll('.metric-column-list input:checked')].find(b=>b.getAttribute('aria-label')!=='Plot '+arguments[0]);if(!box)break;box.click();await new Promise(requestAnimationFrame);}done();})();`,[millionStatus.tables[0].columns[1].name]);
+  await app.waitFor('one series plotted',async()=>({done:await app.wd.execute(`return document.querySelectorAll('.metric-column-list input:checked').length===1&&document.querySelector('[aria-label="Metric range graph"]')?.getAttribute('data-column')==='1'`)}));
+  const switchSeries=column=>app.wd.executeAsync(`const [column,on,off,done]=arguments,begin=performance.now();const box=name=>[...document.querySelectorAll('.metric-column-list input')].find(b=>b.getAttribute('aria-label')==='Plot '+name);
+    const observer=new MutationObserver(()=>{const graph=document.querySelector('[aria-label="Metric range graph"]');if(graph?.getAttribute('data-column')===String(column)){observer.disconnect();graph.scrollIntoView({block:'center'});requestAnimationFrame(()=>requestAnimationFrame(()=>done(performance.now()-begin)));}});observer.observe(document.querySelector('.metric-import-panel'),{subtree:true,childList:true,attributes:true});
+    box(on).click();requestAnimationFrame(()=>box(off).click());`,[column,...[column,3-column].map(n=>millionStatus.tables[0].columns[n].name)]);
+  interactions.push({interaction:'Series toggle',ms:await switchSeries(2)});
   const repeatedSeries=[];
-  for (const column of [1,2,1,2,1,2]) {
-    const ms=await app.wd.executeAsync(`const [column,done]=arguments,begin=performance.now();const observer=new MutationObserver(()=>{const graph=document.querySelector('[aria-label="Metric range graph"]');if(graph?.getAttribute('data-column')===String(column)){observer.disconnect();graph.scrollIntoView({block:'center'});requestAnimationFrame(()=>requestAnimationFrame(()=>done(performance.now()-begin)));}});observer.observe(document.querySelector('.metric-import-panel'),{subtree:true,childList:true});const s=document.querySelector('[aria-label="Metric series"]');s.value=String(column);s.dispatchEvent(new Event('change',{bubbles:true}));`,[column]);
-    repeatedSeries.push({column,ms});
-  }
+  for (const column of [1,2,1,2,1,2]) repeatedSeries.push({column,ms:await switchSeries(column)});
   await setValue(app,'[aria-label="Metric row number"]',500001);
   const rowMs=await app.wd.executeAsync(`const done=arguments[arguments.length-1],begin=performance.now();const observer=new MutationObserver(()=>{if(document.querySelector('[aria-label="Inspected metric row"] h3')?.textContent.startsWith('Row 500001')){observer.disconnect();document.querySelector('[aria-label="Inspected metric row"]').scrollIntoView({block:'start'});requestAnimationFrame(()=>requestAnimationFrame(()=>done(performance.now()-begin)));}});observer.observe(document.querySelector('.metric-import-panel'),{subtree:true,childList:true});[...document.querySelectorAll('button')].find(b=>b.textContent==='Inspect row').click();`);
   interactions.push({interaction:'Row inspection',ms:rowMs});
@@ -120,7 +128,7 @@ test('GR-001 M1 real desktop import, joins, immutable reopen, recovery and scale
   const scale={firstViewMs,progressSeen,graphVisible,baselineRssBytes:baseline,peakProcessTreeRssBytes:peak,peakIncrementalRssBytes:peak-baseline,memorySamples:samples,heartbeat,interactions,repeatedSeries,nativeRoundTrips,source:millionStatus,build:process.env.CRAIDD_UI_APP,display:process.env.XDG_SESSION_TYPE,method:'sum process-tree RSS sampled every ~50 ms; shared pages double-counted; visible graph/inspector event-to-two-RAF timings; warm file cache; build path recorded separately'};
   app.record('million-row-scale',scale);await app.screenshot('02-million-rows');
   // Cancel a second load; the already loaded source and producer bytes survive.
-  await app.wd.execute("document.querySelector('.metric-paths').open=true");
+  await openPaths(app);
   await setValue(app,'[aria-label="Metric import paths"]',million);await button(app,'Import paths');
   await app.waitFor('cancel control',async()=>({done:await app.wd.execute('return [...document.querySelectorAll("button")].some(b=>b.textContent==="Cancel import")')}));
   await button(app,'Cancel import');

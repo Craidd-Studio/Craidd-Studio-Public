@@ -74,6 +74,17 @@ That browser-only fixture mounts production components with synthetic data and
 mocked IPC. It is useful for presentation changes and cannot certify Unity
 allocation, process ownership, lifecycle or embedded CSP behavior.
 
+## Metric and CPU sampling suites
+
+`test:ui:metrics`, `test:ui:metric-ux`, `test:ui:profiler-analysis` and
+`test:ui:perf-symbols` need no Unity. The last builds its own fixture and, like
+the sampling half of the third, needs `perf` allowed for ordinary users.
+Without these two settings, part of a suite is reported as NOT TESTED:
+
+- `CRAIDD_METRIC_MILLION`: a file from `workspaces/profiling-metrics/generate.py`.
+- `CRAIDD_PERF_UI_BUILD`: a new folder made with
+  `python3 workspaces/profiling-perf-qualification/large_symbol_scale.py build --output FOLDER`.
+
 ## Project wizard steps
 
 `npm run test:ui:project-wizard` clicks through the real wizard, with a folder

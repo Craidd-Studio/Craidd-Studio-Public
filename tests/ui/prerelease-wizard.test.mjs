@@ -14,12 +14,20 @@ test('native wizard reviews and creates a buildable Rust console without overwri
   const app = await launch('prerelease-wizard'); t.after(() => app.close());
   const click = async text => {
     const xpath = `//button[contains(normalize-space(.),${JSON.stringify(text)})]`;
-    await app.waitFor(`button ready: ${text}`, async () => ({ done: await app.wd.execute('const e=document.evaluate(arguments[0],document,null,9,null).singleNodeValue;return !!e&&!e.disabled;', [xpath]) }));
+    // Enabled is not enough: before layout settles, WebDriver finds the button but calls it "not interactable".
+    let place;
+    await app.waitFor(`button ready: ${text}`, async () => {
+      const last = place;
+      place = await app.wd.execute(`const e=document.evaluate(arguments[0],document,null,9,null).singleNodeValue;if(!e||e.disabled)return null;
+        const r=e.getBoundingClientRect();return r.width&&r.height&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))?[r.left,r.top,r.width,r.height].join():null;`, [xpath]);
+      return { done: place !== null && place === last };
+    }, 20_000, 50);
     await app.wd.click(await app.wd.find(xpath));
   };
   await click('Create Project Wizard');
   await app.waitFor('wizard template step', async () => ({ done: await app.wd.execute('return document.querySelector("#project-wizard-title")?.textContent === "Create a project"') }));
   await click('Next');
+  await app.waitFor('wizard details step', async () => ({ done: await app.wd.execute('return !!document.querySelector("#pw-parent")') }));
   for (const [selector, value] of [['#project-wizard-form label input', 'CandidateRust'], ['#pw-parent', parent]]) {
     await app.wd.execute('const e=document.querySelector(arguments[0]);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,arguments[1]);e.dispatchEvent(new Event("input",{bubbles:true}));', [selector, value]);
   }

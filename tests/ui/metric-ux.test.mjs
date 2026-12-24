@@ -6,13 +6,13 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {launch,openSolution} from './lib/harness.mjs';
 import {showProfiler,resizeProfiler} from './lib/profiler.mjs';
+import {sourceId,openPaths,showView,applyInterpretation} from './lib/metrics.mjs';
 const enabled=process.env.CRAIDD_TEST_METRICS==='1';
 async function button(app,text){
   await app.wd.execute('const el=[...document.querySelectorAll("button")].find(b=>b.textContent.trim()===arguments[0]);el?.scrollIntoView({block:"center"});',[text]);
   await app.wd.click(await app.wd.find(`//button[normalize-space()=${JSON.stringify(text)}]`));
 }
 async function value(app,selector,text){await app.wd.execute(`const el=document.querySelector(arguments[0]);const proto=el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,arguments[1]);el.dispatchEvent(new Event('input',{bubbles:true}));`,[selector,String(text)]);}
-async function choose(app,selector,text){await app.wd.execute('const el=document.querySelector(arguments[0]);el.value=arguments[1];el.dispatchEvent(new Event("change",{bubbles:true}));',[selector,String(text)]);}
 
 test('Metric M1 public-release UX: compact widths, keyboard, retained inspection and retries',{skip:!enabled,timeout:120000},async t=>{
   const root=await mkdtemp(join(tmpdir(),'craidd-metric-ux-'));const runtime=join(root,'runtime');await mkdir(runtime,{mode:0o700});
@@ -33,16 +33,17 @@ test('Metric M1 public-release UX: compact widths, keyboard, retained inspection
   await app.waitFor('keyboard opens editor-only analysis',async()=>({done:await app.wd.execute('return !!document.querySelector("[aria-label=\\"Profiler editor\\"] .metric-empty")&&!document.querySelector("[aria-label=\\"Right panel\\"]")')}));
   const focus={action:'Open metric imports',method:'native Enter key'};
   await app.screenshot('01-empty-editor');
-  await app.wd.execute('document.querySelector(".metric-paths").open=true');
+  await openPaths(app);
   await value(app,'[aria-label="Metric import paths"]',join(root,'missing.csv'));await button(app,'Import paths');
   await app.waitFor('error visible',async()=>({done:await app.wd.execute('return !!document.querySelector(".metric-import-panel [role=alert]")')}));
   await value(app,'[aria-label="Metric import paths"]',csv+'\n'+sections);await button(app,'Import paths');
   await app.waitFor('retry imported',async()=>({done:await app.wd.execute('return !!document.querySelector("[aria-label=\\"Metric range graph\\"]")')}));
   assert.equal(await app.wd.execute('return !!document.querySelector(".metric-import-panel [role=alert]")'),false);
-  const id=await app.wd.execute('return document.querySelector("[aria-label=\\"Metric source set\\"]").value');
+  const id=await sourceId(app);
   const action=request=>app.invoke('metric_action',{request});
-  await app.wd.execute('document.querySelector(".metric-paths").open=false');
-  await choose(app,'[aria-label="Metric series"]',1);await button(app,'Zoom in');
+  // value_ms is the only numeric column that is not a clock, so it is plotted without choosing it.
+  assert.equal(await app.wd.execute('return document.querySelector("[aria-label=\\"Metric range graph\\"]").dataset.column'),'1');
+  await app.wd.click(await app.wd.find('//button[@aria-label="Zoom in"]'));
   await app.waitFor('selected range',async()=>({done:await app.wd.execute('return document.querySelector("[aria-label=\\"Metric range graph\\"]")?.getAttribute("data-start")==="1"')}));
   await value(app,'[aria-label="Metric row number"]',2);
   await app.wd.execute('document.querySelector("[aria-label=\\"Metric row number\\"]").focus()');await app.wd.keys('\uE007');
@@ -59,23 +60,33 @@ test('Metric M1 public-release UX: compact widths, keyboard, retained inspection
     const layout=await app.wd.execute(`const panel=document.querySelector('.metric-import-panel'),results=panel.querySelector('.profiler-results'),graph=panel.querySelector('[aria-label="Metric range graph"]'),rect=results.getBoundingClientRect();
     const outside=[...panel.querySelectorAll('button,input,select')].filter(el=>!el.closest('.metric-settings')).filter(el=>{const r=el.getBoundingClientRect();return r.width&&r.height&&(r.left<rect.left-2||r.right>rect.right+2);}).map(el=>el.textContent||el.getAttribute('aria-label'));
     return {panelWidth:panel.getBoundingClientRect().width,clientWidth:results.clientWidth,scrollWidth:results.scrollWidth,chartHeight:graph.getBoundingClientRect().height,outside};`);
-    assert.ok(layout.scrollWidth<=layout.clientWidth+2,JSON.stringify(layout));assert.deepEqual(layout.outside,[]);assert.equal(layout.chartHeight,150);
+    assert.ok(layout.scrollWidth<=layout.clientWidth+2,JSON.stringify(layout));assert.deepEqual(layout.outside,[]);
+    // Was exactly 150, the old chart's fixed height. The chart now fills its pane and stops shrinking at 140.
+    assert.ok(layout.chartHeight>=140,JSON.stringify(layout));
     await app.wd.execute('document.querySelector("[aria-label=\\"Imported metric timeline\\"]").scrollIntoView({block:"center"})');await app.screenshot(`02-editor-${width}`);
     app.record('import-editor-layout',{windowWidth:width,...layout});
   }
-  assert.ok(await app.wd.execute('const l=document.querySelector("[aria-label=\\"Metric range graph\\"] line");return l.getAttribute("vector-effect")==="non-scaling-stroke"&&l.getAttribute("x1")==="500";'),'single-row chart stays visible and centred');
+  // Was x1="500" in the old 1000-unit chart. The new one is drawn in pixels, so compare the mark with the plot area's centre.
+  const single=await app.wd.execute(`const g=document.querySelector('[aria-label="Metric range graph"]'),marks=[...g.querySelectorAll('.metric-lone-point')].map(e=>e.getBoundingClientRect()),area=[...g.querySelectorAll('.metric-gridline.is-vertical')].map(e=>e.getBoundingClientRect().left);
+    return {marks:marks.map(r=>({x:r.left+r.width/2,width:r.width,height:r.height})),centre:(Math.min(...area)+Math.max(...area))/2};`);
+  assert.equal(single.marks.length,1,JSON.stringify(single));
+  assert.ok(single.marks[0].width>=4&&single.marks[0].height>=4&&Math.abs(single.marks[0].x-single.centre)<=1,'single-row chart stays visible and centred: '+JSON.stringify(single));
   assert.ok(await app.wd.execute('return !!document.querySelector(".metric-long-value summary")'),'long attributes have an explicit full-value disclosure');
-  await button(app,'Interpretation and joins');await value(app,'[aria-label="Metric join tolerance"]','0.5');await button(app,'Set join rule');
+  await showView(app,'Columns…');await value(app,'[aria-label="Metric join tolerance"]','0.5');await button(app,'Stage join rule');await applyInterpretation(app);
   await app.waitFor('toleranced rule',async()=>({done:(await action({op:'status',id})).joins[0]?.tolerance===0.5}));
   const before=(await action({op:'status',id})).tables[0];
-  await value(app,'[aria-label="Unit time_s"]','ms');await button(app,'Apply interpretation');
-  await app.waitFor('unit conflict',async()=>({done:await app.wd.execute('return document.querySelector(".metric-import-panel [role=alert]")?.textContent.includes("conflicts")')}));
+  await value(app,'[aria-label="Unit time_s"]','ms');await button(app,'Preview interpretation'); // refused here, before Apply
+  await app.waitFor('unit conflict',async()=>({done:await app.wd.execute('return document.querySelector(".metric-import-panel [role=alert]")?.textContent.includes("Toleranced joins require numeric keys with the same declared unit")')}));
   assert.equal((await action({op:'status',id})).tables[0].interpretationRevision,before.interpretationRevision);
-  await value(app,'[aria-label="Unit time_s"]','s');await button(app,'Apply interpretation');
-  await app.waitFor('corrected retry rendered',async()=>{const revision=(await action({op:'status',id})).tables[0].interpretationRevision;const ui=await app.wd.execute('return {alerts:[...document.querySelectorAll(".metric-import-panel [role=alert]")].map(el=>el.textContent),notices:[...document.querySelectorAll(".metric-import-panel [role=status]")].map(el=>el.textContent)}');return {done:revision>before.interpretationRevision&&!ui.alerts.length&&ui.notices.some(v=>v.startsWith("Interpretation applied.")),revision,before:before.interpretationRevision,...ui};});
+  await value(app,'[aria-label="Unit time_s"]','s');await applyInterpretation(app);
+  await app.waitFor('corrected retry rendered',async()=>{const revision=(await action({op:'status',id})).tables[0].interpretationRevision;const ui=await app.wd.execute('return {alerts:[...document.querySelectorAll(".metric-import-panel [role=alert]")].map(el=>el.textContent),notices:[...document.querySelectorAll(".metric-import-panel [role=status]")].map(el=>el.textContent)}');return {done:revision>before.interpretationRevision&&!ui.alerts.length&&ui.notices.some(v=>v.startsWith("Interpretation, companion links and threshold lines applied.")),revision,before:before.interpretationRevision,...ui};});
   assert.equal(await app.wd.execute('return !!document.querySelector(".metric-import-panel [role=alert]")'),false);
-  const final=await app.wd.execute(`const p=document.querySelector('.metric-import-panel'),r=p.querySelector('.profiler-results');return {clientWidth:r.clientWidth,scrollWidth:r.scrollWidth,snapshotScope:p.querySelector('.metric-snapshot-scope')?.textContent,join:p.querySelector('.metric-join-rules')?.textContent,description:p.querySelector('svg[aria-describedby]')?.getAttribute('aria-describedby')};`);
-  assert.ok(final.scrollWidth<=final.clientWidth+2,JSON.stringify(final));assert.ok(final.snapshotScope.includes('rows 2–2'));assert.ok(final.join.includes('±0.5 s'));assert.equal(final.description,'metric-chart-description');
+  const final=await app.wd.execute(`const p=document.querySelector('.metric-import-panel'),r=p.querySelector('.profiler-results');return {clientWidth:r.clientWidth,scrollWidth:r.scrollWidth,join:[...p.querySelectorAll('.metric-interpretation li')].map(e=>e.textContent)};`);
+  // The scope and the chart moved to views of their own, and the chart's description now has a generated id.
+  await showView(app,'File details');final.snapshotScope=await app.wd.execute('return [...document.querySelectorAll(".metric-document p")].map(e=>e.textContent).find(v=>v.startsWith("Snapshot scope"))');
+  await showView(app,'Time series');await app.waitFor('chart shown again',async()=>({done:await app.wd.execute('return !!document.querySelector("[aria-label=\\"Metric range graph\\"]")')}));
+  final.description=await app.wd.execute('return document.getElementById(document.querySelector("[aria-label=\\"Metric range graph\\"]").getAttribute("aria-describedby"))?.textContent');
+  assert.ok(final.scrollWidth<=final.clientWidth+2,JSON.stringify(final));assert.ok(final.snapshotScope.includes('rows 2–2'));assert.equal(final.join.length,1);assert.match(final.join[0],/run\.csv \[time_s\] ↔ run-sections\.csv \[time_s\] · ±0\.5/);assert.match(final.description,/value_ms/);
   assert.deepEqual(await readFile(csv),original);
   await app.wd.execute('document.querySelector("[aria-label=\\"Imported metric timeline\\"]").scrollIntoView({block:"center"})');await app.screenshot('03-editor-analysis');
   app.record('keyboard-state-error-recovery',{focus,final,producerBytesUnchanged:true,rangeAndRowSurvivedSourceAndHostSwitch:true});
