@@ -4,7 +4,7 @@
 
 **Roadmap track:** Phase 3 language intelligence, Stage 4. See the [current roadmap](../../../roadmaps/Roadmap-v0.0.4A.md).
 
-**Status:** **Approved; slice 1 is built, its verification faults are fixed, and it awaits a second check** ([results](results-lsp-stage-4-slice-1.md)). The operator approved every decision on 23 December 2026, as listed under [Decisions](#decisions-for-the-operator). The real TypeScript 7.1.2 server was [tested](results-lsp-stage-4-qualification.md) outside the IDE and passed. Slice 1 is everything below except server-backed rename (S4-7c), which is slice 2: it is in January's scope and starts after slice 1 is independently verified.
+**Status:** **Approved. Slice 1 is accepted ([results](results-lsp-stage-4-slice-1.md)); slice 2, rename, is built and awaits review ([results](results-lsp-stage-4-slice-2.md)).** The operator approved every decision on 23 December 2026, as listed under [Decisions](#decisions-for-the-operator). The real TypeScript 7.1.2 server was [tested](results-lsp-stage-4-qualification.md) outside the IDE and passed. Slice 1 is everything below except server-backed rename (S4-7c), which is slice 2. Both are in January's scope.
 
 **Applies to:** projects declared `typescript` or `javascript`, through a server from the user's own install.
 
@@ -151,6 +151,12 @@ An edit is **unsafe** if it can change a file wrongly, or leave another file bro
 5. for unopened files, compare the contents with what was read when the rename was requested, prepare every new file, then replace them, restoring the originals if one fails;
 6. tell the user plainly that undo covers open files only, and offer to revert the others.
 
+**Settled while building it:**
+
+- Installed packages and generated output count as files Craidd may not write, so a rename that reaches one is refused.
+- A rename asked for at a use of an import is asked again at the declaration, because the server otherwise renames only that file's import.
+- A file that exports the name again keeps the old name for its importers. The list says so.
+
 ## Linked windows
 
 The registry is already per window, so this needs no new mechanism. Two windows on one project run two servers with separate documents and diagnostics. A parked window keeps its server, closing one stops only its own process tree, and ↻ Restart affects one window. The cost is memory: about 110 MB per window on Craidd's source.
@@ -236,5 +242,5 @@ Bundling or installing TypeScript; quick fixes that touch other files; formattin
 
 ---
 
-*Last updated: 23 December 2026 (slice 1 verification fixes). Author: ShinkuKira21*
+*Last updated: 24 December 2026 (slice 1 accepted, rename built). Author: ShinkuKira21*
 *This document is a design.*

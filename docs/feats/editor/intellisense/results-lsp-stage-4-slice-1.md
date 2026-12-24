@@ -2,7 +2,7 @@
 
 [Design](design-lsp-stage-4-typescript.md) · [Server qualification](results-lsp-stage-4-qualification.md) · [UI harness](../../../../tests/ui/README.md)
 
-**Status:** **Slice 1 failed its first independent verification on four faults (F1 to F4). All four are fixed and wait to be checked again** ([Fixes](#fixes-after-verification)). Completion, hover, diagnostics, signature help and go-to-definition work in the real IDE for `.ts`, `.tsx`, `.js` and `.jsx`, on a small project, a wizard Tauri project and Craidd's own source. Server-backed rename (S4-7c) is slice 2 and is not started.
+**Status:** **Accepted by the lead at `7d950c5`.** Its first independent verification found four faults (F1 to F4), and [all four are fixed](#fixes-after-verification). The second round still reads FAIL, only because of an older Rust route (`cargo metadata` and rust-analyzer's `rustc`) that has its own job. Completion, hover, diagnostics, signature help and go-to-definition work in the real IDE for `.ts`, `.tsx`, `.js` and `.jsx`, on a small project, a wizard Tauri project and Craidd's own source. Server-backed rename (S4-7c) is [slice 2](results-lsp-stage-4-slice-2.md).
 
 **Tested:** 23 December 2026, Arch Linux, TypeScript 7.1.2, the embedded debug build (no development server), on a private headless display. Nothing here was checked by a person using the IDE.
 
@@ -121,5 +121,5 @@ The test file's first lines list the optional settings for a real project and fo
 
 ---
 
-*Last updated: 23 December 2026 (Stage 4 slice 1, verification fixes). Author: ShinkuKira21*
+*Last updated: 24 December 2026 (Stage 4 slice 1, accepted). Author: ShinkuKira21*
 *This document is a record.*
