@@ -118,15 +118,15 @@ export function appendLspOutput(lines: LspOutputLine[], droppedLogs?: number): v
 /**
  * Whether Monaco's own TypeScript support speaks for a document (design Stage 4, "Monaco's built-in TypeScript
  * support"): only when it has no server and none is on its way, so results never come from two sources or change
- * source midway. `tab` is null for a model that belongs to no tab, such as a diff.
+ * source midway. `fileId` is null for a model that belongs to no tab, such as a diff.
  */
-export function monacoAnswers(state: Pick<LspState, "enabled" | "decided" | "docs" | "sessions">, tab: { fileId: string; besideOnly: boolean } | null, solution: boolean): boolean {
-  if (!tab) return true;
+export function monacoAnswers(state: Pick<LspState, "enabled" | "decided" | "docs" | "sessions">, fileId: string | null, solution: boolean): boolean {
+  if (!fileId) return true;
   if (!state.decided) return false;
   if (!state.enabled || !solution) return true;
-  const info = state.docs[tab.fileId];
-  // Not attached yet: it will be when it is next active, except a file open only in the side editor, which never is.
-  if (!info) return tab.besideOnly;
+  const info = state.docs[fileId];
+  // Not attached yet: it will be when either view next shows it.
+  if (!info) return false;
   if (info.kind === "waiting") return false;
   if (info.kind !== "bound") return true;
   const phase = state.sessions[info.session]?.status.phase;

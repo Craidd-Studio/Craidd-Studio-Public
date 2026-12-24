@@ -113,3 +113,6 @@ as a user sees them, for TypeScript, Rust and C++. It is opt-in: set
 `node_modules/.bin` is ignored by Craidd on purpose, so use another. Keys need an
 X11 display: under a headless Wayland compositor, Enter and the arrow keys never
 arrive, so run `Xwayland` inside it. Parallel runs need a display each.
+
+`npm run test:ui:side-view` checks that errors of a file only in the side view are
+counted. It needs rust-analyzer and clangd, and `CRAIDD_TEST_TS7` for TypeScript.
