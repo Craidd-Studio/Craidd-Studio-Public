@@ -171,8 +171,8 @@ export class PullScheduler {
   /** After `didSave`: the saved document, and the cross-document seed when its pull settles. */
   saved(fileId: string): void { this.seed([fileId], "save", true); }
 
-  /** The status record's refresh counter moved (any number of times). */
-  refresh(): void { this.seedVisible("refresh"); }
+  /** The status record's refresh counter moved (any number of times): a file on disk may have changed any Open document's errors. */
+  refresh(): void { this.seed(this.host.openDocs(), "refresh"); }
 
   focused(): void {
     const now = this.timers.now();

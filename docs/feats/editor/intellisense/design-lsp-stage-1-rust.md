@@ -718,7 +718,7 @@ Diagnostic {
 | Open | After `didOpen` has been flushed (also after a resume or a resync), and **not before the workspace is ready** ([Readiness gating](#readiness-gating-decision-20)). |
 | After a change, debounced | A time debounce applies **to the pull, never to `didChange`** (the change queue above stays undelayed). Each new change restarts the timer and cancels that document's in-flight pull. The pull is sent after the pending changes are flushed. The debounce value is ◇ and is set from G3b and G5; none is chosen here. |
 | Save | After `didSave` has been sent (a successful save only). Seeds the saved document, and the cross-document seed below. |
-| `workspace/diagnostic/refresh` | Answered by the backend with `null` (class Q), which increments the refresh counter in the T record. The frontend seeds a wave with the visible Open documents; the rest are flagged pull-needed. |
+| `workspace/diagnostic/refresh` | Answered by the backend with `null` (class Q), which increments the refresh counter in the T record. The frontend seeds a wave with **every Open document**, visible first, up to the per-wave maximum; the rest are flagged pull-needed (changed by the user on 24 December 2026, see [Cross-document refresh](#cross-document-refresh-decision-19-revised)). |
 | Window focus | Seeds the visible Open documents; the rest are flagged pull-needed. At most once per minimum interval (◇). |
 | Cross-document change | After a changed document's pull settles, and only if the validated `interFileDependencies` is `true`, every other Open document is seeded. |
 
@@ -770,6 +770,10 @@ All triggers feed one scheduler, the **wave**, described in [Cross-document refr
 
 *Approved.* The external-change limitation in the last row of the table below is **accepted**. Open, debounced change and refresh react to the document that changed. Two cases they do not cover: an edit to an **unopened** file on disk that changes an open file's diagnostics, and an edit in one open document that changes **another** open document's (the server reports `interFileDependencies: true`). F1 measured `workspace/diagnostic/refresh` once per run at startup, not after later changes, so the server cannot be relied on to say when to re-pull.
 
+**A refresh reaches files behind other tabs (user's decision, 24 December 2026).** Until then a refresh asked only about visible documents. Problems lists every open file, so after a Git switch or an edit by another program an open file behind a tab kept old errors, or missed new ones, until its tab was shown. The user chose to ask about those files too ("Yes, recheck them"), within the bounds below, over marking them as not checked. A burst of refreshes stays bounded because refreshes that arrive during a wave join one next wave. Window focus still asks about visible documents only.
+
+Measured on the Arch host with 16 open files, by server CPU time. Forty refreshes in 2 s caused 9 rounds, before and after. While editing Craidd's own Rust code for 12.5 s, `rust-analyzer` used about 3.8 s instead of 2.5 s, because it sends about four refreshes of its own per edit; ten writes by another program cost about 2.0 s instead of 0.35 s. For TypeScript, editing cost the same, and editing during such a burst about 0.1 s more in 14 s. The visible file's errors appeared as fast as before.
+
 **One scheduler: the wave.** A wave is a set of documents to pull. Every trigger above only adds documents to it.
 
 - **Coalescing.** At most one wave is pending and one in progress. A new seed merges into the pending set; a document appears once. Seeds that arrive during a wave join the next one, not a parallel one. This is what keeps a burst of saves, focus events and refreshes from multiplying requests.
@@ -787,8 +791,8 @@ All triggers feed one scheduler, the **wave**, described in [Cross-document refr
 | Edit in an open document that affects another open document | Cross-document seed (bounded, visible first) |
 | Edit to an unopened file by another program, then the user returns to Craidd | Window focus |
 | Save | Save seed (adds a pull after `didSave`; V3 measures whether it earns its place, and the trigger is dropped if it does not) |
-| Server asks for a refresh | Refresh seed |
-| Edit to an unopened file by another program while Craidd stays focused | **Not covered.** Refreshes at the document's next trigger. Recorded as a known limitation, not hidden. |
+| Server asks for a refresh, such as after a Git switch | Refresh seed (every Open document, bounded, visible first) |
+| Edit to an unopened file by another program while Craidd stays focused | Refresh seed, where the server notices the change and asks for a refresh. Otherwise **not covered**: it refreshes at the document's next trigger. Recorded as a known limitation, not hidden. |
 
 The last row is deliberate: covering it needs either polling or a Craidd-side watcher, and the first is excluded and the second is the future `notify_files_changed` seam. The limitation is accepted.
 
@@ -1087,7 +1091,7 @@ These are not designed here. They are recorded so Stage 1 does not close doors o
 16. ~~**Reply to `workspace/diagnostic/refresh` (F2).**~~ **Approved:** reply successfully with `result: null`. When pull is enabled, the request schedules a bounded refresh wave. Regression coverage is specified under [Testing](#testing) and recorded in the results record. See [Server-to-client requests](#server-to-client-requests).
 17. ~~**Silent workspace-load or proc-macro failure.**~~ **Approved:** option (a), enabling `rust-analyzer`'s status notification and surfacing actionable failures on the status chip, with bounded stderr and error-log reporting in Output as the fallback and for troubleshooting. See [Server health](#server-health-silent-failures).
 18. ~~**Closing a document clears its pull set.**~~ **Approved:** the pull set is cleared on close, the push set is retained under the existing retention policy, and source separation is preserved.
-19. ~~**Cross-document refresh.**~~ **Approved (revised design),** with the external-change limitation accepted. Bounded refresh waves seeded by save, window focus, the server's refresh request and cross-document changes, visible documents first, with a concurrency cap and no polling. See [Cross-document refresh](#cross-document-refresh-decision-19-revised). The numeric bounds are ◇ values to be set from V26, G3 and G5.
+19. ~~**Cross-document refresh.**~~ **Approved (revised design),** with the external-change limitation accepted. Bounded refresh waves seeded by save, window focus, the server's refresh request and cross-document changes, visible documents first, with a concurrency cap and no polling. **Changed by the user on 24 December 2026:** the server's refresh request also reaches open files behind other tabs. See [Cross-document refresh](#cross-document-refresh-decision-19-revised). The numeric bounds are ◇ values to be set from V26, G3 and G5.
 
 **Stage 1b verification decisions (all approved).** They answer the Verification lane's dry-run findings against `rust-analyzer 1 (9074e9b4c6 2026-09-06)`; the plan is `verification/lsp-1b/VERIFY-PLAN.md` on `verify/lsp-stage-1b`, which is not merged here.
 
@@ -1208,5 +1212,5 @@ Philosophy amendments are applied or withdrawn before the stage they govern is m
 
 ---
 
-*Last updated: Phase 3 (Stage 1 proposal; pull diagnostics in Stage 1b, decisions 16–18 approved, decisions 19–36 and 38 and amendments A2, A4 approved; A2 wording corrected and decision 39 recorded under stand-in approvals DA-4 and DA-5; Stage 1c plan linked, decisions 40–51 and 53–55 approved as stand-ins (DA-14), decisions 52 and 56 approved by the architect, A7 applied, A6 applied (check at `882045f`), G4 Pass, G3 pending (14 November 2026); decision 37 keeps V16 open). Author(s): ShinkuKira21*
+*Last updated: Phase 3.y, 24 December 2026 (a server refresh reaches files behind other tabs; Stage 1 proposal; pull diagnostics in Stage 1b, decisions 16–18 approved, decisions 19–36 and 38 and amendments A2, A4 approved; A2 wording corrected and decision 39 recorded under stand-in approvals DA-4 and DA-5; Stage 1c plan linked, decisions 40–51 and 53–55 approved as stand-ins (DA-14), decisions 52 and 56 approved by the architect, A7 applied, A6 applied (check at `882045f`), G4 Pass, G3 pending (14 November 2026); decision 37 keeps V16 open). Author(s): ShinkuKira21*
 *This document is a design.*

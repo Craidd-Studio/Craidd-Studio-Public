@@ -771,6 +771,32 @@ test("Problems follows a change that affects an open file behind another tab, bo
   assert.match(await ed.uri(), /area\.ts$/, "use.ts was never brought to the front");
 });
 
+for (const how of ["a Git switch", "a write by another program"]) test(`Problems follows ${how} that affects an open file behind another tab, both ways`, options, async (t) => {
+  const lab = await project(t, RENAME_FILES, TS_PROJECT);
+  const good = RENAME_FILES["src/area.ts"], bad = good.replace("area(", "zone(");
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-C", lab.root, ...args]);
+  git("init", "-q", "-b", "main"); git("add", "."); git("commit", "-qm", "main");
+  git("switch", "-qc", "other"); await lab.write("src/area.ts", bad); git("commit", "-qam", "other"); git("switch", "-q", "main");
+  const change = (broken) => (how === "a Git switch" ? git("switch", "-q", broken ? "other" : "main") : lab.write("src/area.ts", broken ? bad : good));
+  const { app, ed } = await start(t, "ts-hidden-refresh");
+  await openSolution(app, lab.cln, "lab");
+  await ed.open("src", "use.ts");
+  await ed.waitChip(/^typescript$/);
+  await ed.waitProblems((text) => /No problems/.test(text), "nothing wrong yet");
+  await ed.open("src", "other.ts");
+  await sleep(1500);
+  // area.ts is never opened, and use.ts stays behind other.ts the whole time.
+  let at = Date.now();
+  await change(true);
+  await ed.waitProblems((text) => /no exported member[^]*use\.ts:1:10/.test(text), "the error in the tab behind", 8_000);
+  const shownAfterMs = Date.now() - at;
+  at = Date.now();
+  await change(false);
+  await ed.waitProblems((text) => /No problems/.test(text), "and gone again", 8_000);
+  console.log(`# ${JSON.stringify({ how, shownAfterMs, goneAfterMs: Date.now() - at })}`);
+  assert.match(await ed.uri(), /other\.ts$/, "use.ts was never brought to the front");
+});
+
 test("a Git switch in Craidd's own terminal reaches the server while the window keeps focus (V-T4)", options, async (t) => {
   const lab = await project(t, { ...TS_FILES, "src/one.ts": `import { addNumbers } from "./util";\nexport const total: number = addNumbers(1, 2);\n` }, TS_PROJECT);
   const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-C", lab.root, ...args]);
