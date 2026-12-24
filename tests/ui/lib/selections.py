@@ -1,7 +1,9 @@
-"""Own the CLIPBOARD and PRIMARY selections of the headless test desktop.
+"""Selections and a real mouse for the headless test desktop.
 
 Each stdin line is JSON such as {"clipboard": "a", "primary": "b"}; null empties
-a selection. Prints "ok" once it is set. Runs as an X11 client: Mutter shares X11
+a selection. {"move": [dx, dy]} moves the pointer and {"middle": true} clicks the
+middle button, which WebKitWebDriver cannot: it reports the release as the left
+button. Prints "ok" once done. Runs as an X11 client: Mutter shares X11
 selections with Wayland clients, and X11 can set them without keyboard focus.
 """
 import json
@@ -29,8 +31,14 @@ def call(path, interface, method, args=None):
 
 session = call("/org/gnome/Mutter/RemoteDesktop", MUTTER, "CreateSession")[0]
 call(session, MUTTER + ".Session", "Start")
+
+
+def notify(method, signature, *values):
+    call(session, MUTTER + ".Session", method, GLib.Variant(signature, values))
+
+
 for pressed in (True, False):
-    call(session, MUTTER + ".Session", "NotifyKeyboardKeycode", GLib.Variant("(ub)", (42, pressed)))
+    notify("NotifyKeyboardKeycode", "(ub)", 42, pressed)
 
 selections = {"clipboard": Gdk.SELECTION_CLIPBOARD, "primary": Gdk.SELECTION_PRIMARY}
 
@@ -41,6 +49,13 @@ def on_line(source, _condition):
         Gtk.main_quit()
         return False
     for name, text in json.loads(line).items():
+        if name == "move":
+            notify("NotifyPointerMotionRelative", "(dd)", *text)
+            continue
+        if name == "middle":
+            for pressed in (True, False):
+                notify("NotifyPointerButton", "(ib)", 0x112, pressed)
+            continue
         board = Gtk.Clipboard.get(selections[name])
         if text is None:
             board.set_text("", -1)

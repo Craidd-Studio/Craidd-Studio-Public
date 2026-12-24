@@ -311,16 +311,28 @@ pub async fn terminal_read(
     .await
     .map_err(err)?
 }
-/// Clipboard text for a paste the user asked for. WebKitGTK refuses clipboard
+/// Clipboard text, or the PRIMARY selection, for a paste the user asked for. WebKitGTK refuses clipboard
 /// reads from the page, so GTK reads it here. None means there was no text or
-/// the owner did not hand it over; GTK does not say which.
+/// the owner did not hand it over; GTK does not say which. It is also None for
+/// PRIMARY when the desktop has middle-click paste turned off.
 #[tauri::command]
-pub async fn terminal_clipboard(window: Window) -> Result<Option<String>> {
+pub async fn terminal_clipboard(window: Window, primary: bool) -> Result<Option<String>> {
     let (tx, rx) = mpsc::channel();
     // Asynchronous on the GTK thread: a slow clipboard owner must not freeze the IDE.
     window
         .run_on_main_thread(move || {
-            gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD).request_text(move |_, text| {
+            use gtk::{gdk, prelude::GtkSettingsExt};
+            if primary && !gtk::Settings::default().is_none_or(|s| s.is_gtk_enable_primary_paste())
+            {
+                let _ = tx.send(None);
+                return;
+            }
+            let source = if primary {
+                gdk::SELECTION_PRIMARY
+            } else {
+                gdk::SELECTION_CLIPBOARD
+            };
+            gtk::Clipboard::get(&source).request_text(move |_, text| {
                 let _ = tx.send(text.map(str::to_owned));
             });
         })

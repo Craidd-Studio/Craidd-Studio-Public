@@ -27,7 +27,11 @@ the panel instead.
 
 Use Ctrl+C for interrupt and Ctrl+Z for shell job control. Select text and use
 Ctrl+Shift+C to copy and Ctrl+Shift+V to paste. If the clipboard holds no text,
-or the desktop refuses to hand it over, a message says so. A paste containing line breaks or control characters asks
+or the desktop refuses to hand it over, a message says so. A middle click pastes
+the selected text (the PRIMARY selection), as in other Linux terminals. If your
+desktop has middle-click paste turned off, as GNOME does by default, it does
+nothing. While a program such as Vim is tracking the mouse, the click goes to
+that program; hold Shift to paste instead. A paste containing line breaks or control characters asks
 first, and nothing reaches the shell until **Paste** is pressed. This applies
 to every way of pasting. Paste at most 16,384 UTF-16 code units at a time.
 While the terminal has focus, IDE shortcuts yield to terminal keys.
@@ -112,8 +116,15 @@ which works on X11 and Wayland, without blocking the GTK thread. It gives up
 after five seconds if the program that owns the text does not answer. The text
 then goes through the same checks as any other paste.
 
-This lets the IDE's own page read clipboard text without a browser prompt.
-Craidd reads it only when you paste. Code running in that page can already open
+Middle click needs the same route. WebKitGTK does react to it with a paste, but
+the `paste` event it sends to the page is always filled from the clipboard
+(`createDataTransferForClipboardEvent` in WebKit's `Editor.cpp`, read at
+2.52.6). A page that handles `paste` itself, as Craidd must for its multi-line
+question, can never see the PRIMARY selection. The terminal therefore cancels
+that paste on `mouseup` and asks the backend for the selection.
+
+This lets the IDE's own page read clipboard and selected text without a
+browser prompt. Craidd reads them only when you paste. Code running in that page can already open
 a shell, so this gives it no wider reach.
 
 ### Symbols through an input method

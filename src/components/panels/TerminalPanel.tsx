@@ -213,15 +213,24 @@ function Session({ cwd, visible, report, size, theme, register }: {
       void paste(e.clipboardData?.getData("text/plain") ?? "");
     }
     // WebKitGTK does not let the page read the clipboard, so the backend does.
-    async function pasteClipboard() {
+    async function pasteClipboard(primary = false) {
       try {
-        const text = await invoke<string | null>("terminal_clipboard");
+        const text = await invoke<string | null>("terminal_clipboard", { primary });
         if (text) return await paste(text);
-        if (!disposed) alert("Nothing to paste. The clipboard holds no text, or the desktop refused access to it.");
+        if (!primary && !disposed) alert("Nothing to paste. The clipboard holds no text, or the desktop refused access to it.");
       } catch (e) {
         if (!disposed) alert("Paste failed: " + String(e));
       }
     }
+    // On a middle click WebKitGTK sends a paste event holding the clipboard, not
+    // the PRIMARY selection. Cancelling mouseup stops that event.
+    function onMiddleClick(e: MouseEvent) {
+      if (e.button !== 1) return;
+      e.preventDefault();
+      // A program that tracks the mouse gets the click itself; Shift overrides that.
+      if (term.modes.mouseTrackingMode === "none" || e.shiftKey) void pasteClipboard(true);
+    }
+    node.addEventListener("mouseup", onMiddleClick, true);
     node.addEventListener("paste", onPaste, true);
     const skipKey = handleCommittedText(node, text => term.input(text));
     term.attachCustomKeyEventHandler(e => {
@@ -289,6 +298,7 @@ function Session({ cwd, visible, report, size, theme, register }: {
       disposed = true;
       clearTimeout(timer);
       node.removeEventListener("paste", onPaste, true);
+      node.removeEventListener("mouseup", onMiddleClick, true);
       observer.disconnect();
       close();
       register(null);

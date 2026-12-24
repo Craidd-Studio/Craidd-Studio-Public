@@ -72,3 +72,59 @@ test("Ctrl+Shift+V pastes the clipboard", { timeout: 90000, skip }, async t => {
   await paste();
   assert.match((await alerts(1))[0], /Nothing to paste/);
 });
+
+test("middle click pastes the PRIMARY selection", { timeout: 90000, skip }, async t => {
+  const select = await selections(t);
+  const { app, w, screen, wait, answer } = await terminal(t, "terminal-primary");
+  // Window positions are unknown on Wayland, so steer by what the page reports.
+  await w.execute('window.addEventListener("mousemove",e=>{window.pointer=[e.clientX,e.clientY]},true)');
+  const goal = await w.centreOf('//*[contains(@class,"xterm-screen")]');
+  await select({ move: [-5000, -5000] });
+  await select({ move: [640, 400] });
+  await app.waitFor("pointer over the terminal", async () => {
+    const at = await w.execute("return window.pointer ?? null");
+    const delta = at ? [goal.x - at[0], goal.y - at[1]] : [5, 5];
+    const done = !!at && Math.hypot(...delta) < 8;
+    if (!done) await select({ move: delta });
+    return { done, value: at };
+  }, 8000, 50);
+  const middleClick = () => select({ middle: true });
+  const settle = () => new Promise(done => setTimeout(done, 700));
+
+  await select({ clipboard: "clip1", primary: "#PRIM1" });
+  await middleClick();
+  if (process.env.GDK_BACKEND !== "x11" && process.env.CRAIDD_PRIMARY_PASTE === "false") {
+    await settle();
+    assert.doesNotMatch(await screen(), /PRIM1|clip1/, "the desktop has middle-click paste turned off");
+    return;
+  }
+  await wait(/#PRIM1/);
+  await settle();
+  assert.equal((await screen()).match(/PRIM1/g).length, 1, "pasted once");
+  assert.doesNotMatch(await screen(), /clip1/);
+  await w.keys("\uE007");
+
+  await select({ primary: "echo one-$((1+1))\necho two-$((2+2))\n" });
+  await middleClick();
+  await answer("Cancel");
+  await settle();
+  assert.doesNotMatch(await screen(), /one-/, "Cancel sends nothing");
+  await middleClick();
+  await answer("Paste");
+  await wait(/echo two-/);
+  await w.keys("\uE007");
+  await wait(/one-2[\s\S]*two-4/);
+
+  // A program that tracks the mouse receives the click instead of a paste.
+  await select({ primary: "#PRIM2" });
+  await w.keys(..."printf '\\033[?1000h'; read -rsn6 _; printf '\\033[?1000l'; echo tracked", "\uE007");
+  await settle();
+  await middleClick();
+  await wait(/tracked\s*\n/);
+  await settle();
+  assert.doesNotMatch(await screen(), /PRIM2/);
+  await select({ primary: null });
+  await middleClick();
+  await settle();
+  assert.deepEqual(await w.execute("return window.alerts"), [], "an empty selection is silent");
+});
