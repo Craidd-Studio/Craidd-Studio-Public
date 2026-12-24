@@ -110,9 +110,9 @@ impl FrameWriter {
             let mut writer = writer;
             while let Ok(packet) = receiver.recv() {
                 let result = writer.write_all(&packet).and_then(|_| writer.flush());
-                let left = written.fetch_sub(1, Ordering::AcqRel) - 1;
+                let left = written.fetch_sub(1, Ordering::SeqCst) - 1;
                 if let Err(error) = result { on_error(error.to_string()); return; }
-                if left <= low_water && hungry.swap(false, Ordering::AcqRel) { on_drain(); }
+                if left <= low_water && hungry.swap(false, Ordering::SeqCst) { on_drain(); }
             }
         });
         Self { sender, depth, starved, capacity, thread }
@@ -133,12 +133,7 @@ impl FrameWriter {
 
     /// Admit only while fewer than `limit` packets are waiting or being written.
     pub(crate) fn try_send_within(&self, packet: Vec<u8>, limit: usize) -> Result<(), QueueError> {
-        let before = self.depth.fetch_add(1, Ordering::AcqRel);
-        if before >= limit.min(self.capacity) {
-            self.depth.fetch_sub(1, Ordering::AcqRel);
-            self.starved.store(true, Ordering::Release);
-            return Err(QueueError::Full);
-        }
+        self.reserve(1, limit.min(self.capacity))?;
         self.enqueue(packet)
     }
 
@@ -148,11 +143,7 @@ impl FrameWriter {
     /// therefore get the packets contiguously.
     pub(crate) fn try_send_all(&self, packets: Vec<Vec<u8>>, limit: usize) -> Result<(), QueueError> {
         let count = packets.len();
-        let limit = limit.min(self.capacity);
-        if self.depth.try_update(Ordering::AcqRel, Ordering::Acquire, |depth| (depth + count <= limit).then_some(depth + count)).is_err() {
-            self.starved.store(true, Ordering::Release);
-            return Err(QueueError::Full);
-        }
+        self.reserve(count, limit.min(self.capacity))?;
         for (index, packet) in packets.into_iter().enumerate() {
             if let Err(error) = self.enqueue(packet) {
                 self.depth.fetch_sub(count - index - 1, Ordering::AcqRel);
@@ -160,6 +151,17 @@ impl FrameWriter {
             }
         }
         Ok(())
+    }
+
+    /// Take `count` slots or be refused, and a refusal always gets its drain signal. The flag goes up before the last
+    /// look: the writer may have emptied the queue since the first one, and would then never look at the flag again.
+    /// Sequentially consistent, here and in the writer: one side must see what the other wrote.
+    fn reserve(&self, count: usize, limit: usize) -> Result<(), QueueError> {
+        let take = || self.depth.try_update(Ordering::SeqCst, Ordering::SeqCst, |depth| (depth + count <= limit).then_some(depth + count)).is_ok();
+        if take() { return Ok(()); }
+        self.starved.store(true, Ordering::SeqCst);
+        // Room after all: the flag stays up, which costs one needless signal at most.
+        if take() { Ok(()) } else { Err(QueueError::Full) }
     }
 
     pub(crate) fn depth(&self) -> usize { self.depth.load(Ordering::Acquire) }
@@ -256,5 +258,18 @@ mod tests {
         assert!(signals.recv_timeout(std::time::Duration::from_millis(200)).is_err(), "one signal per refusal");
         assert!(writer.try_send_all(vec![encode("a"), encode("b")], 4).is_ok());
         for _ in 0..4 { let _ = release.send(()); }
+    }
+
+    /// The writer is as fast as the caller here, so it often empties the queue just as an admission is refused.
+    #[test]
+    fn a_refusal_never_misses_its_signal_when_the_queue_empties_at_that_moment() {
+        let (drained, signals) = std::sync::mpsc::channel();
+        let writer = FrameWriter::spawn_with_drain(std::io::sink(), 4, 2, move || { let _ = drained.send(()); }, |_| {});
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while std::time::Instant::now() < end {
+            while signals.try_recv().is_ok() {}
+            if writer.try_send_all(vec![encode("a"), encode("b")], 4).is_ok() { continue; }
+            signals.recv_timeout(std::time::Duration::from_secs(10)).expect("the drain signal of this refusal");
+        }
     }
 }

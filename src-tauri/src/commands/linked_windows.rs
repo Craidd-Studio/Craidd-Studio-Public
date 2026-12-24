@@ -2540,6 +2540,10 @@ mod tests {
         assert_eq!(ldi_pair(&registry, "/one.cln"), Some(("A".into(), vec!["B".into(), "P".into()])));
         assert_eq!(ldi_members(&registry, "/one.cln", "A", &["B".into(), "P".into()]), vec!["A", "B", "C", "P"]);
         registry.windows.remove("P");
+        // From here on the product looks for real debuggers, and refuses without them.
+        for (language, adapter) in [("csharp", "netcoredbg"), ("cpp", "lldb-dap")] {
+            assert!(super::super::debug::adapter_available_for_language(language), "this test needs {adapter}, which was not found on this machine");
+        }
         let phases = ldi_runnable_phases(&registry, "/one.cln", "A").unwrap();
         assert_eq!(phases.iter().map(|phase| phase.iter().map(|launch| launch.label.as_str()).collect::<Vec<_>>()).collect::<Vec<_>>(),
             vec![vec!["A"], vec!["C"]], "Tauri waits for the managed API; B is on-demand");

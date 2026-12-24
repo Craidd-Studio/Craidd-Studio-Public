@@ -34,11 +34,15 @@ function harness({ room = Infinity, syncKind = "incremental" } = {}) {
     server.set(uri, text.slice(0, offset(change.range.start)) + change.text + text.slice(offset(change.range.end)));
   };
   const transport = {
-    async open(session, uri, languageId, text) { calls.push(["open", uri]); server.set(uri, text); state.epoch.set(uri, 1); return view(uri); },
+    async open(session, uri, languageId, text) {
+      calls.push(["open", uri]);
+      if (state.busy) { await state.reply; throw { kind: "busy" }; }
+      server.set(uri, text); state.epoch.set(uri, 1); return view(uri);
+    },
     async change(session, uri, epoch, changes) {
       calls.push(["change", uri, changes.length]);
       if (state.desynced.has(uri)) return view(uri, { state: "desynced", reason: "x", changed: true });
-      if (state.room <= 0) { state.desynced.add(uri); state.epoch.set(uri, epoch + 1); return view(uri, { state: "desynced", reason: "full", changed: false }); }
+      if (state.room <= 0) { state.desynced.add(uri); state.epoch.set(uri, epoch + 1); await state.reply; return view(uri, { state: "desynced", reason: "full", changed: false }); }
       state.room--;
       for (const change of changes) apply(uri, change);
       return view(uri);
@@ -124,6 +128,40 @@ test("a writer overflow desyncs, edits are not queued, and the resync carries th
   assert.equal(h.tracker.state("/ws/a.rs"), "open");
   assert.equal(h.server.get(fileUri("/ws/a.rs")), "abcd");
   assert.deepEqual(h.events.resynced, ["/ws/a.rs"]);
+});
+
+test("room that comes back before the refusal is known is not missed: the backend's event can overtake its own reply", async () => {
+  const h = harness({ room: 0 });
+  h.model("/ws/a.rs", "a");
+  h.tracker.bind("/ws/a.rs", h.binding("/ws/a.rs"));
+  await h.tracker.activate("/ws/a.rs");
+  h.edit("/ws/a.rs", 2, 2, "b");
+  let reply;
+  h.state.reply = new Promise((resolve) => { reply = resolve; });
+  const refused = h.tracker.flush("/ws/a.rs");
+  await settle();
+  assert.equal(h.state.desynced.size, 1, "refused by the backend; the reply is on its way");
+  assert.equal(h.tracker.state("/ws/a.rs"), "open");
+  h.state.room = 2;
+  await h.tracker.retryResyncs("/ws/a.rs");
+  reply();
+  await refused; await settle();
+  assert.equal(h.tracker.state("/ws/a.rs"), "open");
+  assert.equal(h.server.get(fileUri("/ws/a.rs")), "ab");
+
+  // The same for a document whose open is refused.
+  h.model("/ws/b.rs", "b");
+  h.tracker.bind("/ws/b.rs", h.binding("/ws/b.rs"));
+  h.state.busy = true;
+  h.state.reply = new Promise((resolve) => { reply = resolve; });
+  const opening = h.tracker.activate("/ws/b.rs");
+  await settle();
+  h.state.busy = false;
+  await h.tracker.retryResyncs("/ws/a.rs");
+  reply();
+  await opening; await settle();
+  assert.equal(h.tracker.state("/ws/b.rs"), "open");
+  assert.equal(h.server.get(fileUri("/ws/b.rs")), "b");
 });
 
 test("model disposal suspends; an identical resume sends nothing; a different one resyncs", async () => {

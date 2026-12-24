@@ -108,6 +108,8 @@ export function editorOf(app) {
     /** The Problems rows, as text. The tab stays selected. */
     async problems() { await editor.tab("Problems"); return run(`const strip = [...document.querySelectorAll("button")].find((b) => /^Problems/.test(b.textContent.trim())); return strip.closest(".flex-col").innerText;`); },
     waitProblems: (test, what, ms = 30_000) => app.waitFor(what, async () => { const value = await editor.problems(); return { done: test(value), value }; }, ms, 100),
+    /** Let the page draw what it already knows: Problems and the editor get a result together, but Monaco draws one frame later. */
+    drawn: () => wd.executeAsync("const done = arguments[arguments.length - 1]; requestAnimationFrame(() => requestAnimationFrame(() => done()));"),
     squiggles: () => run(`const e = [...document.querySelectorAll(".monaco-editor")].find(shown); return e ? e.querySelectorAll(".squiggly-error").length : -1;`),
     /** Call before a file is opened: from then on every web worker this window starts is noted. */
     watchWorkers: () => run(`const Original = window.Worker; window.__workers = [];
