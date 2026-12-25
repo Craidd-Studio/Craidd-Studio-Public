@@ -56,7 +56,7 @@ process.stdin.on("end", () => process.exit(0)).on("data", (data) => {
     const size = Number(/(\\d+)/.exec(input.subarray(0, end))[1]); if (input.length < end + 4 + size) return;
     const { seq, command, arguments: args } = JSON.parse(input.subarray(end + 4, end + 4 + size)); input = input.subarray(end + 4 + size);
     const reply = (body, success = true, message) => send({ type: "response", request_seq: seq, command, success, message, body });
-    if (command === "launch") { reply({ args, options: process.env.NODE_OPTIONS ?? null, leaked: Object.keys(process.env).filter((k) => /^CRAIDD_(NODE|LLDB)/.test(k)) }); running = true; const at = args.env?.WEBKIT_INSPECTOR_HTTP_SERVER; if (at) inspect(Number(at.split(":")[1])); send({ type: "event", event: "process", body: {} }); }
+    if (command === "launch") { reply({ args, options: process.env.NODE_OPTIONS ?? null, leaked: Object.keys(process.env).filter((k) => /^CRAIDD_(NODE|LLDB)/.test(k)) }); running = true; const at = args.env?.find((entry) => entry.startsWith("WEBKIT_INSPECTOR_HTTP_SERVER=")); if (at) inspect(Number(at.split(":")[1])); send({ type: "event", event: "process", body: {} }); }
     else if (command === "x-page") { page = args.open; reply(); }
     else if (command === "x-tell") { tell(args.method, args.params, args.page ?? 1); reply(); }
     else if (command === "x-drop") { clients.get(args.page ?? 1).destroy(); reply(); }
@@ -119,7 +119,7 @@ async function session(t, { window = true, open = window } = {}) {
       await d.ask("x-tell", { page, method: "Debugger.paused", params: { reason: "Breakpoint", callFrames: [{ callFrameId: "f", functionName: "go", location: { scriptId: "1", lineNumber: 0, columnNumber: 0 }, scopeChain: [], this: { type: "undefined" } }] } });
     },
   };
-  d.launched = await d.ask("launch", { program: "app", env: { MINE: "1" }, ...(window ? { craiddWindow: { root, url } } : {}) });
+  d.launched = await d.ask("launch", { program: "app", env: ["MINE=1", ...(window ? ["WEBKIT_INSPECTOR_HTTP_SERVER=0.0.0.0:1"] : [])], ...(window ? { craiddWindow: { root, url } } : {}) });
   if (open) {
     await d.ask("x-page", { open });
     await d.said(/only this computer can reach/);
@@ -133,15 +133,16 @@ async function session(t, { window = true, open = window } = {}) {
 test("lldb-dap gets the launch as Craidd sent it, plus a loopback inspector address for this run", options, async (t) => {
   const { launched } = await session(t);
   assert.deepEqual(Object.keys(launched.args).sort(), ["env", "program"]);
-  assert.match(launched.args.env.WEBKIT_INSPECTOR_HTTP_SERVER, /^127\.0\.0\.1:\d+$/);
-  assert.equal(launched.args.env.MINE, "1");
+  assert.equal(launched.args.env.length, 2, "one inspector address, and never the project's own");
+  assert.equal(launched.args.env[0], "MINE=1");
+  assert.match(launched.args.env[1], /^WEBKIT_INSPECTOR_HTTP_SERVER=127\.0\.0\.1:\d+$/);
   assert.equal(launched.options, "--no-warnings", "the user's own NODE_OPTIONS");
   assert.deepEqual(launched.leaked, []);
 });
 
 test("without a window everything passes through and no inspector is asked for", options, async (t) => {
   const d = await session(t, { window: false });
-  assert.deepEqual(d.launched.args, { program: "app", env: { MINE: "1" } });
+  assert.deepEqual(d.launched.args, { program: "app", env: ["MINE=1"] });
   const args = { source: { path: "/a/lib.rs" }, breakpoints: [{ line: 3 }] };
   assert.deepEqual(await d.ask("setBreakpoints", args), { echoed: args });
   assert.deepEqual(await d.raw("threads").then(({ success, message }) => ({ success, message })), { success: false, message: "notStopped" });
