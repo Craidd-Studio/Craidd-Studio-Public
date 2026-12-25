@@ -15,7 +15,6 @@
   <launchable type="desktop-id">craidd-studio.desktop</launchable>
   <url type="homepage">https://github.com/Craidd-Studio/Craidd-Studio-Public</url>
   <url type="bugtracker">https://github.com/Craidd-Studio/Craidd-Studio-Public/issues</url>
-  <!-- OPEN ITEM MAINTAINER-CONTACT: add <update_contact>address</update_contact> here,
-       and set bundle.publisher in tauri.conf.json to "Name <address>". -->
+  <url type="contact">https://github.com/Craidd-Studio/Craidd-Studio-Public/issues</url>
   <content_rating type="oars-1.1"/>
 </component>

@@ -15,7 +15,7 @@ checks below. It isn't a release candidate yet, because:
 | Blocker | Why it blocks | Job |
 | --- | --- | --- |
 | Human acceptance | Everything here was run by scripts. No person has accepted this build, and Stage 1 IntelliSense gate G1 is a recorded Fail awaiting a rerun | `1fa256d1` |
-| Package contents | Both packages now carry the licence, notices, details and the same launcher. Sixteen components still lack a licence text, the icon font and logos need their licence confirmed, and no contact address is set | `919a77f0` |
+| Package contents | Both packages now carry the licence, notices, details and the same launcher. The app ID is `com.skira21.craidd-studio` and the contact is the GitHub issues page, both chosen by ShinkuKira21. Sixteen components still lack a licence text, and the icon font and logos need their licence confirmed | `919a77f0` |
 | Install and upgrade tests | A test `.deb` installs, runs and is removed cleanly on Linux Mint. No other distribution has been tried, and an upgrade between versions has never been tested | `9569c896` |
 | Frozen release build | No release package of this code exists. This is the last step, after the others | `5720d736` |
 
@@ -272,7 +272,7 @@ Updated 24 December. Blockers are the four in the [verdict](#verdict).
 | Job | Priority | Work |
 | --- | --- | --- |
 | `1fa256d1` | Blocker | Human acceptance on the candidate |
-| `919a77f0` | Blocker | Missing licence texts, icon font, logos and a contact address |
+| `919a77f0` | Blocker | Missing licence texts, icon font and logos |
 | `9569c896` | Blocker | Install, upgrade, downgrade and uninstall tests |
 | `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
 | `9f917374` | High | Retest in the VMs what the host could not settle |

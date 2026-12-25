@@ -82,10 +82,13 @@ licence it does not accept, or on a component with no licence text that
   installed package. Confirm it and add the attribution.
 - **Logos** under `public/` (`tauri.svg`, `vite.svg`, `language-icons/`): no
   source or licence is recorded.
-- **MAINTAINER-CONTACT.** No contact address is published. Set
-  `bundle.publisher` to `Name <address>` in `tauri.conf.json` and add
-  `update_contact` to
-  [the AppStream file](../../src-tauri/linux/com.skira21.craidd-studio.metainfo.xml).
+- **Contact.** Decided on 25 December 2026: the project's
+  [GitHub issues page](https://github.com/Craidd-Studio/Craidd-Studio-Public/issues).
+  No email address is given until the project has its own email server; one
+  can be added in a later release. Both package descriptions and
+  [the AppStream file](../../src-tauri/linux/com.skira21.craidd-studio.metainfo.xml)
+  give the link. Issues are public, so they are no place for a security
+  problem that is not fixed yet.
 
 ## 3. Platforms and architectures
 

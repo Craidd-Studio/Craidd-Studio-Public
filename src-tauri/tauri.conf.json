@@ -33,7 +33,7 @@
     "publisher": "Craidd Studio",
     "homepage": "https://github.com/Craidd-Studio/Craidd-Studio-Public",
     "license": "Apache-2.0",
-    "longDescription": "Craidd Studio is a solution-first IDE for projects that span languages and processes. Linked windows let you work across a client, an API and a native library. It is an early alpha. Compilers, language servers, debuggers and profilers are not bundled: it discovers the ones installed on your system.",
+    "longDescription": "Craidd Studio is a solution-first IDE for projects that span languages and processes. Linked windows let you work across a client, an API and a native library. It is an early alpha. Compilers, language servers, debuggers and profilers are not bundled: it discovers the ones installed on your system. Questions and problems: https://github.com/Craidd-Studio/Craidd-Studio-Public/issues",
     "linux": {
       "deb": {
         "desktopTemplate": "linux/hidden-desktop.desktop.hbs",
