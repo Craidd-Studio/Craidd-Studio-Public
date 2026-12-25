@@ -85,7 +85,7 @@ licence it does not accept, or on a component with no licence text that
 - **MAINTAINER-CONTACT.** No contact address is published. Set
   `bundle.publisher` to `Name <address>` in `tauri.conf.json` and add
   `update_contact` to
-  [the AppStream file](../../src-tauri/linux/com.skira24.craidd-studio.metainfo.xml).
+  [the AppStream file](../../src-tauri/linux/com.skira21.craidd-studio.metainfo.xml).
 
 ## 3. Platforms and architectures
 
@@ -150,8 +150,10 @@ suffix. No hook or workflow runs it, so the release procedure must.
 - The tag is `vX.Y.Z`, annotated, on the exact commit that was built. A
   pushed tag is never moved.
 - Title: `Craidd Studio X.Y.Z`, with ` (pre-release)` added where it applies.
-- The bundle identifier `com.skira24.craidd-studio` names the user data
-  folder. Settle it before the first release and do not change it after.
+- The bundle identifier `com.skira21.craidd-studio` names the user data
+  folder. ShinkuKira21 chose it on 25 December 2026. Do not change it after
+  the first release. Builds before that day used `com.skira24.craidd-studio`,
+  so their window preferences are not carried over.
 
 ### Asset names
 
@@ -337,7 +339,7 @@ not applicable, and test an upgrade from a pre-release build if one was
 published.
 
 Uninstalling leaves `~/.craidd-studio/` and
-`~/.local/share/com.skira24.craidd-studio/`. That is intended; the release
+`~/.local/share/com.skira21.craidd-studio/`. That is intended; the release
 notes say so. A change to a settings or project file format needs its own
 upgrade test.
 
@@ -424,7 +426,8 @@ decisions below.
    so. Decide on a signing key, and who holds it, before the first Latest.
 5. **Build environment.** Recommended: a clean Linux Mint 22.3 or Ubuntu
    24.04 VM, whose glibc is 2.39. Ubuntu 24.04 itself has not been tested.
-6. **Bundle identifier.** Keep `com.skira24.craidd-studio`, or rename it now.
+6. **Bundle identifier.** Decided on 25 December 2026:
+   `com.skira21.craidd-studio`.
 
 ---
 

@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Craidd Studio",
   "version": "0.1.0",
-  "identifier": "com.skira24.craidd-studio",
+  "identifier": "com.skira21.craidd-studio",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -39,7 +39,7 @@
         "desktopTemplate": "linux/hidden-desktop.desktop.hbs",
         "files": {
           "/usr/share/applications/craidd-studio.desktop": "linux/craidd-studio.desktop",
-          "/usr/share/metainfo/com.skira24.craidd-studio.metainfo.xml": "linux/com.skira24.craidd-studio.metainfo.xml",
+          "/usr/share/metainfo/com.skira21.craidd-studio.metainfo.xml": "linux/com.skira21.craidd-studio.metainfo.xml",
           "/usr/share/doc/craidd-studio/copyright": "../LICENSE",
           "/usr/share/doc/craidd-studio/THIRD-PARTY-NOTICES.txt": "notices/THIRD-PARTY-NOTICES.txt",
           "/usr/share/doc/craidd-studio/RUST-STANDARD-LIBRARY.html": "notices/RUST-STANDARD-LIBRARY.html"
@@ -49,7 +49,7 @@
         "desktopTemplate": "linux/hidden-desktop.desktop.hbs",
         "files": {
           "/usr/share/applications/craidd-studio.desktop": "linux/craidd-studio.desktop",
-          "/usr/share/metainfo/com.skira24.craidd-studio.metainfo.xml": "linux/com.skira24.craidd-studio.metainfo.xml",
+          "/usr/share/metainfo/com.skira21.craidd-studio.metainfo.xml": "linux/com.skira21.craidd-studio.metainfo.xml",
           "/usr/share/licenses/craidd-studio/LICENSE": "../LICENSE",
           "/usr/share/licenses/craidd-studio/THIRD-PARTY-NOTICES.txt": "notices/THIRD-PARTY-NOTICES.txt",
           "/usr/share/licenses/craidd-studio/RUST-STANDARD-LIBRARY.html": "notices/RUST-STANDARD-LIBRARY.html"
