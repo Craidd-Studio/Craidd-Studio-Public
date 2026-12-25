@@ -15,7 +15,7 @@ checks below. It isn't a release candidate yet, because:
 | Blocker | Why it blocks | Job |
 | --- | --- | --- |
 | Human acceptance | Everything here was run by scripts. No person has accepted this build, and Stage 1 IntelliSense gate G1 is a recorded Fail awaiting a rerun | `1fa256d1` |
-| Package contents | No licence, notices or full metadata in the packages; the `.rpm` launcher is incomplete | `6e419b4c` |
+| Package contents | Both packages now carry the licence, notices, details and the same launcher. Sixteen components still lack a licence text, the icon font and logos need their licence confirmed, and no contact address is set | `6e419b4c` |
 | Install and upgrade tests | A test `.deb` installs, runs and is removed cleanly on Linux Mint. No other distribution has been tried, and an upgrade between versions has never been tested | `9569c896` |
 | Frozen release build | No release package of this code exists. This is the last step, after the others | `5720d736` |
 
@@ -169,6 +169,7 @@ Merged into local `master` on 24 December 2026, each after lead review:
 | `fdd13f6` | Old-style mouse clicks reach terminal programs |
 | `f85a30d` | Debugging Node programs, and a Tauri app's window beside its Rust |
 | `4512e03` | After a Git switch or an outside edit, Problems rechecks open files behind other tabs, at most 12 at a time. `rust-analyzer` does more work while you edit |
+| `4a753ff` | Licence, notices and package details, and one command that assembles release files |
 
 **Debugging Node and Tauri windows.** The independent tester failed it twice:
 a release build started by a command opened the debug port, and with two paused
@@ -264,13 +265,13 @@ Updated 24 December. Blockers are the four in the [verdict](#verdict).
 | Job | Priority | Work |
 | --- | --- | --- |
 | `1fa256d1` | Blocker | Human acceptance on the candidate |
-| `6e419b4c` | Blocker | Licence, notices, package details, `.rpm` launcher |
+| `6e419b4c` | Blocker | Missing licence texts, icon font, logos and a contact address |
 | `9569c896` | Blocker | Install, upgrade, downgrade and uninstall tests |
 | `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
 | `9f917374` | High | Retest in the VMs what the host could not settle |
 | `e3b32cd0` | High, decision | Whether to ask before a project's own build scripts run on opening |
 | `2f2c9152` | Medium | A slow first start of LLDB ends the debug session after 15 seconds |
-| `124c4c36`, `697ce4d7` | High | Release assets and checksums; pinned tools and a clean build machine. The version tool (`5f78f234`) is done |
+| `124c4c36`, `697ce4d7` | High | The release assembly script works; it still has to keep the builder's folder names out of the program. Pinned tools and a clean build machine |
 | `14ddabbd` | High | Choose and probe the C# language server |
 | `4f797fc4` | High if Unity is advertised | Unity event loss, replay and profiler layout |
 | `26135ea2` | Medium | Merge the four VM lanes' evidence |
