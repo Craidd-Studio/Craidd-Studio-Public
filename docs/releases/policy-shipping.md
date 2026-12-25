@@ -292,7 +292,9 @@ versions used.
 
 **Required before the first release:**
 
-- Run the steps in that VM, and compare two clean builds there.
+- Compare two clean builds of the same version in that VM, and make the
+  tagged build there. The steps have run there as trial builds only, on 25
+  December 2026 (two different version numbers, so not a comparison).
 - Build the release from the tag, not from an agent worktree, a shared folder
   or an untagged commit. The script cannot tell where it runs.
 
