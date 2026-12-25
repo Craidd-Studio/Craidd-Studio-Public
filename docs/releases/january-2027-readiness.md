@@ -15,8 +15,8 @@ checks below. It isn't a release candidate yet, because:
 | Blocker | Why it blocks | Job |
 | --- | --- | --- |
 | Human acceptance | Everything here was run by scripts. No person has accepted this build, and Stage 1 IntelliSense gate G1 is a recorded Fail awaiting a rerun | `1fa256d1` |
-| Install and upgrade tests | The first candidate (`ab9cdcd`) installed, upgraded, downgraded and was removed on Mint 22.3 and Fedora 45, but **failed**: a new C++ project could not be built. Fixed; the second candidate must be tested. Craidd closed once on Mint after an upgrade, unexplained. Ubuntu and Debian not run | `9569c896` |
-| Frozen release build | The first candidate's packages were built in the clean Mint VM and are replaced by a second candidate. The published files need a build from the tag | `5720d736` |
+| Install and upgrade tests | The second candidate (`13def46`) installed, upgraded, downgraded and was removed on Mint 22.3, Fedora 45 and Debian 13, and new C++, Rust and Tauri projects worked where tried. It **failed** on one fault: LLDB 18 and 19 ignored the environment of a debugged program. Fixed; the third candidate must be tested. Ubuntu not run. C# debugging not tested: no `netcoredbg` | `9569c896` |
+| Frozen release build | Two candidates were built in the clean Mint VM and rejected; a third is frozen. The published files need a build from the tag | `5720d736` |
 
 The false "Save failed" on VirtualBox shared folders is
 [fixed](#fixed-after-this-report) and passes on a real share in Linux Mint.
@@ -179,6 +179,7 @@ Merged into local `master` on 24 December 2026, each after lead review:
 | `d4703f8` | All licence texts, artwork records, and pinned release tools (`919a77f0`, `697ce4d7`) |
 | `33babef` | New C++ and C# projects build and run; the rpm leaves no empty folder. Found by testing the first candidate |
 | `e371d7e`, `cfd3eae` | Install test script; release notes draft for 0.1.0 |
+| `458dc52` | LLDB 18 and 19 get a debugged program's environment. Found by testing the second candidate |
 
 **Debugging Node and Tauri windows.** The independent tester failed it twice:
 a release build started by a command opened the debug port, and with two paused
@@ -226,8 +227,8 @@ From the [quality gates](../uiux/public-release-quality-gates.md).
 
 | Gate | State | What is missing |
 | --- | --- | --- |
-| PR-01 One candidate | Partly | Second candidate frozen; its packages are not built yet (`5720d736`) |
-| PR-02 Install and first launch | Partly | The first candidate passes on Mint and Fedora, except new C++ projects. Second candidate, Ubuntu and Debian (`9569c896`) |
+| PR-01 One candidate | Partly | Third candidate frozen; its packages are not built yet (`5720d736`) |
+| PR-02 Install and first launch | Partly | The second candidate passes on Mint, Fedora and Debian. Third candidate and Ubuntu (`9569c896`) |
 | PR-03 Create, edit, build, debug | Partly | Rust, C/C++ and TypeScript have language servers. A person's first-use run (`1fa256d1`) |
 | PR-04 Project creation | Scripted pass for Rust | Other templates and a person's review |
 | PR-05 Debugger | Native, Node and Tauri window checks pass on the Arch host | C# needs `netcoredbg`; hover exists in the code but was not exercised here |
