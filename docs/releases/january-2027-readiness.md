@@ -1,7 +1,7 @@
 # January 2027 public release: readiness
 
 **Roadmap track:** Wider Linux IDE release gate.
-**Status:** Record, updated 24 December 2026. **Not ready for public release.** Finished work is consolidated on local `master`; four release blockers are open.
+**Status:** Record, updated 25 December 2026. **Not ready for public release.** Finished work is consolidated on local `master`; three release blockers are open.
 
 [Release index](README.md) · [Shipping policy](policy-shipping.md) ·
 [Quality gates](../uiux/public-release-quality-gates.md) ·
@@ -15,7 +15,6 @@ checks below. It isn't a release candidate yet, because:
 | Blocker | Why it blocks | Job |
 | --- | --- | --- |
 | Human acceptance | Everything here was run by scripts. No person has accepted this build, and Stage 1 IntelliSense gate G1 is a recorded Fail awaiting a rerun | `1fa256d1` |
-| Package contents | Both packages now carry the licence, notices, details and the same launcher. The app ID is `com.skira21.craidd-studio` and the contact is the GitHub issues page, both chosen by ShinkuKira21. Sixteen components still lack a licence text, and the icon font and logos need their licence confirmed | `919a77f0` |
 | Install and upgrade tests | A test `.deb` installs, runs and is removed cleanly on Linux Mint. No other distribution has been tried, and an upgrade between versions has never been tested | `9569c896` |
 | Frozen release build | No release package of this code exists. This is the last step, after the others | `5720d736` |
 
@@ -176,6 +175,8 @@ Merged into local `master` on 24 December 2026, each after lead review:
 | `e611498` | Edits by other programs show in open files while the window keeps focus (`59642eb4`) |
 | `d931ffd` | Files open from the keyboard; the wizard's details scroll by keyboard; Start capture stays in view (`78fcd3a9`) |
 | `e4bac77` | A refused attach says why, tools are named in words, Rust comments are coloured (`510f1af3`); an unsafe `exports.name` rename is refused (`ba0fc8d5`) |
+| `196cd7e` | App ID `com.skira21.craidd-studio`; the GitHub issues page is the contact |
+| `d4703f8` | All licence texts, artwork records, and pinned release tools (`919a77f0`, `697ce4d7`) |
 
 **Debugging Node and Tauri windows.** The independent tester failed it twice:
 a release build started by a command opened the debug port, and with two paused
@@ -224,7 +225,7 @@ From the [quality gates](../uiux/public-release-quality-gates.md).
 | Gate | State | What is missing |
 | --- | --- | --- |
 | PR-01 One candidate | Partly | Source is consolidated; no frozen release build (`5720d736`) |
-| PR-02 Install and first launch | Partly | Passes on Mint with a test package. Other distributions and upgrades (`9569c896`), package details (`919a77f0`) |
+| PR-02 Install and first launch | Partly | Passes on Mint with a test package. Other distributions and upgrades (`9569c896`) |
 | PR-03 Create, edit, build, debug | Partly | Rust, C/C++ and TypeScript have language servers. A person's first-use run (`1fa256d1`) |
 | PR-04 Project creation | Scripted pass for Rust | Other templates and a person's review |
 | PR-05 Debugger | Native, Node and Tauri window checks pass on the Arch host | C# needs `netcoredbg`; hover exists in the code but was not exercised here |
@@ -267,17 +268,16 @@ which holds uncommitted lane scripts), `terminal-mint-x11`,
 
 ## Outstanding jobs on CJB
 
-Updated 24 December. Blockers are the four in the [verdict](#verdict).
+Updated 25 December. Blockers are the three in the [verdict](#verdict).
 
 | Job | Priority | Work |
 | --- | --- | --- |
 | `1fa256d1` | Blocker | Human acceptance on the candidate |
-| `919a77f0` | Blocker | Missing licence texts, icon font and logos |
 | `9569c896` | Blocker | Install, upgrade, downgrade and uninstall tests |
 | `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
 | `9f917374` | High | Retest in the VMs what the host could not settle |
 | `e3b32cd0` | High, decision | Whether to ask before a project's own build scripts run on opening |
-| `697ce4d7` | High | Pinned tools and a clean build machine. The release assembly script (`124c4c36`) is done |
+| `697ce4d7` | High | Tools are pinned and the clean Mint 22.3 VM is ready. The build there, and comparing two builds, are open |
 | `14ddabbd` | High | Choose and probe the C# language server |
 | `4f797fc4` | High if Unity is advertised | Unity event loss, replay and profiler layout |
 | `26135ea2` | Medium | Merge the four VM lanes' evidence |
@@ -293,5 +293,5 @@ Updated 24 December. Blockers are the four in the [verdict](#verdict).
 
 ---
 
-*Last updated: 24 December 2026. Author(s): ShinkuKira21.*
+*Last updated: 25 December 2026. Author(s): ShinkuKira21.*
 *This document is a record.*
