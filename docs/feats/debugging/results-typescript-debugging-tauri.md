@@ -291,6 +291,48 @@ In the full run of the IDE tests afterwards, "one paused window reloads or close
 failed once: a click in the Threads list did not pause the window within its time.
 It then passed 12 times out of 12. The cause is not known.
 
+## A slow start of LLDB ended the session
+
+The first debug session on a freshly built app once ended with "lldb-dap did not
+respond to initialization within 15 seconds", while a build and other tests ran.
+
+**What the 15 seconds cover.** Craidd's Node adapter starting, `lldb-dap`
+starting, and its first answer. Symbols are read later, under a limit of 30
+seconds.
+
+**What is slow.** Waiting for the disk. The programs' own files, about 290 MB of
+libraries for LLDB alone, may have to be read again, and this machine's
+`/usr` and `/home` share one SATA SSD. Times until the first answer, with those
+files dropped from memory first:
+
+| While | Until the answer |
+| --- | --- |
+| Nothing else | 0.5 to 0.7 s |
+| 128 busy loops on 32 threads | 1.3 s |
+| One program writes to that disk | 6.8 and 13.6 s |
+| Eight programs write to it | No answer after 120 s, three times out of three |
+
+In the 13.6 s, Node took 8.0 s to load and `lldb-dap` the rest, with 0.3 s
+of processor time. The adapter's own code is not what is slow. The failing run
+itself was not measured, so that this was its cause is likely, not proven.
+
+**The fix.** For Rust and C++, both limits now count only time in which
+the debugger did nothing. Craidd looks once a second at the processor time and the
+disk reads of the debugger's processes. When the limit passes and they are still
+working, the output says so once, and that Stop ends it. A
+debugger that does nothing is reported after 15 seconds as before, and one that
+only seems busy after 5 minutes. Node and C# keep their fixed limits.
+
+| Check | Before | After |
+| --- | --- | --- |
+| An LLDB that works for 20 s before it answers | Ended at 15.0 s | Runs after 21.5 s, and the output explains the wait |
+| An LLDB that is stuck | Not run | Reported after 15.1 s |
+| A program held while its libraries load | After 30 s at the earliest, by the existing test | Reported after 31.1 s |
+
+With three programs writing to the disk, the longest time without a sign of work was
+0.4 s. An LLDB that waits on the network for symbols shows none, so there the limit is
+30 seconds as before.
+
 ## Limits
 
 - The Pause button pauses the side that stopped last, and Rust at first. To pause
