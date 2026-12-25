@@ -5,7 +5,7 @@
   <project_license>Apache-2.0</project_license>
   <name>Craidd Studio</name>
   <summary>A Linux desktop IDE for linked projects and debugging</summary>
-  <developer id="com.skira24">
+  <developer id="io.github.craidd-studio">
     <name>Craidd Studio</name>
   </developer>
   <description>

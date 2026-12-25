@@ -2,7 +2,7 @@
 name = "craidd-studio"
 version = "0.1.0"
 description = "A Linux desktop IDE for linked projects and debugging"
-authors = ["skira24"]
+authors = ["Craidd Studio"]
 edition = "2021"
 license = "Apache-2.0"
 

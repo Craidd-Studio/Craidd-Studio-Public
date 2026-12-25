@@ -51,27 +51,41 @@ makes it, with the binary, desktop file, icons, `LICENSE` and notices.
 
 ### Package contents and metadata today
 
-Source: [`tauri.conf.json`](../../src-tauri/tauri.conf.json) and the lane
-package records listed in [section 8](#8-install-upgrade-and-uninstall-testing).
+Source: [`tauri.conf.json`](../../src-tauri/tauri.conf.json); checked on
+25 December 2026 by listing a `.deb` and an `.rpm` built from
+`claude/release-packaging`. They have not been installed.
 
 - Package name `craidd-studio`; runtime dependencies WebKitGTK 4.1 and GTK 3.
   External tools (compilers, language servers, debuggers, `perf`) are not
   bundled, by design ([AGENT.md](../../AGENT.md)).
-- The `.deb` installs the visible `craidd-studio.desktop` launcher and a
-  hidden template launcher. The `.rpm` gets only Tauri's default launcher,
-  with no categories, because both settings sit under `bundle.linux.deb`.
-- Listing the packages built at `48c56fc` shows the same launcher difference
-  and `Maintainer: skira24` with no email.
-- The licence field is empty, the Debian package has no long description,
-  there is no AppStream file, and nothing is signed.
+- Both packages install the visible `craidd-studio.desktop` launcher, a
+  hidden template launcher and an AppStream file
+  (`appstreamcli validate-tree --no-net` passes on the `.deb` contents).
+- Both declare Apache-2.0 or install its text (the `.rpm` header names the
+  licence; the `.deb` installs `copyright`) and have a long description.
+- Both install third-party notices and the Rust standard library's copyright
+  file, under `/usr/share/doc/craidd-studio/` (`.deb`) or
+  `/usr/share/licenses/craidd-studio/` (`.rpm`).
+- Nothing is signed.
 
-**Required before the first release:**
+`npm run notices` writes the notices
+([`scripts/third-party-notices.mjs`](../../scripts/third-party-notices.mjs));
+bundling runs it. It uses only what is on the build machine and fails on a
+licence it does not accept, or on a component with no licence text that
+[`scripts/notices-open.json`](../../scripts/notices-open.json) does not list.
 
-- Each package declares Apache-2.0 and installs [`LICENSE`](../../LICENSE).
-- Each package carries the notices of the Rust crates and npm packages
-  built into it. No inventory of them exists.
-- A long description, a maintainer contact and AppStream metadata.
-- The `.rpm` launcher matches the `.deb` launcher.
+**Required before the first release** (open items):
+
+- **Licence texts.** Sixteen components ship none: seven Rust crates and nine
+  libraries copied inside `monaco-editor`. The notices name each one.
+- **Codicon font** (inside `monaco-editor`): its licence is not stated in the
+  installed package. Confirm it and add the attribution.
+- **Logos** under `public/` (`tauri.svg`, `vite.svg`, `language-icons/`): no
+  source or licence is recorded.
+- **MAINTAINER-CONTACT.** No contact address is published. Set
+  `bundle.publisher` to `Name <address>` in `tauri.conf.json` and add
+  `update_contact` to
+  [the AppStream file](../../src-tauri/linux/com.skira24.craidd-studio.metainfo.xml).
 
 ## 3. Platforms and architectures
 
@@ -369,7 +383,7 @@ Posted to the Clanker Job Board (CJB) on 23 December 2026.
 | --- | --- | --- |
 | G1 | Version command and check: built, see section 4 | `5f78f234-53f7-47d2-97b0-a961810973cb` |
 | G2 | Release assembly: locked build, asset names, `SHA256SUMS`, provenance | `124c4c36-3c3c-4763-8a9d-45ae79444b8c` |
-| G3 | Licence, third-party notices, package metadata, `.rpm` launcher | `6e419b4c-9344-4ba8-828a-0da02fbef766` |
+| G3 | Packaging details: built; open items in section 2 | `6e419b4c-9344-4ba8-828a-0da02fbef766` |
 | G4 | Install, upgrade, downgrade and uninstall of the candidate's packages (after G2, G3) | `9569c896-d4ae-40de-9498-1c4bd86a256a` |
 | G5 | Pinned tools, a named build environment, two-build comparison | `697ce4d7-bad4-43cc-a5e1-3d9ce9a0d4ea` |
 | G6 | README claim about published builds: reworded | `c3ad3a81-fd25-4f7b-90ea-14f874b3a7bf` |
@@ -394,5 +408,5 @@ decisions below.
 
 ---
 
-*Last updated: 24 December 2026. Author(s): ShinkuKira21.*
+*Last updated: 25 December 2026. Author(s): ShinkuKira21.*
 *This document is a design.*
