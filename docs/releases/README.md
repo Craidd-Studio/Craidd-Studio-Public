@@ -15,6 +15,8 @@ optimized performance and clean-machine installation remain open.
 - [Shipping policy for GitHub Releases](policy-shipping.md): formats,
   platforms, versioning, provenance, checksums, install tests, approval and
   rollback. Draft, with the operator's shipping choices recorded.
+- [0.1.0 release notes](release-notes-0.1.0.md): draft with marked gaps, not
+  published.
 - [Building the release packages](build-release.md): the clean Mint VM, the
   pinned tool versions and the commands.
 - [23 October readiness assessment](public-release-readiness-2026-10-23.md):
