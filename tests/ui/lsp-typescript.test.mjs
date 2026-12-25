@@ -386,7 +386,8 @@ test("rename: checked name, list first, open files in the editor and the rest on
 test("rename: CommonJS exports give working code or a reason, and Revert says it does not save", options, async (t) => {
   const files = { "tsconfig.json": RENAME_FILES["tsconfig.json"],
     "src/lib.cjs": "function area(n = 1) { return n * 3; }\nmodule.exports = { area };\n", "src/use.cjs": `const lib = require("./lib.cjs");\nlib.area(2);\n`,
-    "src/old.cjs": "function twice(n = 1) { return n * 2; }\nexports.twice = twice;\n", "src/last.cjs": `const old = require("./old.cjs");\nold.twice(2);\n` };
+    "src/old.cjs": "function twice(n = 1) { return n * 2; }\nexports.twice = twice;\n", "src/last.cjs": `const old = require("./old.cjs");\nold.twice(2);\n`,
+    "src/laid.cjs": "exports\n  .quad = (n = 1) => n * 4;\nexports.five /* the main one */ = (n = 1) => n * 5;\nexports.six\n  = (n = 1) => n * 6;\n" };
   const lab = await project(t, files, TS_PROJECT);
   const { app, ed } = await start(t, "ts-rename-cjs");
   await openSolution(app, lab.cln, "lab");
@@ -411,6 +412,13 @@ test("rename: CommonJS exports give working code or a reason, and Revert says it
   await ed.rename("2:9", "double", /exported with "exports\.twice = …" in old\.cjs/);
   await ed.press("Cancel");
   await ed.rename("1:10", "double", /2 edits in 1 file/);
+  await ed.press("Cancel");
+  await ed.open("src", "laid.cjs");
+  await ed.waitChip(/^typescript$/); await sleep(1000);
+  for (const [at, name] of [["2:4", "quad"], ["3:9", "five"], ["4:9", "six"]]) {
+    await ed.rename(at, "other", new RegExp(`exported with "exports\\.${name} = …" in laid\\.cjs`));
+    await ed.press("Cancel");
+  }
 });
 
 test("a byte-order mark survives typing, leaving the tab, rename and Revert, and line 1 keeps its columns", options, async (t) => {

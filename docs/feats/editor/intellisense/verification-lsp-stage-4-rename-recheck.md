@@ -45,6 +45,10 @@ exports.quad
 
 The other file still says `lib.quad` and throws `lib.quad is not a function`. From a use, all three are refused. The new check (`isExportsMember` in `src/lib/lsp/rename.ts`) reads only the name's own line, and allows nothing but spaces between the name and `=`. These layouts are rare.
 
+**Later, 25 December 2026:** all three are now refused with the same message as
+`exports.name =` on one line, also with comments or line ends in other places.
+Tests: `tests/lspRename.test.mjs` and `tests/ui/lsp-typescript.test.mjs`.
+
 ## Byte-order mark
 
 - Typing at the start, middle and end, with the marked file first and a plain file first, with identical and different text: 60 saved files were exact, and exact again after deleting the typed character.

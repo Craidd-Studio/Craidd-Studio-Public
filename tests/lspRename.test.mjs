@@ -140,6 +140,26 @@ test("a name exported with exports.name = is refused where it is declared, since
   }
 });
 
+test("exports.name = is recognised over several lines and around comments, and nothing else is", async () => {
+  /** What a rename of the first "area" is told, in a file of several lines. */
+  const ask = async (text) => {
+    const l = lab({ "/s/a.cjs": text }, {});
+    const at = (offset) => { const before = text.slice(0, offset).split("\n"); return { line: before.length - 1, character: before.at(-1).length }; };
+    const offset = ({ line, character }) => { const lines = text.split("\n"); return line >= lines.length ? text.length : Math.min(text.length, lines.slice(0, line).reduce((n, one) => n + one.length + 1, 0) + character); };
+    const start = text.indexOf("area"), range = { start: at(start), end: at(start + 4) };
+    l.host.textAt = (_file, { start, end }) => text.slice(offset(start), offset(end));
+    l.host.ask = async () => ({ ticket: 1, notes: [], files: [{ path: "/s/a.cjs", name: "a.cjs", count: 1, tab: "/s/a.cjs", edits: [{ range, newText: "zone" }], hash: "", hasNewName: false }] });
+    return planRename(l.host, { ...target, fileId: "/s/a.cjs", ...range.start }, "zone").then(() => "renamed", (error) => error.message);
+  };
+  for (const text of ["exports\n  .area = (n) => n * 4;", "exports.area /* the main one */ = (n) => n * 4;", "exports.area\n  = (n) => n * 4;",
+    "exports.\n  area = 1;", "module\n  .exports\n  .area = 1;", "exports // one\n  .area // two\n  /* three\n  four **/ = 1;", "x();\r\nexports\r\n  .area = 1;"]) {
+    assert.match(await ask(text), /exported with "exports\.area = …" in a\.cjs.*Nothing was changed/, text);
+  }
+  for (const text of ["exports\n  .area(1);", "exports.area\n  == 1;", "exports.area /* = */ (1);", "exports.area // = 1\n  ;", "my\n  .exports\n  .area = 1;", "exports.other = 1;\narea = 1;", "exports; /* . */ area = 1;", "let area\n  = 1;"]) {
+    assert.equal(await ask(text), "renamed", text);
+  }
+});
+
 test("a tab reloaded under the dialog, so that the name has moved, is refused before the server is asked", async () => {
   const l = lab();
   l.host.settle = async () => { l.set("/s/a.ts", "// theirs, area"); };
