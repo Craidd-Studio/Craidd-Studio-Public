@@ -44,6 +44,9 @@ adapter.stdin.close()
 adapter.wait()
 "#;
 
+/// In place of the minutes after which Craidd gives up.
+pub(super) static GIVE_UP_AFTER: Mutex<Option<Duration>> = Mutex::new(None);
+
 struct Target(Child);
 impl Drop for Target {
     fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); }
@@ -176,7 +179,7 @@ fn ended(app: &AppHandle) {
 }
 
 #[test]
-#[ignore = "takes about 3 minutes; requires lldb-dap with debuginfod support, g++, python3 and a display: \
+#[ignore = "takes about 5 minutes; requires lldb-dap with debuginfod support, g++, python3 and a display: \
     xvfb-run -a cargo test --lib native_sessions_with_real_lldb -- --ignored --nocapture"]
 fn native_sessions_with_real_lldb() {
     let folder = std::env::temp_dir().join(format!("craidd-engine-test-{}", std::process::id()));
@@ -264,15 +267,18 @@ fn native_sessions_with_real_lldb() {
     ended(&app);
     until("the launched program ending", Duration::from_secs(5), || !native_process_executing(i64::from(pid)));
 
-    let began = events.restart("launch a program held in library loading: it must time out");
     let real = std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths)
         .map(|path| path.join("lldb-dap")).find(|path| path.is_file())).expect("lldb-dap on PATH");
+    slow_and_stuck_starts(&app, &folder, &events, &real);
+
+    let began = events.restart("launch a program held in library loading: it must time out");
     let adapter = folder.join("slow-lookup-lldb-dap");
     std::fs::write(&adapter, SLOW_LOOKUP_ADAPTER.replace("REAL_ADAPTER", &real.to_string_lossy())).unwrap();
     std::fs::set_permissions(&adapter, std::fs::Permissions::from_mode(0o755)).unwrap();
     super::super::toolchain::set_tool_default("cpp".into(), "debugger".into(), Some(adapter.to_string_lossy().into_owned())).unwrap();
     super::super::toolchain::set_debug_symbol_downloads("cpp".into(), true).unwrap();
     let counter = folder.join("held-counter");
+    *GIVE_UP_AFTER.lock().unwrap() = Some(Duration::from_secs(35));
     launch(&app, &folder, "uses_held", &counter);
     until("the symbol lookup being held", Duration::from_secs(15), || lookups.load(Ordering::Acquire) > 0);
     events.wait("launch accepted", Duration::from_secs(15), |event| event["text"].as_str()
@@ -282,8 +288,9 @@ fn native_sessions_with_real_lldb() {
     let timeout = events.wait("the watchdog", Duration::from_secs(40), |event| event["status"] == "error");
     events.print(began);
     assert!(events.find(|event| event["status"] == "error" && event["text"].as_str()
-        .is_some_and(|text| text.contains("not observed within 30 seconds"))).is_some());
-    assert!(timeout.duration_since(began) >= Duration::from_secs(30));
+        .is_some_and(|text| text.contains("was not observed within 35 seconds. Check LLDB symbol downloads"))).is_some());
+    assert!(timeout.duration_since(began) >= Duration::from_secs(35));
+    assert!(events.find(|event| event["text"].as_str().is_some_and(|text| text.contains("is still loading the program after 30 seconds"))).is_some());
     assert!(events.status("running").is_none(), "a held program must never be reported as running");
     events.no_refusals();
     assert!(!counter.exists(), "main() never ran");
@@ -291,4 +298,59 @@ fn native_sessions_with_real_lldb() {
     until("the held program ending", Duration::from_secs(5), || !Path::new(&format!("/proc/{pid}")).exists());
     eprintln!("  timed out, never reported running, program {pid} cleaned up");
     drop(scratch);
+}
+
+/// Needs `runs` in the folder. Leaves a stand-in adapter chosen.
+fn slow_and_stuck_starts(app: &AppHandle, folder: &Path, events: &Events, real: &Path) {
+    let adapter = folder.join("stand-in-lldb-dap");
+    let begin = |phase: &str, script: String| {
+        std::fs::write(&adapter, format!("#!/bin/sh\n{script}\n")).unwrap();
+        std::fs::set_permissions(&adapter, std::fs::Permissions::from_mode(0o755)).unwrap();
+        super::super::toolchain::set_tool_default("cpp".into(), "debugger".into(), Some(adapter.to_string_lossy().into_owned())).unwrap();
+        let began = events.restart(phase);
+        launch(app, folder, "runs", &folder.join("late"));
+        let pgid = app.state::<DebugManager>().0.lock().unwrap().get(LABEL).unwrap().pgid;
+        (began, pgid)
+    };
+    // The stand-in leads a process group, which holds everything it started.
+    let nothing_left = |pgid: i32| {
+        ended(app);
+        until("everything ending", Duration::from_secs(5), || unsafe { libc::killpg(pgid, 0) } == -1);
+    };
+    let slow = |event: &Value| event["text"].as_str().is_some_and(|text| text.contains("is still starting after 15 seconds"));
+    let never = || "sleep 600 & wait".to_string();
+
+    let (began, pgid) = begin("an adapter that answers after 20 s: it is waited for", format!("sleep 20; exec '{}'", real.display()));
+    let ready = events.wait("running", Duration::from_secs(40), |event| event["status"] == "running" || event["status"] == "error");
+    events.print(began);
+    assert!(events.status("error").is_none(), "it was given up");
+    assert!(ready.duration_since(began) >= Duration::from_secs(20) && events.find(slow).is_some());
+    assert!(advances(&folder.join("late")));
+    control_debug_by_label(app, LABEL, "stop").unwrap();
+    nothing_left(pgid);
+
+    for seconds in [0, 2, 17] {
+        let (began, pgid) = begin(&format!("an adapter that never answers: Stop after {seconds} s"), never());
+        thread::sleep(Duration::from_secs(seconds));
+        assert_eq!(events.find(slow).is_some(), seconds > 15);
+        control_debug_by_label(app, LABEL, "stop").unwrap();
+        nothing_left(pgid);
+        events.print(began);
+        assert!(events.status("error").is_none());
+    }
+
+    let (began, pgid) = begin("an adapter that ends: it is reported at once", "exit 1".into());
+    let over = events.wait("the end", Duration::from_secs(5), |event| event["status"] == "terminated");
+    events.print(began);
+    assert!(over.duration_since(began) < Duration::from_secs(3));
+    nothing_left(pgid);
+
+    *GIVE_UP_AFTER.lock().unwrap() = Some(Duration::from_secs(18));
+    let (began, pgid) = begin("an adapter that never answers: it is given up", never());
+    events.wait("the report", Duration::from_secs(25), |event| event["status"] == "error"
+        && event["text"].as_str().is_some_and(|text| text.contains("did not respond to initialization within 18 seconds")));
+    events.print(began);
+    assert!(events.find(slow).is_some());
+    nothing_left(pgid);
+    *GIVE_UP_AFTER.lock().unwrap() = None;
 }

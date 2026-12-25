@@ -35,13 +35,13 @@ async function lab(t, command = "cargo build", kind = "debug", method = "cargo")
 const start = (t, name, environment, program = APP) => startIde(t, `debug-tauri-${name}`, program, environment);
 const gone = (ide) => ide.app.waitFor("the app has ended", async () => { const value = await ide.programs(); return { done: value.length === 0, value }; }, 10_000, 50);
 
-test("Rust and the window in one session: breakpoints, values, steps, an edit, and Stop ends both", options, async (t) => {
+test("Rust and the window in one session: breakpoints, values, steps, an edit, and Stop ends both", { ...options, timeout: 400_000 }, async (t) => {
   const { cln, original } = await lab(t);
   const ide = await start(t, "both");
   await openSolution(ide.app, cln, "lab");
   await ide.breakpoint("src/main.tsx", 31); // Runs once, as the page loads.
   await ide.key(F5);
-  await ide.at("main.tsx:31", 90_000);
+  await ide.at("main.tsx:31", 300_000); // The first test may have to build the whole app.
   const said = await ide.output();
   assert.match(said, /only this computer can reach \(127\.0\.0\.1:\d+\)/);
   await ide.breakpoint("src/main.tsx", 11);
@@ -408,6 +408,32 @@ for (const [language, method, command, files] of [
     await ide.key(F5);
     await gone(ide);
     await ide.ended();
+  });
+}
+
+for (const answers of [true, false]) {
+  test(`an LLDB that has not answered after 15 s is waited for: ${answers ? "it answers after 20 s" : "it never does, and Stop leaves nothing"}`, options, async (t) => {
+    await free();
+    const { cln } = await lab(t);
+    const folder = await mkdtemp(join(tmpdir(), "late-lldb-"));
+    t.after(() => rm(folder, { recursive: true, force: true }));
+    const real = execFileSync("sh", ["-c", "command -v lldb-dap"], { encoding: "utf8" }).trim();
+    await writeFile(join(folder, "lldb-dap"), `#!/bin/sh\n${answers ? `sleep 20; exec '${real}'` : "sleep 600 & wait"}\n`);
+    await chmod(join(folder, "lldb-dap"), 0o755);
+    const ide = await start(t, answers ? "late-lldb" : "stuck-lldb");
+    await openSolution(ide.app, cln, "lab");
+    await ide.app.invoke("set_tool_default", { language: "rust", role: "debugger", path: join(folder, "lldb-dap") });
+    await ide.breakpoint("src/main.tsx", 11);
+    await ide.key(F5);
+    await ide.said(/is still starting after 15 seconds/, 90_000);
+    await ide.app.screenshot("still-starting");
+    if (answers) await ide.at("main.tsx:11", 60_000);
+    const parts = await ownProcesses(ide.app, /lldb-dap|sleep 600|CRAIDD_NODE_DEBUG_ADAPTER|CRAIDD_LLDB_DAP|npm run dev|vite/);
+    assert.ok(parts.length >= 4, `the adapter, LLDB or its stand-in, and the server: ${parts.length}`);
+    await ide.key([SHIFT, F5]);
+    await gone(ide);
+    await ide.ended();
+    await until("everything has ended", async () => !parts.some(alive) && !await served(), 10_000);
   });
 }
 

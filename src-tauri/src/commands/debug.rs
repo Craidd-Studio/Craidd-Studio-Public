@@ -620,6 +620,16 @@ impl SustainedExecution {
     }
 }
 
+/// How long a debugger may take to answer, or once it has, to get the program running: when to
+/// say that it is slow, and when to give up. LLDB's files can come slowly from a busy disk.
+fn start_limits(language: &str, connected: bool) -> (Option<Duration>, Duration) {
+    let (slow, longest) = if connected { (30, 180) } else { (15, 120) };
+    if !uses_lldb(language) { return (None, Duration::from_secs(slow)); }
+    #[cfg(test)]
+    if let Some(longest) = *engine_tests::GIVE_UP_AFTER.lock().unwrap() { return (Some(Duration::from_secs(slow)), longest); }
+    (Some(Duration::from_secs(slow)), Duration::from_secs(longest))
+}
+
 fn split_cargo_debug_args(mut command_args: Vec<String>) -> (Vec<String>, Vec<String>) {
     let program_args = match command_args.iter().position(|arg| arg == "--") {
         Some(index) => {
@@ -2372,22 +2382,36 @@ fn start_prepared(
     let app_watchdog = app.clone();
     let label_watchdog = label.clone();
     thread::spawn(move || {
-        let began = Instant::now();
-        let mut initialized_at = None;
+        let mut connected = false;
+        let mut began = Instant::now();
+        let mut said = false;
         let mut polled_at = Instant::now() - Duration::from_secs(1);
         let mut execution = SustainedExecution::default();
         loop {
             if !watchdog_alive.load(Ordering::Acquire) || ready.load(Ordering::Acquire)
                 || watchdog_session.stopping.load(Ordering::Acquire) { return; }
-            if initialized.load(Ordering::Acquire) { initialized_at.get_or_insert_with(Instant::now); }
-            let timed_out = initialized_at.map_or(began.elapsed() >= Duration::from_secs(15),
-                |at| at.elapsed() >= Duration::from_secs(30));
-            if timed_out {
-                emit(&app_watchdog, &label_watchdog, json!({"status":"error", "text":if initialized_at.is_none() {
-                    format!("{adapter_name} did not respond to initialization within 15 seconds.")
+            if !connected && initialized.load(Ordering::Acquire) {
+                connected = true;
+                began = Instant::now();
+                said = false;
+            }
+            let (slow, longest) = start_limits(language, connected);
+            let waited = began.elapsed();
+            if !said && slow.is_some_and(|slow| waited >= slow) {
+                said = true;
+                emit(&app_watchdog, &label_watchdog, json!({"status":"output", "text":if connected {
+                    format!("{adapter_name} is still loading the program after {} seconds. A busy disk can cause this, and so can LLDB symbol downloads (Preferences → Toolchain). Craidd goes on waiting; Stop ends it.", waited.as_secs())
+                } else {
+                    format!("{adapter_name} is still starting after {} seconds. A busy disk can cause this. Craidd goes on waiting; Stop ends it.", waited.as_secs())
+                }}));
+            }
+            if waited >= longest {
+                let waited = waited.as_secs();
+                emit(&app_watchdog, &label_watchdog, json!({"status":"error", "text":if !connected {
+                    format!("{adapter_name} did not respond to initialization within {waited} seconds.")
                 } else if language == "csharp" { format!("{adapter_name} did not complete managed launch/configuration within 30 seconds.") }
                 else if language == "typescript" { "Node did not start the program under the debugger within 30 seconds.".into() }
-                else { format!("{adapter_name} connected but native execution or a breakpoint stop was not observed within 30 seconds. Check LLDB symbol downloads in Preferences → Toolchain; the application has not been marked ready.") }}));
+                else { format!("{adapter_name} connected but native execution or a breakpoint stop was not observed within {waited} seconds. Check LLDB symbol downloads in Preferences → Toolchain; the application has not been marked ready.") }}));
                 let _ = request_session_stop(&watchdog_session);
                 return;
             }
@@ -3277,6 +3301,19 @@ mod tests {
         assert!(!built(Value::Null), "unknown opens nothing");
         assert!(cargo_executable(&line("lib", Value::Null, json!({}))).is_none());
         assert!(cargo_executable(&json!({"reason":"build-finished", "success":true})).is_none());
+    }
+
+    #[test]
+    fn only_lldb_gets_longer_to_start() {
+        let seconds = Duration::from_secs;
+        for language in ["rust", "cpp"] {
+            assert_eq!(start_limits(language, false), (Some(seconds(15)), seconds(120)));
+            assert_eq!(start_limits(language, true), (Some(seconds(30)), seconds(180)));
+        }
+        for language in ["typescript", "csharp"] {
+            assert_eq!(start_limits(language, false), (None, seconds(15)));
+            assert_eq!(start_limits(language, true), (None, seconds(30)));
+        }
     }
 
     #[test]
