@@ -173,6 +173,8 @@ Merged into local `master` on 24 December 2026, each after lead review:
 | `3d9f904` | Release files no longer contain the builder's folders |
 | `336a912` | Rust and C++ debugging waits for an LLDB that starts slowly |
 | `e61bb0d` | Any `lldb-dap-N` is found, with its version; the missing-debugger notice stays true. Not yet tried on Ubuntu (`6abb0518`) |
+| `e611498` | Edits by other programs show in open files while the window keeps focus (`59642eb4`) |
+| `d931ffd` | Files open from the keyboard; the wizard's details scroll by keyboard; Start capture stays in view (`78fcd3a9`) |
 
 **Debugging Node and Tauri windows.** The independent tester failed it twice:
 a release build started by a command opened the debug port, and with two paused
@@ -229,8 +231,8 @@ From the [quality gates](../uiux/public-release-quality-gates.md).
 | PR-07 Standard profiling | Workspace passes | Unity event loss K01 and layout items (`4f797fc4`) |
 | PR-08 Imported metrics | Editor passes | Outdated suites repaired; the release-build suite waits for the frozen candidate; a person's review |
 | PR-09 Profiling at scale | Not run | Release build needed |
-| PR-10 Layout and keyboard | Menus pass | Scaling, sizes and accessibility |
-| PR-11 Data safety | Save checks pass, also on a VirtualBox share in Mint | Outside edits unnoticed while the window has focus (`59642eb4`) |
+| PR-10 Layout and keyboard | Menus pass; files open from the trees by keyboard | Scaling, sizes and accessibility. A tree row's menu has no key |
+| PR-11 Data safety | Save checks pass, also on a VirtualBox share in Mint | Outside edits now show in open files; not yet tried on a shared folder. The file trees don't refresh by themselves |
 | PR-12 Honest claims | Open | The README now says no binary release has been published (`c3ad3a81`, done). Claims must be checked again on the frozen candidate |
 
 ## Cleanup
@@ -280,7 +282,6 @@ Updated 24 December. Blockers are the four in the [verdict](#verdict).
 | `26135ea2` | Medium | Merge the four VM lanes' evidence |
 | `82499bd8` | Medium | IntelliSense on/off switch and the other open decisions |
 | `573368b6` | Medium | Review the patched C# debugger |
-| `59642eb4`, `78fcd3a9` | Medium | Outside edits unnoticed while the window has focus; keyboard access and short screens |
 | `510f1af3`, `d6d7bdd7` | Low to Medium | Small message and colour faults; test and contributor set-up gaps |
 | `fe3a5a64` | Medium | Getting Started window after the last solution closes |
 | `5d22fec2` | Medium | Terminal in the Fedora VM (use current master, not `0d04535`) |
