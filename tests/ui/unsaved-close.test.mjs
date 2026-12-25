@@ -1,7 +1,7 @@
 // The title bar's X and Alt+F4 must not throw away unsaved files.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -122,4 +122,36 @@ test("a file open in a renamed folder moves with it, unsaved edit included", { t
   await wd.keys(["\uE009", "s"]);
   await app.waitFor("the edit in the renamed folder", async () => { const value = await readFile(join(root, "renamed/deep/one.txt"), "utf8"); return { done: value === "more new saved\n", value }; }, 10_000);
   assert.ok(!(await readdir(root)).includes("old"), "the old folder is not back");
+});
+
+test("the desktop's log-out dialog hears of unsaved files", { timeout: 90_000 }, async (t) => {
+  const lines = (child) => { const seen = []; child.stdout.setEncoding("utf8"); let rest = ""; child.stdout.on("data", (chunk) => { const all = (rest + chunk).split("\n"); rest = all.pop(); seen.push(...all); }); return seen; };
+  const until = async (what, probe) => { for (let i = 0; i < 100; i += 1) { if (probe()) return; await sleep(100); } assert.fail(what); };
+  const bus = spawn("dbus-daemon", ["--session", "--nofork", "--print-address"], { stdio: ["ignore", "pipe", "ignore"] });
+  t.after(() => bus.kill());
+  const address = lines(bus);
+  await until("no private bus", () => address.length);
+  const environment = { DBUS_SESSION_BUS_ADDRESS: address[0] };
+  const manager = spawn("python3", [fileURLToPath(new URL("./lib/session-manager.py", import.meta.url))], { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, ...environment } });
+  t.after(() => manager.kill());
+  const calls = lines(manager);
+  await until("no session manager", () => calls.includes("ready"));
+  const app = await launch("unsaved-logout", { environment });
+  t.after(() => app.close());
+  const ed = editorOf(app);
+  const root = await mkdtemp(join(tmpdir(), "cui-logout-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "one.txt"), "saved\n");
+  await writeFile(join(root, "Out.cln"), `[solution]\nname = "Out"\nversion = "1.0"\nprojects = ["Lab.craidd"]\n`);
+  await writeFile(join(root, "Lab.craidd"), `[project]\nname = "Lab"\nlanguage = "cpp"\nroot = "."\n`);
+  await openSolution(app, join(root, "Out.cln"), "Out");
+  await ed.open("one.txt");
+  await ed.goTo("1:1");
+  assert.deepEqual(calls, ["ready"], "nothing to say while everything is saved");
+  await ed.type("new ");
+  await until("it did not object", () => calls.length === 2);
+  assert.match(calls[1], /^Inhibit\|.*\|Some files are not saved\|1$/);
+  await app.wd.keys(["\uE009", "s"]);
+  await until("it still objects", () => calls.length === 3);
+  assert.equal(calls[2], "Uninhibit|7");
 });

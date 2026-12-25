@@ -21,6 +21,7 @@ export default function CloseGuard() {
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
+    let unsubscribe: (() => void) | undefined;
     void (async () => {
       const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
       const { invoke } = await import("@tauri-apps/api/core");
@@ -32,8 +33,19 @@ export default function CloseGuard() {
       if (disposed) { stop(); return; }
       unlisten = stop;
       await invoke("guard_window_close");
+      if (disposed) return;
+      // The desktop's log-out dialog is told while a file is not saved.
+      let told = false;
+      const tell = () => {
+        const now = unsaved().length > 0;
+        if (now === told) return;
+        told = now;
+        void invoke("set_window_unsaved", { unsaved: now }).catch((cause) => console.error("[craidd] Logging out will not mention unsaved files:", cause));
+      };
+      unsubscribe = useSolution.subscribe((state, previous) => { if (state.tabs !== previous.tabs) tell(); });
+      tell();
     })().catch((cause) => console.error("[craidd] Unsaved files are not checked when this window closes:", cause));
-    return () => { disposed = true; unlisten?.(); };
+    return () => { disposed = true; unlisten?.(); unsubscribe?.(); };
   }, []);
 
   const open = files !== null;
