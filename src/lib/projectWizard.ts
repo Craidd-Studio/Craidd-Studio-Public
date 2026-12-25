@@ -52,3 +52,11 @@ export interface ProjectCreationResult {
   destination: string;
   log: string[];
 }
+
+export const dotnetFrameworks = ["net11.0", "net10.0", "net9.0", "net8.0"];
+
+/** The target that an installed SDK can both build and run without more downloads: its own version. */
+export function dotnetFrameworkFor(sdkVersion: string | null | undefined): string | null {
+  const own = `net${sdkVersion?.match(/^\D*(\d+)\./)?.[1]}.0`;
+  return dotnetFrameworks.includes(own) ? own : null;
+}

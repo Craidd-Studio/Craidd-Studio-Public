@@ -130,3 +130,10 @@ for (const saveAs of [false, true]) test(`edits during ${saveAs ? 'Save As' : 'S
     assert.equal(current.fileId, saveAs ? '/lab/new.rs' : tab.fileId);
   } finally { delete globalThis.__craiddWizardTestInvoke; }
 });
+
+test("a new C# project targets the installed .NET, which can run it", async () => {
+  const { dotnetFrameworkFor } = await import(dataModule(transpile(wizardSource)));
+  assert.equal(dotnetFrameworkFor("11.0.101"), "net11.0");
+  assert.equal(dotnetFrameworkFor("8.0.404"), "net8.0");
+  for (const unknown of ["12.0.100-preview.1", "6.0.400", "", "no version", null, undefined]) assert.equal(dotnetFrameworkFor(unknown), null);
+});

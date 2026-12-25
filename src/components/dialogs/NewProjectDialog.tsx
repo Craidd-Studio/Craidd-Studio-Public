@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSolution } from "../../store/solutionStore";
 import { useBuild } from "../../store/buildStore";
 import { appendOutput } from "../../lib/outputPresentation";
-import { filterProjectTemplates, projectNameError, projectTemplates, wizardLanguages,
+import { dotnetFrameworkFor, dotnetFrameworks, filterProjectTemplates, projectNameError, projectTemplates, wizardLanguages,
   type WizardLanguage, type ProjectCreationPlan, type ProjectCreationRequest, type ProjectCreationResult } from "../../lib/projectWizard";
 import "./projectWizard.css";
 
@@ -32,7 +32,9 @@ export default function NewProjectDialog({ onClose, standalone = false, onCreate
   const [parent, setParent] = useState(standalone ? "" : rootPath ?? "");
   const [addToSolution, setAddToSolution] = useState(!standalone && !!clnPath);
   const [setupConfigs, setSetupConfigs] = useState(true);
-  const [framework, setFramework] = useState("net10.0");
+  const [chosenFramework, setFramework] = useState<string | null>(null);
+  const [installedFramework, setInstalledFramework] = useState<string | null>(null);
+  const framework = chosenFramework ?? installedFramework ?? "net10.0";
   const [fineTuneAfter, setFineTuneAfter] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +72,19 @@ export default function NewProjectDialog({ onClose, standalone = false, onCreate
   }, []);
   useEffect(() => { heading.current?.focus(); if (body.current) body.current.scrollTop = 0; }, [step]);
   useEffect(() => { if (results.current) results.current.scrollTop = 0; }, [language, query]);
+
+  useEffect(() => {
+    if (language !== "csharp" || !("__TAURI_INTERNALS__" in window)) return;
+    let current = true;
+    void import("@tauri-apps/api/core")
+      .then(async ({ invoke }) => {
+        await invoke("ensure_project_toolchain", { language, root: null }); // Looks for .NET if nothing has yet.
+        return invoke<{ tools: { role: string; version: string | null }[] }>("get_toolchain", { language });
+      })
+      .then(({ tools }) => { if (current) setInstalledFramework(dotnetFrameworkFor(tools.find((tool) => tool.role === "sdk")?.version)); })
+      .catch(() => { /* The person can still choose. */ });
+    return () => { current = false; };
+  }, [language]);
 
   const chooseLanguage = (next: WizardLanguage) => {
     setLanguage(next); setQuery(""); setTemplateId(`${next}-console`); setError(null);
@@ -202,7 +217,7 @@ export default function NewProjectDialog({ onClose, standalone = false, onCreate
               <small id="pw-name-hint">{nameError ?? "Letters, digits, hyphens, and underscores."}</small></label>
             {!standalone && clnPath && <label className="pw-checkbox"><input type="checkbox" checked={addToSolution} disabled={busy} onChange={(event) => { setAddToSolution(event.target.checked); if (event.target.checked) setParent(rootPath ?? ""); }} /><span>Add to the current solution<small>Keep its projects and configurations.</small></span></label>}
             <div className="pw-field"><label htmlFor="pw-parent">Parent location</label><div className="pw-location"><input id="pw-parent" value={parent} onChange={(event) => setParent(event.target.value)} placeholder="Choose a folder…" disabled={busy || addToSolution} autoComplete="off" spellCheck={false} aria-describedby="pw-parent-hint" required /><button type="button" onClick={() => void browse()} disabled={busy || addToSolution}>Browse…</button></div><small id="pw-parent-hint">The parent can contain files. Your new project folder must be new or empty.</small></div>
-            {!empty && language === "csharp" && <label className="pw-field"><span>Target framework</span><select value={framework} onChange={(event) => setFramework(event.target.value)} disabled={busy}><option value="net10.0">.NET 10</option><option value="net9.0">.NET 9</option><option value="net8.0">.NET 8</option></select><small>Choose a framework supported by your installed SDK.</small></label>}
+            {!empty && language === "csharp" && <label className="pw-field"><span>Target framework</span><select value={framework} onChange={(event) => setFramework(event.target.value)} disabled={busy}>{dotnetFrameworks.map((id) => <option key={id} value={id}>.NET {parseInt(id.slice(3))}</option>)}</select><small>Choose a framework supported by your installed SDK.</small></label>}
             {!empty && <label className="pw-checkbox"><input type="checkbox" checked={setupConfigs} onChange={(event) => setSetupConfigs(event.target.checked)} disabled={busy} /><span>Set up build, run, and debug configurations<small>Editable Power configurations, saved in your solution.</small></span></label>}
             {addToSolution && <details className="pw-advanced"><summary>Advanced options</summary><label className="pw-checkbox"><input type="checkbox" checked={fineTuneAfter} onChange={(event) => setFineTuneAfter(event.target.checked)} disabled={busy} /><span>Open Fine Tune after creation</span></label></details>}
           </form>

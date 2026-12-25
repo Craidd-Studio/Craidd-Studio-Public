@@ -17,6 +17,12 @@ test("both packages have the same launcher, metadata and licence files", () => {
   }
 });
 
+test("removing the rpm takes away its own licence folder, and only that", () => {
+  const folders = new Set(Object.keys(rpm.files).filter((file) => file.includes("/craidd-studio/")).map((file) => file.replace(/\/[^/]*$/, "")));
+  const removed = read(`src-tauri/${rpm.postRemoveScript}`).split("\n").filter((line) => line && !line.startsWith("#"));
+  assert.deepEqual(removed, [...folders].map((folder) => `rmdir ${folder} 2>/dev/null || :`));
+});
+
 test("Apache-2.0 is declared everywhere and the AppStream file matches", () => {
   assert.equal(bundle.license, "Apache-2.0");
   assert.equal(JSON.parse(read("package.json")).license, "Apache-2.0");

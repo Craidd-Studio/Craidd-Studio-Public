@@ -47,6 +47,7 @@
       },
       "rpm": {
         "desktopTemplate": "linux/hidden-desktop.desktop.hbs",
+        "postRemoveScript": "linux/rpm-post-remove.sh",
         "files": {
           "/usr/share/applications/craidd-studio.desktop": "linux/craidd-studio.desktop",
           "/usr/share/metainfo/com.skira21.craidd-studio.metainfo.xml": "linux/com.skira21.craidd-studio.metainfo.xml",
