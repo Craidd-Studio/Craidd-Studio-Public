@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.skira24.craidd-studio</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>Craidd Studio</name>
+  <summary>A Linux desktop IDE for linked projects and debugging</summary>
+  <developer id="io.github.craidd-studio">
+    <name>Craidd Studio</name>
+  </developer>
+  <description>
+    <p>Craidd Studio is a solution-first IDE for projects that span languages and processes. A solution brings projects together while each keeps its own configuration, external tools and execution context. Linked windows let you work across a client, an API and a native library while keeping their sessions visible.</p>
+    <p>Craidd Studio is an early alpha. Compilers, language servers, debuggers and profilers are not bundled: it discovers the ones installed on your system.</p>
+  </description>
+  <launchable type="desktop-id">craidd-studio.desktop</launchable>
+  <url type="homepage">https://github.com/Craidd-Studio/Craidd-Studio-Public</url>
+  <url type="bugtracker">https://github.com/Craidd-Studio/Craidd-Studio-Public/issues</url>
+  <!-- OPEN ITEM MAINTAINER-CONTACT: add <update_contact>address</update_contact> here,
+       and set bundle.publisher in tauri.conf.json to "Name <address>". -->
+  <content_rating type="oars-1.1"/>
+</component>

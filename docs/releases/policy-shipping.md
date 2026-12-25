@@ -51,27 +51,41 @@ makes it, with the binary, desktop file, icons, `LICENSE` and notices.
 
 ### Package contents and metadata today
 
-Source: [`tauri.conf.json`](../../src-tauri/tauri.conf.json) and the lane
-package records listed in [section 8](#8-install-upgrade-and-uninstall-testing).
+Source: [`tauri.conf.json`](../../src-tauri/tauri.conf.json); checked on
+25 December 2026 by listing a `.deb` and an `.rpm` built from
+`claude/release-packaging`. They have not been installed.
 
 - Package name `craidd-studio`; runtime dependencies WebKitGTK 4.1 and GTK 3.
   External tools (compilers, language servers, debuggers, `perf`) are not
   bundled, by design ([AGENT.md](../../AGENT.md)).
-- The `.deb` installs the visible `craidd-studio.desktop` launcher and a
-  hidden template launcher. The `.rpm` gets only Tauri's default launcher,
-  with no categories, because both settings sit under `bundle.linux.deb`.
-- Listing the packages built at `48c56fc` shows the same launcher difference
-  and `Maintainer: skira24` with no email.
-- The licence field is empty, the Debian package has no long description,
-  there is no AppStream file, and nothing is signed.
+- Both packages install the visible `craidd-studio.desktop` launcher, a
+  hidden template launcher and an AppStream file
+  (`appstreamcli validate-tree --no-net` passes on the `.deb` contents).
+- Both declare Apache-2.0 or install its text (the `.rpm` header names the
+  licence; the `.deb` installs `copyright`) and have a long description.
+- Both install third-party notices and the Rust standard library's copyright
+  file, under `/usr/share/doc/craidd-studio/` (`.deb`) or
+  `/usr/share/licenses/craidd-studio/` (`.rpm`).
+- Nothing is signed.
 
-**Required before the first release:**
+`npm run notices` writes the notices
+([`scripts/third-party-notices.mjs`](../../scripts/third-party-notices.mjs));
+bundling runs it. It uses only what is on the build machine and fails on a
+licence it does not accept, or on a component with no licence text that
+[`scripts/notices-open.json`](../../scripts/notices-open.json) does not list.
 
-- Each package declares Apache-2.0 and installs [`LICENSE`](../../LICENSE).
-- Each package carries the notices of the Rust crates and npm packages
-  built into it. No inventory of them exists.
-- A long description, a maintainer contact and AppStream metadata.
-- The `.rpm` launcher matches the `.deb` launcher.
+**Required before the first release** (open items):
+
+- **Licence texts.** Sixteen components ship none: seven Rust crates and nine
+  libraries copied inside `monaco-editor`. The notices name each one.
+- **Codicon font** (inside `monaco-editor`): its licence is not stated in the
+  installed package. Confirm it and add the attribution.
+- **Logos** under `public/` (`tauri.svg`, `vite.svg`, `language-icons/`): no
+  source or licence is recorded.
+- **MAINTAINER-CONTACT.** No contact address is published. Set
+  `bundle.publisher` to `Name <address>` in `tauri.conf.json` and add
+  `update_contact` to
+  [the AppStream file](../../src-tauri/linux/com.skira24.craidd-studio.metainfo.xml).
 
 ## 3. Platforms and architectures
 
@@ -220,38 +234,54 @@ tool versions has not been compared. Release notes must not call the builds
 reproducible. The hashes identify the files that were tested and published,
 which cannot be recreated by rebuilding.
 
+### Assembling the release files
+
+[`scripts/assemble-release.mjs`](../../scripts/assemble-release.mjs) runs on a
+checkout of the release commit:
+
+```bash
+CARGO_BUILD_JOBS=6 npm run release:assemble -- --tag vX.Y.Z
+```
+
+It refuses a tree with any change or untracked file, version files that differ
+from each other or from a tag, and a tag that is on another commit. It runs
+`npm ci` and a `--locked` build into a new, empty target folder, and writes to
+`release-out/X.Y.Z/` the renamed packages, `SHA256SUMS` and the provenance
+record. It only reads from git: it does not push, tag or upload. `--offline`
+builds from the npm and cargo caches. The formats are one list, `FORMATS`, at
+the top of the script; `.deb` and `.rpm` are this draft's recommendation, not
+yet confirmed by the operator.
+
+It was run on 25 December 2026 from a clean local clone at `fd70fc7` on the
+Arch development host, without a tag. Those files are test builds. They were
+not installed.
+
+The provenance record holds the commit, tag, clean-tree check, distribution
+and kernel, tool versions, lock file hashes, highest glibc symbol, the number
+of open notice items, the commands, and each asset's size and SHA-256. It has
+no host or user name.
+
 ### Required before the first release
 
-- A release script or written procedure that builds from a clean checkout of
-  the tag, with `npm ci` and Cargo's `--locked`
-  (`npm run tauri build -- --bundles deb,rpm -- --locked`).
 - One named build environment, preferably a clean virtual machine of the
   oldest supported distribution.
-- Recorded tool versions. Nothing pins them: there is no
-  `rust-toolchain.toml`, `.nvmrc` or `engines` field.
-- A provenance record attached to the release: commit, tag, clean-tree
-  check, build host and distribution, `rustc`, Cargo, Node, npm and Tauri CLI
-  versions, the two lock files' SHA-256, the exact commands, and each asset's
-  size and SHA-256.
-- No build output from an agent worktree, a shared folder or a developer's
-  everyday `target/` directory is released.
+- Pinned tool versions. The record states them, but nothing fixes them: there
+  is no `rust-toolchain.toml`, `.nvmrc` or `engines` field.
+- A release built from the tag, not from an agent worktree, a shared folder or
+  an untagged commit. The script cannot tell where it runs.
 
-A hand-written record states how a file was built. It is not proof. GitHub
-artifact attestations would add verifiable provenance but need a workflow,
-which does not exist and needs the operator's approval.
+A hand-written or script-written record states how a file was built. It is not
+proof. GitHub artifact attestations would add verifiable provenance but need a
+workflow, which does not exist and needs the operator's approval.
 
 ## 7. Checksums and integrity
 
-**Works today:** `sha256sum`. The lanes recorded package hashes by hand.
-Nothing generates a checksum file, and nothing is signed.
+**Works today:** the release assembly script writes `SHA256SUMS` from the
+renamed packages and checks it. Nothing is signed.
 
 **Required for every release:**
 
-```bash
-sha256sum *.deb *.rpm > SHA256SUMS
-```
-
-- Generate it from the renamed files, after the last change to them.
+- Any change to a package after assembly means assembling again.
 - After uploading to the draft, download every asset into an empty folder,
   run the check below, and compare with the digests GitHub shows. Publish
   only if both match.
@@ -368,8 +398,8 @@ Posted to the Clanker Job Board (CJB) on 23 December 2026.
 | Gap | Work needed before the first release | CJB job |
 | --- | --- | --- |
 | G1 | Version command and check: built, see section 4 | `5f78f234-53f7-47d2-97b0-a961810973cb` |
-| G2 | Release assembly: locked build, asset names, `SHA256SUMS`, provenance | `124c4c36-3c3c-4763-8a9d-45ae79444b8c` |
-| G3 | Licence, third-party notices, package metadata, `.rpm` launcher | `6e419b4c-9344-4ba8-828a-0da02fbef766` |
+| G2 | Release assembly script: built, see section 6 | `124c4c36-3c3c-4763-8a9d-45ae79444b8c` |
+| G3 | Packaging details: built; open items in section 2 | `6e419b4c-9344-4ba8-828a-0da02fbef766` |
 | G4 | Install, upgrade, downgrade and uninstall of the candidate's packages (after G2, G3) | `9569c896-d4ae-40de-9498-1c4bd86a256a` |
 | G5 | Pinned tools, a named build environment, two-build comparison | `697ce4d7-bad4-43cc-a5e1-3d9ce9a0d4ea` |
 | G6 | README claim about published builds: reworded | `c3ad3a81-fd25-4f7b-90ea-14f874b3a7bf` |
@@ -394,5 +424,5 @@ decisions below.
 
 ---
 
-*Last updated: 24 December 2026. Author(s): ShinkuKira21.*
+*Last updated: 25 December 2026. Author(s): ShinkuKira21.*
 *This document is a design.*

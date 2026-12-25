@@ -1,6 +1,7 @@
 {
   "name": "craidd-studio",
   "private": true,
+  "license": "Apache-2.0",
   "version": "0.1.0",
   "type": "module",
   "scripts": {
@@ -20,6 +21,10 @@
     "test:ui": "node --test --test-concurrency=1 \"tests/ui/*.test.mjs\"",
     "preview": "vite preview",
     "tauri": "tauri",
+    "notices": "node scripts/third-party-notices.mjs",
+    "test:release-packaging": "node --test tests/releasePackaging.test.mjs",
+    "release:assemble": "node scripts/assemble-release.mjs",
+    "test:release-assembly": "node --test tests/releaseAssembly.test.mjs",
     "version:check": "node scripts/release-version.mjs check",
     "version:set": "node scripts/release-version.mjs set",
     "test:release-version": "node --test tests/releaseVersion.test.mjs",
