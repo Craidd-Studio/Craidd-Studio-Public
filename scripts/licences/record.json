@@ -1,0 +1,157 @@
+{
+  "about": "Licence texts for components that ship without one, each downloaded from the project's own repository at the matching version. Read by scripts/third-party-notices.mjs.",
+  "monacoEditor": "0.56.0",
+  "files": {
+    "rust-alloc-no-stdlib/LICENSE": "https://raw.githubusercontent.com/dropbox/rust-alloc-no-stdlib/ae42d22078b98549e987d2f03d12df7b984fde47/LICENSE",
+    "dlopen2/LICENSE": "https://raw.githubusercontent.com/OpenByteDev/dlopen2/cc80e4a0a90d499b677fdf7743699b4b3a43a989/LICENSE",
+    "rust-unic/LICENSE-APACHE": "https://raw.githubusercontent.com/open-i18n/rust-unic/5878605364af97a3358368a6eaef02104af2e016/LICENSE-APACHE",
+    "rust-unic/LICENSE-MIT": "https://raw.githubusercontent.com/open-i18n/rust-unic/5878605364af97a3358368a6eaef02104af2e016/LICENSE-MIT",
+    "rust-unic/COPYRIGHT.md": "https://raw.githubusercontent.com/open-i18n/rust-unic/5878605364af97a3358368a6eaef02104af2e016/COPYRIGHT.md",
+    "rust-unic-ident/LICENSE-APACHE": "https://raw.githubusercontent.com/open-i18n/rust-unic/8a6ce83063d90b91ae2ce59eddb803edd393fca9/LICENSE-APACHE",
+    "rust-unic-ident/LICENSE-MIT": "https://raw.githubusercontent.com/open-i18n/rust-unic/8a6ce83063d90b91ae2ce59eddb803edd393fca9/LICENSE-MIT",
+    "rust-unic-ident/COPYRIGHT.md": "https://raw.githubusercontent.com/open-i18n/rust-unic/8a6ce83063d90b91ae2ce59eddb803edd393fca9/COPYRIGHT.md",
+    "jsonc-parser/LICENSE.md": "https://raw.githubusercontent.com/microsoft/node-jsonc-parser/b6b34ba39da3f5bee17d41004c03a86686dade4c/LICENSE.md",
+    "vscode-l10n/LICENSE": "https://raw.githubusercontent.com/microsoft/vscode-l10n/fc7e3d79ddb91a2cc24a9730aad912026a43dbf2/LICENSE",
+    "vscode-uri/LICENSE.md": "https://raw.githubusercontent.com/microsoft/vscode-uri/53e4ca6263f2e4ddc35f5360c62bc1b1d30f27dd/LICENSE.md",
+    "vscode-css-languageservice/LICENSE.md": "https://raw.githubusercontent.com/microsoft/vscode-css-languageservice/ce003e59a9274167519ac0f49707e05d3f662ba1/LICENSE.md",
+    "vscode-html-languageservice/LICENSE.md": "https://raw.githubusercontent.com/microsoft/vscode-html-languageservice/56bc297f17de0c8d86ca5b1543175d500b03239f/LICENSE.md",
+    "vscode-json-languageservice/LICENSE.md": "https://raw.githubusercontent.com/microsoft/vscode-json-languageservice/386ce45491130c49e5e59e79ef209cd5de7a2057/LICENSE.md",
+    "vscode-languageserver-node/License.txt": "https://raw.githubusercontent.com/microsoft/vscode-languageserver-node/4f782ceac1b4444d335a32561bda0ded305c401e/License.txt",
+    "monaco-lsp-client/LICENSE.txt": "https://raw.githubusercontent.com/microsoft/monaco-editor/13f0c872dcf352815cc28d92dfff496c9839ea5c/LICENSE.txt",
+    "vscode-codicons/LICENSE": "https://raw.githubusercontent.com/microsoft/vscode-codicons/76ef96eb015d6502826347c6d91977cba45b1e51/LICENSE"
+  },
+  "components": {
+    "alloc-stdlib 0.2.4": {
+      "licence": "BSD-3-Clause",
+      "files": [
+        "rust-alloc-no-stdlib/LICENSE"
+      ]
+    },
+    "dlopen2 0.8.2": {
+      "licence": "MIT",
+      "files": [
+        "dlopen2/LICENSE"
+      ]
+    },
+    "unic-char-property 0.9.0": {
+      "licence": "MIT/Apache-2.0",
+      "files": [
+        "rust-unic/LICENSE-APACHE",
+        "rust-unic/LICENSE-MIT",
+        "rust-unic/COPYRIGHT.md"
+      ]
+    },
+    "unic-char-range 0.9.0": {
+      "licence": "MIT/Apache-2.0",
+      "files": [
+        "rust-unic/LICENSE-APACHE",
+        "rust-unic/LICENSE-MIT",
+        "rust-unic/COPYRIGHT.md"
+      ]
+    },
+    "unic-common 0.9.0": {
+      "licence": "MIT/Apache-2.0",
+      "files": [
+        "rust-unic/LICENSE-APACHE",
+        "rust-unic/LICENSE-MIT",
+        "rust-unic/COPYRIGHT.md"
+      ]
+    },
+    "unic-ucd-version 0.9.0": {
+      "licence": "MIT/Apache-2.0",
+      "files": [
+        "rust-unic/LICENSE-APACHE",
+        "rust-unic/LICENSE-MIT",
+        "rust-unic/COPYRIGHT.md"
+      ]
+    },
+    "unic-ucd-ident 0.9.0": {
+      "licence": "MIT/Apache-2.0",
+      "files": [
+        "rust-unic-ident/LICENSE-APACHE",
+        "rust-unic-ident/LICENSE-MIT",
+        "rust-unic-ident/COPYRIGHT.md"
+      ]
+    },
+    "jsonc-parser": {
+      "version": "3.2.1",
+      "licence": "MIT",
+      "source": "https://github.com/microsoft/node-jsonc-parser/tree/b6b34ba39da3f5bee17d41004c03a86686dade4c",
+      "files": [
+        "jsonc-parser/LICENSE.md"
+      ]
+    },
+    "@vscode/l10n": {
+      "version": "0.0.18",
+      "licence": "MIT",
+      "source": "https://github.com/microsoft/vscode-l10n/tree/fc7e3d79ddb91a2cc24a9730aad912026a43dbf2",
+      "files": [
+        "vscode-l10n/LICENSE"
+      ]
+    },
+    "vscode-uri": {
+      "version": "3.0.8",
+      "licence": "MIT",
+      "source": "https://github.com/microsoft/vscode-uri/tree/53e4ca6263f2e4ddc35f5360c62bc1b1d30f27dd",
+      "files": [
+        "vscode-uri/LICENSE.md"
+      ]
+    },
+    "vscode-css-languageservice": {
+      "version": "6.2.14",
+      "licence": "MIT",
+      "source": "https://github.com/microsoft/vscode-css-languageservice/tree/ce003e59a9274167519ac0f49707e05d3f662ba1",
+      "files": [
+        "vscode-css-languageservice/LICENSE.md"
+      ]
+    },
+    "vscode-html-languageservice": {
+      "version": "5.2.0",
+      "licence": "MIT",
+      "source": "https://github.com/microsoft/vscode-html-languageservice/tree/56bc297f17de0c8d86ca5b1543175d500b03239f",
+      "files": [
+        "vscode-html-languageservice/LICENSE.md"
+      ]
+    },
+    "vscode-json-languageservice": {
+      "version": "5.3.11",
+      "licence": "MIT",
+      "source": "https://github.com/microsoft/vscode-json-languageservice/tree/386ce45491130c49e5e59e79ef209cd5de7a2057",
+      "files": [
+        "vscode-json-languageservice/LICENSE.md"
+      ]
+    },
+    "vscode-languageserver-types": {
+      "version": "3.17.5",
+      "licence": "MIT",
+      "source": "https://github.com/microsoft/vscode-languageserver-node/tree/4f782ceac1b4444d335a32561bda0ded305c401e",
+      "files": [
+        "vscode-languageserver-node/License.txt"
+      ]
+    },
+    "vscode-languageserver-textdocument": {
+      "version": "1.0.11",
+      "licence": "MIT",
+      "source": "https://github.com/microsoft/vscode-languageserver-node/tree/4f782ceac1b4444d335a32561bda0ded305c401e",
+      "files": [
+        "vscode-languageserver-node/License.txt"
+      ]
+    },
+    "monaco-lsp-client": {
+      "version": "0.1.0",
+      "licence": "MIT",
+      "source": "https://github.com/microsoft/monaco-editor/tree/13f0c872dcf352815cc28d92dfff496c9839ea5c",
+      "files": [
+        "monaco-lsp-client/LICENSE.txt"
+      ]
+    }
+  },
+  "codicons": {
+    "version": "0.0.46-21",
+    "licence": "CC-BY-4.0",
+    "source": "https://github.com/microsoft/vscode-codicons/tree/76ef96eb015d6502826347c6d91977cba45b1e51",
+    "files": [
+      "vscode-codicons/LICENSE"
+    ]
+  }
+}

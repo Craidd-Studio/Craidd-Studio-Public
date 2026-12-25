@@ -15,4 +15,6 @@ Imported on 20 October 2026 from commit `6a37858047b0e8d9c9c0e68f4a071fc410652e8
 - `dotnet.svg`: https://raw.githubusercontent.com/devicons/devicon/6a37858047b0e8d9c9c0e68f4a071fc410652e89/icons/dotnetcore/dotnetcore-original.svg
   SHA-256: `b1b71d747aaf277a00efeab3f5f5844578fc4a42bb605f60c3b0510256009ca4`
 
-The wizard also uses the existing `public/tauri.svg` asset.
+Tauri templates use `public/desktop-app.svg`, a plain window drawn for Craidd
+Studio. Tauri's own logo is not used: the Tauri project licenses it as
+CC-BY-NC-ND.

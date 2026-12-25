@@ -13,7 +13,7 @@ interface Props {
 }
 
 function TechnologyLogo({ name, className = "" }: { name: string; className?: string }) {
-  return <img src={name === "tauri" ? "/tauri.svg" : `/language-icons/${name}.svg`} alt="" aria-hidden="true"
+  return <img src={name === "tauri" ? "/desktop-app.svg" : `/language-icons/${name}.svg`} alt="" aria-hidden="true"
     draggable={false} className={`pw-logo pw-logo-${name} ${name === "rust" ? "pw-logo-monochrome" : ""} ${className}`} />;
 }
 
