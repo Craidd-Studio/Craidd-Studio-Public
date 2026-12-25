@@ -212,22 +212,33 @@ export default function AppShell({ startProjectDialog = false, onCloseStartProje
     setDebugDetailsOpen(false);
     if (isSolutionLoading || !solution || !projectLanguages) return;
     const languages = projectLanguages.split(",");
-    const api = import("@tauri-apps/api/core");
-    for (const language of languages) {
-      void api.then(({ invoke }) =>
-        invoke<ProjectToolchainCheck>("ensure_project_toolchain", { language, root: rootPath })
-      ).then((check) => {
-        if (cancelled) return;
+    const asked = new Map<string, number>();
+    const known = new Map<string, ProjectToolchainCheck>();
+    const look = async (language: string) => {
+      const turn = (asked.get(language) ?? 0) + 1;
+      asked.set(language, turn);
+      const outdated = () => cancelled || asked.get(language) !== turn;
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const check = await invoke<ProjectToolchainCheck>("ensure_project_toolchain", { language, root: rootPath });
+        if (outdated()) return;
+        const before = known.get(language);
+        known.set(language, check);
         setToolchainChecks((previous) => [...previous.filter((item) => item.language !== language), check]);
         if (check.newlyFound) setSuccessVisible(true);
-        if (check.missing.length > 0) setIssuesDismissed(false);
-        if (check.debuggerMissing) setDebugDismissed(false);
-        window.dispatchEvent(new CustomEvent("craidd:toolchains-checked", { detail: [language] }));
-      }).catch((error) => {
-        if (!cancelled) setToolchainError(`${LANGUAGE_LABELS[language] ?? language}: ${String(error)}`);
-      });
-    }
-    return () => { cancelled = true; };
+        // A notice that the user closed stays closed until something else goes missing.
+        if (check.missing.some((tool) => !before?.missing.includes(tool))) setIssuesDismissed(false);
+        if (check.debuggerMissing && !before?.debuggerMissing) setDebugDismissed(false);
+        if (!before) window.dispatchEvent(new CustomEvent("craidd:toolchains-checked", { detail: [language] }));
+      } catch (error) {
+        if (!outdated()) setToolchainError(`${LANGUAGE_LABELS[language] ?? language}: ${String(error)}`);
+      }
+    };
+    for (const language of languages) void look(language);
+    // A tool was chosen or looked for again, in this window or another.
+    const listening = import("@tauri-apps/api/event").then(({ listen }) =>
+      listen<string>("craidd:toolchain-changed", ({ payload }) => { if (languages.includes(payload)) void look(payload); }));
+    return () => { cancelled = true; void listening.then((stop) => stop()); };
   }, [rootPath, projectLanguages, isSolutionLoading]);
 
   useEffect(() => {

@@ -168,7 +168,7 @@ for (const [what, environment, adapter] of [["the app runs", {}], ["the window i
     const expected = environment.CRAIDD_DEBUG_WINDOW ? 0 : 2;
     const [{ ports }] = await ide.app.waitFor("the app runs", async () => { const value = await ide.programs(); return { done: value[0]?.ports.length === expected && /paused|running/.test((await ide.session()).status), value }; }, 90_000, 100);
     await sleep(1000);
-    const victims = [...await ownProcesses(ide.app, /^\S*lldb-dap( |$)/), ...adapter ? await ownProcesses(ide.app, /CRAIDD_NODE_DEBUG_ADAPTER/) : []];
+    const victims = [...await ownProcesses(ide.app, /^\S*lldb-dap(-\d+)?( |$)/), ...adapter ? await ownProcesses(ide.app, /CRAIDD_NODE_DEBUG_ADAPTER/) : []];
     assert.equal(victims.length, adapter ? 2 : 1);
     // Listed first: once orphaned, the app is no longer under this IDE.
     const app = await ide.programs();

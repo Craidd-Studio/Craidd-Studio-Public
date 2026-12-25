@@ -19,11 +19,13 @@
 - [Debug Output log and repeats, 29 November 2026](29-11-2026/debug-output-retention.md): causes found; fixes applied, not yet checked by eye.
 - [Desktop debugger discovery, 29 November 2026](29-11-2026/desktop-debugger-discovery.md): reproduced; a Preferences path already solves it; messages corrected.
 
+- [Finding LLDB, its version, the debugger notice and one-thread Step, 25 December 2026](25-12-2026/debugger-discovery-and-versions.md): four faults from the VM checks, fixed.
+
 Still open as decisions rather than code defects: CR-06 command authorization, CR-13 tuning, Profiler R-04/R-05 and Gold Solo ownership. The C# hover scenario needs a host with `netcoredbg`.
 
 Keep findings separate from implementation evidence. A successful build or unit test does not confirm behavior in a running desktop app.
 
 ---
 
-*Last updated: Phase 3.x / 3.5, 29 November 2026. Author(s): ShinkuKira21.*
+*Last updated: Phase 3.x / 3.5, 25 December 2026. Author(s): ShinkuKira21.*
 *This document is a record.*
