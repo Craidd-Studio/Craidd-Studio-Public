@@ -21,6 +21,8 @@
 
 - [Finding LLDB, its version, the debugger notice and one-thread Step, 25 December 2026](25-12-2026/debugger-discovery-and-versions.md): four faults from the VM checks, fixed.
 
+- [Breakpoints never stopped in a CMake project with a profile, 25 December 2026](25-12-2026/cmake-profile-names.md): fixed.
+
 - [LLDB 18 and 19 ignored the environment of a debugged program, 25 December 2026](25-12-2026/lldb-18-environment.md): Tauri window breakpoints and variables on Mint 22.3 and Debian 13, fixed.
 
 - [New projects that did not build or run, 25 December 2026](25-12-2026/new-projects.md): a C++ and a C# fault in the release candidate, fixed.

@@ -306,6 +306,12 @@ fn spec(
             config.name, expected
         ));
     }
+    let name = profile.map(|profile| profile.name.as_str());
+    let build_type = if expected == "cmake" {
+        cmake_build_type(&cwd, name.unwrap_or_default(), &args)
+    } else {
+        name.unwrap_or("Debug").into()
+    };
     Ok(BuildSpec {
         cwd,
         program,
@@ -313,9 +319,7 @@ fn spec(
         env: profile
             .map(|profile| profile.env.clone())
             .unwrap_or_default(),
-        profile: profile
-            .map(|profile| profile.name.clone())
-            .unwrap_or_else(|| "Debug".into()),
+        profile: build_type,
     })
 }
 
@@ -414,6 +418,38 @@ fn cmake_directory(spec: &BuildSpec) -> Result<String, String> {
         .get(1)
         .cloned()
         .ok_or_else(|| "CMake build directory is missing".into())
+}
+
+/// CMake's build type for a profile. A profile can have any name, such as "Profile 1", and CMake
+/// takes an unknown build type without a word and leaves out the debug information.
+pub(crate) fn cmake_build_type(cwd: &Path, profile: &str, args: &[String]) -> String {
+    if let Some(known) = ["Debug", "Release", "RelWithDebInfo", "MinSizeRel"].into_iter().find(|known| known.eq_ignore_ascii_case(profile)) {
+        return known.into();
+    }
+    if !profile.is_empty() && cmake_files_name_build_type(cwd, &profile.to_ascii_uppercase(), 0) { return profile.into(); }
+    let named = args.iter().position(|arg| arg == "--config").and_then(|index| args.get(index + 1)).cloned();
+    named.or_else(|| args.iter().find_map(|arg| arg.strip_prefix("--config=").map(String::from))).unwrap_or_else(|| "Debug".into())
+}
+
+/// Whether the project's own CMake files know this build type, given in capitals.
+fn cmake_files_name_build_type(folder: &Path, name: &str, depth: usize) -> bool {
+    let Ok(entries) = std::fs::read_dir(folder) else { return false };
+    let flags = format!("_FLAGS_{name}");
+    entries.flatten().any(|entry| {
+        let path = entry.path();
+        let file = entry.file_name().to_string_lossy().into_owned();
+        let Ok(kind) = entry.file_type() else { return false };
+        if kind.is_dir() {
+            return depth < 4 && !file.starts_with('.') && file != "node_modules" && !path.join("CMakeCache.txt").exists()
+                && cmake_files_name_build_type(&path, name, depth + 1);
+        }
+        if file != "CMakeLists.txt" && !file.ends_with(".cmake") { return false; }
+        std::fs::read_to_string(&path).is_ok_and(|text| text.to_ascii_uppercase().lines().any(|line| {
+            let about_types = ["BUILD_TYPE", "CONFIGURATION_TYPES", "CONFIG:"].iter().any(|word| line.contains(word));
+            line.split(|letter: char| !letter.is_alphanumeric() && !matches!(letter, '_' | '-'))
+                .any(|word| word.ends_with(&flags) || (about_types && word == name))
+        }))
+    })
 }
 
 /// The build folder of a step that only prepares it, such as `cmake -S . -B build`.
@@ -1012,6 +1048,28 @@ mod tests {
             .unwrap()
             .iter()
             .any(|line| line.contains("[Order 2/")));
+    }
+
+    #[test]
+    fn a_profile_name_is_a_cmake_build_type_only_if_cmake_or_the_project_knows_it() {
+        let root = std::env::temp_dir().join(format!("craidd-build-type-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("cmake")).unwrap();
+        std::fs::create_dir_all(root.join("build")).unwrap();
+        std::fs::write(root.join("CMakeLists.txt"), "project(Profile)\nif(CMAKE_BUILD_TYPE STREQUAL \"Coverage\")\nendif()\n").unwrap();
+        std::fs::write(root.join("cmake/checks.cmake"), "set(CMAKE_CXX_FLAGS_ASAN \"-g\")\n").unwrap();
+        std::fs::write(root.join("build/CMakeCache.txt"), "").unwrap();
+        std::fs::write(root.join("build/old.cmake"), "set(CMAKE_CXX_FLAGS_STALE \"\")\n").unwrap();
+        let release = parse_arguments("--build build --config Release").unwrap();
+        for (profile, args, expected) in [
+            ("Debug", &release[..], "Debug"), ("release", &[], "Release"), ("RelWithDebInfo", &[], "RelWithDebInfo"),
+            ("Coverage", &[], "Coverage"), ("Asan", &[], "Asan"),
+            ("Profile 1", &[], "Debug"), ("Profile 1", &release[..], "Release"), ("Profile", &[], "Debug"),
+            ("Stale", &[], "Debug"), ("", &[], "Debug"), ("", &release[..], "Release"),
+        ] {
+            assert_eq!(cmake_build_type(&root, profile, args), expected, "{profile} {args:?}");
+        }
+        assert_eq!(cmake_build_type(&root, "x", &["--config=Release".into()]), "Release");
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

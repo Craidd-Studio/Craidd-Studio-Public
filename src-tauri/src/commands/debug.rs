@@ -932,7 +932,8 @@ fn executable_from_cmake(app: &AppHandle, label: &str, cwd: &Path, profile: &str
         let targets = cmake_targets(cwd);
         (targets.len() == 1).then(|| targets[0].clone())
     }).ok_or("CMake debugging needs exactly one add_executable target or an explicit --target")?;
-    let profile = if profile.is_empty() { "Debug" } else { profile };
+    let build_type = super::build_order::cmake_build_type(cwd, profile, command_args);
+    let profile = build_type.as_str();
     let configure_args = vec!["-S".into(), ".".into(), "-B".into(), build_dir.clone(), format!("-DCMAKE_BUILD_TYPE={profile}")];
     run_build_command(app, label, cwd, "cmake", &configure_args, "CMake configure")?;
     let mut build_args = if command_args.first().map(String::as_str) == Some("--build") {
