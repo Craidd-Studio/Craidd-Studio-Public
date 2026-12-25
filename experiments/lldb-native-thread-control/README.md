@@ -2,8 +2,11 @@
 
 This experiment tests one source step on a selected Rust, C++, or C worker while
 the installed LLDB-DAP owns the process. It does not include or download a
-debugger. The current gate is deliberately limited to LLDB-DAP 23.1.1 with
-LLDB Python scripting enabled, on Linux. It also tests the same
+debugger. The gate is deliberately limited to the LLDB versions on which every
+probe below passed, with LLDB Python scripting enabled, on Linux: **23.1.1**
+and **23.1.7**. To add a version, run them all on it, record the result in
+[RESULTS.md](RESULTS.md) and add it to `ONE_THREAD_STEP_LLDBS` in `debug.rs`.
+A version is not added because one next to it works. It also tests the same
 owner session when Rust is linked to a C or C++ library view.
 Craidd's normal Step remains available on other debugger builds, with its
 existing session-wide behavior.
@@ -28,6 +31,8 @@ cmake -S CppExclusiveStep -B CppExclusiveStep/build -DCMAKE_BUILD_TYPE=Debug
 cmake --build CppExclusiveStep/build
 cmake -S CExclusiveStep -B CExclusiveStep/build -DCMAKE_BUILD_TYPE=Debug
 cmake --build CExclusiveStep/build
+cmake -S Native -B Native/build -DCMAKE_BUILD_TYPE=Debug
+cmake --build Native/build
 python3 probe.py rust
 python3 probe.py rust-c
 python3 probe.py rust-cpp

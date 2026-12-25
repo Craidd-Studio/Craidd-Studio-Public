@@ -1,5 +1,15 @@
 # Direct adapter results — 9 October 2026
 
+## LLDB 23.1.7, 25 December 2026
+
+All ten probes passed with the installed Arch `lldb 23.1.7-4`: `probe.py` for
+`rust`, `cpp`, `c`, `rust-c`, `rust-cpp`, `rust-c-threads` and
+`rust-cpp-threads`, `probe_native_child.py` for `c` and `cpp`, and
+`blocked_probe.py`. The other worker's instruction address and counter stayed
+fixed in each step. In Craidd, `tests/ui/debugger-setup.test.mjs` steps one
+thread twice with the control itself, in Rust and in C++, and the other
+worker's counter stays at 0. No other version was tried.
+
 ## Cross-language extension on `feat/mt-debugging-cross-language-labs`
 
 The `rust-c` and `rust-cpp` direct DAP probes passed with installed

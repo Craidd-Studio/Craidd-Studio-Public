@@ -275,7 +275,7 @@ fn native_sessions_with_real_lldb() {
     let adapter = folder.join("slow-lookup-lldb-dap");
     std::fs::write(&adapter, SLOW_LOOKUP_ADAPTER.replace("REAL_ADAPTER", &real.to_string_lossy())).unwrap();
     std::fs::set_permissions(&adapter, std::fs::Permissions::from_mode(0o755)).unwrap();
-    super::super::toolchain::set_tool_default("cpp".into(), "debugger".into(), Some(adapter.to_string_lossy().into_owned())).unwrap();
+    super::super::toolchain::choose_tool("cpp".into(), "debugger".into(), Some(adapter.to_string_lossy().into_owned())).unwrap();
     super::super::toolchain::set_debug_symbol_downloads("cpp".into(), true).unwrap();
     let counter = folder.join("held-counter");
     *GIVE_UP_AFTER.lock().unwrap() = Some(Duration::from_secs(35));
@@ -306,7 +306,7 @@ fn slow_and_stuck_starts(app: &AppHandle, folder: &Path, events: &Events, real: 
     let begin = |phase: &str, script: String| {
         std::fs::write(&adapter, format!("#!/bin/sh\n{script}\n")).unwrap();
         std::fs::set_permissions(&adapter, std::fs::Permissions::from_mode(0o755)).unwrap();
-        super::super::toolchain::set_tool_default("cpp".into(), "debugger".into(), Some(adapter.to_string_lossy().into_owned())).unwrap();
+        super::super::toolchain::choose_tool("cpp".into(), "debugger".into(), Some(adapter.to_string_lossy().into_owned())).unwrap();
         let began = events.restart(phase);
         launch(app, folder, "runs", &folder.join("late"));
         let pgid = app.state::<DebugManager>().0.lock().unwrap().get(LABEL).unwrap().pgid;

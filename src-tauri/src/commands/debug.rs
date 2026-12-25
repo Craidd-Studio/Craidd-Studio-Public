@@ -661,10 +661,16 @@ fn split_cargo_debug_args(mut command_args: Vec<String>) -> (Vec<String>, Vec<St
     (cargo_args, program_args)
 }
 
+/// The LLDB versions on which one-thread Step has been shown to work. Craidd builds it from LLDB's
+/// scripting and `thread step-over`, for which LLDB promises nothing and announces nothing, so a
+/// version is added here once every probe in experiments/lldb-native-thread-control passes on it,
+/// and never because a neighbouring one works. On any other version the ordinary Step stays.
+const ONE_THREAD_STEP_LLDBS: &[&str] = &["lldb version 23.1.1", "lldb version 23.1.7"];
+
 fn single_thread_capabilities(language: &str, multi_thread: bool, ldi_token: Option<u64>, body: &Value) -> (bool, u8) {
     let native = matches!(language, "rust" | "cpp") && multi_thread
         && (ldi_token.is_none() || language == "cpp")
-        && body["$__lldb_version"] == "lldb version 23.1.1";
+        && body["$__lldb_version"].as_str().is_some_and(|version| ONE_THREAD_STEP_LLDBS.contains(&version));
     let managed_origin = language == "csharp";
     // The managed origin may use one-thread Step before Blue; with_control
     // refuses this request while the original C# call is held by LDI.
@@ -948,16 +954,6 @@ fn executable_from_cmake(app: &AppHandle, label: &str, cwd: &Path, profile: &str
         .ok_or_else(|| format!("CMake built target {target}, but its executable was not found under {}", folder.display()))
 }
 
-fn adapter_names(language: &str) -> &'static [&'static str] {
-    match language {
-        "csharp" => &["netcoredbg"],
-        "rust" | "cpp" => &["lldb-dap", "lldb-dap-19", "lldb-dap-18", "lldb-dap-17", "lldb-vscode"],
-        // Craidd's own adapter runs on the Node that runs the program.
-        "typescript" => &["node"],
-        _ => &[],
-    }
-}
-
 fn adapter_path(language: &str) -> Result<PathBuf, String> {
     // Linked-window snapshots call this check while the registry is locked.
     // A toolchain rescan would run version commands and stall the toolbar.
@@ -971,15 +967,9 @@ fn adapter_path(language: &str) -> Result<PathBuf, String> {
             return Ok(PathBuf::from(&tool.path));
         }
     }
-    for name in adapter_names(language) {
-        if let Ok(paths) = std::env::var("PATH") {
-            for folder in std::env::split_paths(&paths) {
-                let path = folder.join(name);
-                if path.is_file() { return Ok(path); }
-            }
-        }
-    }
-    if language == "typescript" { return Err(MISSING_NODE.into()); }
+    // Craidd's own adapter for TypeScript runs on the Node that runs the program.
+    if language == "typescript" { return super::toolchain::find_executable("node").ok_or_else(|| MISSING_NODE.into()); }
+    if let Some(path) = super::toolchain::find_debugger(language) { return Ok(path); }
     let expected = if language == "csharp" { "netcoredbg" } else { "lldb-dap" };
     Err(missing_adapter(expected))
 }
@@ -1200,9 +1190,16 @@ impl DapStartup {
     }
 }
 
+static ADAPTER_AVAILABLE: OnceLock<Mutex<HashMap<String, (Instant, bool)>>> = OnceLock::new();
+
+/// After a tool was chosen or looked for again. Not to be called with the preferences locked: the
+/// check below reads them while it holds this.
+pub(crate) fn forget_adapter_availability(language: &str) {
+    if let Some(mut known) = ADAPTER_AVAILABLE.get().and_then(|cache| cache.lock().ok()) { known.remove(language); }
+}
+
 pub fn adapter_available_for_language(language: &str) -> bool {
-    static CACHE: OnceLock<Mutex<HashMap<String, (Instant, bool)>>> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let cache = ADAPTER_AVAILABLE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(mut value) = cache.lock() {
         if let Some((checked, available)) = value.get(language) {
             if checked.elapsed() < Duration::from_secs(5) { return *available; }
@@ -2991,9 +2988,14 @@ mod tests {
 
     #[test]
     fn paired_sessions_expose_only_their_own_qualified_thread_step() {
-        let lldb = json!({"$__lldb_version":"lldb version 23.1.1"});
-        assert_eq!(single_thread_capabilities("rust", true, None, &lldb), (true, 0));
-        assert_eq!(single_thread_capabilities("cpp", true, Some(1), &lldb), (true, 0));
+        for shown_to_work in ["lldb version 23.1.1", "lldb version 23.1.7"] {
+            let lldb = json!({"$__lldb_version":shown_to_work});
+            assert_eq!(single_thread_capabilities("rust", true, None, &lldb), (true, 0));
+            assert_eq!(single_thread_capabilities("cpp", true, Some(1), &lldb), (true, 0));
+        }
+        for never_tried in ["lldb version 23.1.5", "lldb version 23.1.70", "lldb version 21.1.8", ""] {
+            assert_eq!(single_thread_capabilities("rust", true, None, &json!({"$__lldb_version":never_tried})), (false, 0), "{never_tried}");
+        }
         let managed = json!({"craiddManagedExclusiveNext":true});
         assert_eq!(single_thread_capabilities("csharp", true, Some(1), &managed), (false, 2));
         assert_eq!(single_thread_capabilities("csharp", true, Some(1), &json!({})), (false, 0));

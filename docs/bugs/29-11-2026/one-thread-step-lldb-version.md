@@ -2,7 +2,9 @@
 
 **Roadmap track:** Phase 3.x multi-thread debugging.
 **Status:** Found in the Fedora lane retest. Confirmed in the code and in
-the host's LLDB version. Nothing has been fixed.
+the host's LLDB version. **Later, 25 December 2026:** 23.1.7 was tried and
+added, and the rule was written down. See
+[the fix](../25-12-2026/debugger-discovery-and-versions.md).
 **Finding:** Fedora lane retest, note N1
 (`docs/releases/evidence/2026-11-29/fedora-lane-retest.md` on
 `claude/lane-setup-fedora-vbox-5c44e4`). **Baseline:** `4072c16` (master).

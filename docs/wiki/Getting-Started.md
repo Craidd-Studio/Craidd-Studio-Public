@@ -12,7 +12,7 @@ Install the tools for the projects you intend to open:
 | --- | --- |
 | Rust build/run | Rust compiler and Cargo |
 | Rust language intelligence | `rust-analyzer`; `rust-src` for standard-library source navigation |
-| Rust/C++ debugging | A compatible `lldb-dap` installation |
+| Rust/C++ debugging | A compatible `lldb-dap` installation, also under a versioned name such as `lldb-dap-20` |
 | C++ examples | C++17 compiler and CMake; the MT GUI fixture also needs GTK4 development files |
 | C# examples | .NET 10 SDK and `netcoredbg`; GUI examples may need their own package restore |
 | Tauri + React projects | Node.js/npm, Rust/Cargo and Tauri Linux prerequisites |

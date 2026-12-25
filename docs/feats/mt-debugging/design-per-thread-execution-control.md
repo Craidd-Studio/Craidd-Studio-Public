@@ -280,7 +280,8 @@ This is a single-owner LLDB control path through its built-in scripting API;
 it does not require another debugger binary, adapter fork, or second attach.
 It is still **experimental**. Published LLDB-DAP capabilities do not advertise
 DAP single-thread execution, so Craidd cannot infer this route from the DAP
-capability bit. The branch gates its UI to the tested LLDB-DAP version, Linux,
+capability bit. Craidd gates its UI to the LLDB versions on which every probe passed
+(23.1.1 and 23.1.7; the rule is in the experiment's README), Linux,
 ordinary Rust/CMake sessions, a current all-thread stop, and a selected source
 frame. It blocks concurrent control while holds are pending, releases the
 recorded holds after the next qualified stop, and leaves Stop available if

@@ -41,26 +41,66 @@ pub struct ProjectToolchainCheck {
     pub debugger_missing: bool,
 }
 
+/// `lldb-dap` here also stands for every `lldb-dap-N` that is installed: see `names`.
 fn catalog(language: &str) -> Result<&'static [(&'static str, &'static str)], String> {
     match language {
         "rust" => Ok(&[("build", "cargo"), ("compiler", "rustc"), ("manager", "rustup"),
-            ("debugger", "lldb-dap"), ("debugger", "lldb-dap-19"), ("debugger", "lldb-dap-18"),
-            ("debugger", "lldb-dap-17"), ("debugger", "lldb-vscode"),
+            ("debugger", "lldb-dap"), ("debugger", "lldb-vscode"),
             ("language_server", "rust-analyzer")]),
         "typescript" | "javascript" => Ok(&[("runtime", "node"), ("package_manager", "pnpm"), ("package_manager", "yarn"), ("package_manager", "npm"), ("package_manager", "bun"),
             // Stage 4: TypeScript 7 or later, found like every role and never installed.
             ("language_server", "tsc")]),
         "cpp" => Ok(&[("compiler", "g++"), ("compiler", "clang++"), ("build_system", "cmake"),
             ("build_system", "ninja"), ("build_system", "make"),
-            ("debugger", "lldb-dap"), ("debugger", "lldb-dap-19"),
-            ("debugger", "lldb-dap-18"), ("debugger", "lldb-dap-17"),
-            ("debugger", "lldb-vscode"),
+            ("debugger", "lldb-dap"), ("debugger", "lldb-vscode"),
             // Stage 2: detected on PATH like every role, never installed.
             ("language_server", "clangd")]),
         "csharp" => Ok(&[("sdk", "dotnet"), ("debugger", "netcoredbg"), ("unity_debugger", "monodbg.dll")]),
         "python" => Ok(&[("runtime", "python3"), ("package_manager", "uv"), ("package_manager", "poetry"), ("package_manager", "pdm"), ("package_manager", "pip3")]),
         "config" => Ok(&[]),
         _ => Err(format!("Unsupported language: {language}")),
+    }
+}
+
+/// N of `lldb-dap-N`, as Debian, Ubuntu and LLVM's own packages name it.
+fn lldb_number(name: &str) -> Option<u32> {
+    name.strip_prefix("lldb-dap-").filter(|number| number.bytes().all(|byte| byte.is_ascii_digit()))?.parse().ok()
+}
+
+/// The order in which Automatic takes a native debugger: the plain name, the newest version, the
+/// name from before LLVM 18.
+fn lldb_order(name: &str) -> (u8, std::cmp::Reverse<u32>) {
+    let number = lldb_number(name);
+    (if name == "lldb-dap" { 0 } else if number.is_some() { 1 } else { 2 }, std::cmp::Reverse(number.unwrap_or(0)))
+}
+
+/// Every `lldb-dap-N` in these folders, newest first.
+fn numbered_lldbs(dirs: &[PathBuf]) -> Vec<String> {
+    let mut found: Vec<String> = dirs.iter().filter_map(|dir| fs::read_dir(dir).ok()).flatten().flatten()
+        .filter(|entry| entry.file_name().to_str().is_some_and(|name| lldb_number(name).is_some()) && entry.path().is_file())
+        .filter_map(|entry| entry.file_name().into_string().ok()).collect();
+    found.sort_by_key(|name| lldb_order(name));
+    found.dedup();
+    found
+}
+
+/// The catalog with the LLDB versions that are installed.
+fn names(language: &str, numbered: &[String]) -> Result<Vec<(&'static str, String)>, String> {
+    Ok(catalog(language)?.iter().flat_map(|(role, name)| {
+        let numbered = if *name == "lldb-dap" { numbered } else { &[] };
+        std::iter::once(name.to_string()).chain(numbered.iter().cloned()).map(|name| (*role, name))
+    }).collect())
+}
+
+/// The debugger that is found with nothing chosen or scanned. The only place that knows the names,
+/// so that finding one and offering one in Preferences agree.
+pub(crate) fn find_debugger(language: &str) -> Option<PathBuf> {
+    match language {
+        "rust" | "cpp" => find_executable("lldb-dap")
+            .or_else(|| find_executable(numbered_lldbs(&search_dirs(&|key| std::env::var_os(key))).first()?))
+            .or_else(|| find_executable("lldb-vscode")),
+        "csharp" => find_executable("netcoredbg"),
+        _ => None,
     }
 }
 
@@ -193,12 +233,16 @@ pub(crate) fn find_executable(name: &str) -> Option<PathBuf> { find_executables(
 /// Every program of that name, in the order they would be found.
 fn find_executables(name: &str) -> Vec<PathBuf> { executables_in(name, &|key| std::env::var_os(key)) }
 
-fn executables_in(name: &str, var: &dyn Fn(&str) -> Option<std::ffi::OsString>) -> Vec<PathBuf> {
+fn search_dirs(var: &dyn Fn(&str) -> Option<std::ffi::OsString>) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = var("PATH")
         .map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
     // Desktop launches often do not inherit the interactive shell's PATH.
     if let Some(home) = var("HOME") { dirs.push(PathBuf::from(home).join(".cargo/bin")); }
-    dirs.into_iter().map(|dir| dir.join(name)).filter(|candidate| candidate.is_file()).collect()
+    dirs
+}
+
+fn executables_in(name: &str, var: &dyn Fn(&str) -> Option<std::ffi::OsString>) -> Vec<PathBuf> {
+    search_dirs(var).into_iter().map(|dir| dir.join(name)).filter(|candidate| candidate.is_file()).collect()
 }
 
 /// What opening a Rust file may run: the cargo Craidd runs itself, and the
@@ -270,6 +314,18 @@ pub(crate) fn dotrush_mono_debuggers(home: &Path) -> Vec<ToolEntry> {
     found.into_iter().map(|(_, tool)| tool).collect()
 }
 
+/// What LLVM's tools print first, above the version.
+const LLVM_HEADING: &str = "LLVM (http://llvm.org/):";
+
+/// The line of `--version` that names the version: the first one, but LLDB's below LLVM's heading.
+fn version_text(output: &str) -> String {
+    let mut lines = output.lines().map(str::trim);
+    let first = lines.clone().next().unwrap_or("Version unavailable");
+    if !first.ends_with(LLVM_HEADING) { return first.into(); }
+    lines.clone().find(|line| line.contains("lldb version ")).or_else(|| lines.find(|line| line.contains("LLVM version ")))
+        .map_or(first, |line| line.trim_start_matches("liblldb: ")).into()
+}
+
 fn probe(role: &str, name: &str, path: &Path) -> ToolEntry {
     // Still listed: a build the user starts runs it as before.
     if open_solutions::contains(path) {
@@ -278,7 +334,7 @@ fn probe(role: &str, name: &str, path: &Path) -> ToolEntry {
     let version = run_version(path, "")
         .map(|o| {
             let bytes = if o.stdout.is_empty() { &o.stderr } else { &o.stdout };
-            String::from_utf8_lossy(bytes).lines().next().unwrap_or("Version unavailable").trim().to_string()
+            version_text(&String::from_utf8_lossy(bytes))
         })
         .unwrap_or_else(|e| format!("Version unavailable: {e}"));
     ToolEntry { role: role.into(), name: name.into(), path: path.to_string_lossy().into_owned(), version }
@@ -320,14 +376,15 @@ fn discover(language: &str, role: &str, name: &str) -> Option<ToolEntry> {
 /// Re-probe on read (DA-8): every catalog tool the stored scan lacks, or
 /// whose stored file is gone, is looked for again. The result is shown but
 /// never written; only the user's Rescan or Save persists anything.
-fn with_reprobed(language: &str, mut tools: Vec<ToolEntry>, find: impl Fn(&str, &str, &str) -> Option<ToolEntry>) -> (Vec<ToolEntry>, bool) {
-    let Ok(definitions) = catalog(language) else { return (tools, false) };
+fn with_reprobed(language: &str, mut tools: Vec<ToolEntry>, numbered: &[String], find: impl Fn(&str, &str, &str) -> Option<ToolEntry>) -> (Vec<ToolEntry>, bool) {
+    let Ok(definitions) = names(language, numbered) else { return (tools, false) };
     // A language server found before its folder was opened as a solution no longer counts.
     let known = tools.len();
     tools.retain(|t| !(USABLE_CHECK_ROLES.contains(&t.role.as_str()) && open_solutions::contains(Path::new(&t.path))));
     let mut changed = tools.len() != known;
-    for (role, name) in definitions {
-        let present = tools.iter().any(|t| t.role == *role && t.name == *name && Path::new(&t.path).is_file());
+    for (role, name) in &definitions {
+        // A scan before 25 December 2026 kept LLVM's heading in place of the version.
+        let present = tools.iter().any(|t| t.role == *role && t.name == *name && Path::new(&t.path).is_file() && !t.version.ends_with(LLVM_HEADING));
         if present { continue; }
         if let Some(found) = find(language, role, name) {
             tools.retain(|t| !(t.role == *role && t.name == *name));
@@ -335,6 +392,8 @@ fn with_reprobed(language: &str, mut tools: Vec<ToolEntry>, find: impl Fn(&str, 
             changed = true;
         }
     }
+    // The first one is what Automatic uses, whichever was found first.
+    if matches!(language, "rust" | "cpp") { tools.sort_by_key(|t| (t.role == "debugger").then(|| lldb_order(&t.name))); }
     (tools, changed)
 }
 
@@ -356,7 +415,16 @@ fn cached_discover(language: &str, role: &str, name: &str) -> Option<ToolEntry> 
     found
 }
 
+/// The numbered LLDBs, looked for once and again after a Rescan, like the results above.
+static NUMBERED_LLDBS: Mutex<Option<Vec<String>>> = Mutex::new(None);
+
+fn cached_numbered_lldbs() -> Vec<String> {
+    let look = || numbered_lldbs(&search_dirs(&|key| std::env::var_os(key)));
+    NUMBERED_LLDBS.lock().map_or_else(|_| look(), |mut known| known.get_or_insert_with(look).clone())
+}
+
 fn clear_reprobe_cache(language: &str) {
+    if let Ok(mut known) = NUMBERED_LLDBS.lock() { *known = None; }
     if let Ok(mut cache) = REPROBE_CACHE.lock() { cache.1.retain(|(l, _, _), _| l != language); }
 }
 
@@ -392,27 +460,38 @@ pub fn get_toolchain(language: String) -> Result<ToolchainSnapshot, String> {
     let mut shown = snapshot(&language, &read_prefs(&path)?, &path);
     // A table never scanned stays empty: the first scan is the existing trigger.
     if shown.scanned {
-        let (tools, changed) = with_reprobed(&language, shown.tools, cached_discover);
+        let (tools, changed) = with_reprobed(&language, shown.tools, &cached_numbered_lldbs(), cached_discover);
         shown.tools = tools;
         shown.differs_from_stored = changed;
     }
     Ok(shown)
 }
 
+/// Tells every window, so that what it says about missing tools stays true.
+fn tools_changed(app: &tauri::AppHandle, language: &str) {
+    let _ = tauri::Emitter::emit(app, "craidd:toolchain-changed", language);
+}
+
 #[tauri::command]
-pub fn scan_toolchain(language: String) -> Result<ToolchainSnapshot, String> {
-    let definitions = catalog(&language)?;
-    clear_reprobe_cache(&language);
+pub fn scan_toolchain(app: tauri::AppHandle, language: String) -> Result<ToolchainSnapshot, String> {
+    let found = scan(&language)?;
+    tools_changed(&app, &language);
+    Ok(found)
+}
+
+fn scan(language: &str) -> Result<ToolchainSnapshot, String> {
+    clear_reprobe_cache(language);
+    let definitions = names(language, &cached_numbered_lldbs())?;
     let found: Vec<ToolEntry> = definitions.iter().flat_map(|(role, name)| {
         if *role == "unity_debugger" {
             return std::env::var_os("HOME").map(|home| dotrush_mono_debuggers(Path::new(&home))).unwrap_or_default();
         }
-        discover(&language, role, name).into_iter().collect()
+        discover(language, role, name).into_iter().collect()
     }).collect();
-    let _guard = PREFS_LOCK.lock().map_err(|e| e.to_string())?;
+    let guard = PREFS_LOCK.lock().map_err(|e| e.to_string())?;
     let path = prefs_path()?;
     let mut prefs = read_prefs(&path)?;
-    let table = language_table_mut(&mut prefs, &language);
+    let table = language_table_mut(&mut prefs, language);
     table.insert("scanned".into(), toml::Value::Boolean(true));
     let values = found.iter().map(|tool| {
         let mut t = toml::map::Map::new();
@@ -424,7 +503,9 @@ pub fn scan_toolchain(language: String) -> Result<ToolchainSnapshot, String> {
     }).collect();
     table.insert("tools".into(), toml::Value::Array(values));
     save_prefs(&path, &prefs)?;
-    Ok(snapshot(&language, &prefs, &path))
+    drop(guard);
+    super::debug::forget_adapter_availability(language);
+    Ok(snapshot(language, &prefs, &path))
 }
 
 /// Each invocation runs on a worker thread, so scanning installed tools
@@ -437,7 +518,7 @@ pub async fn ensure_project_toolchain(window: tauri::WebviewWindow, language: St
         catalog(&language)?;
         let cached = get_toolchain(language.clone())?;
         let newly_scanned = !cached.scanned;
-        let snapshot = if newly_scanned { scan_toolchain(language.clone())? } else { cached };
+        let snapshot = if newly_scanned { scan(&language)? } else { cached };
         let required: &[(&str, &str)] = match language.as_str() {
             "rust" => &[("build", "Cargo"), ("compiler", "rustc")],
             "typescript" | "javascript" => &[("runtime", "Node.js"), ("package_manager", "npm, pnpm, Yarn or Bun")],
@@ -465,7 +546,13 @@ pub async fn ensure_project_toolchain(window: tauri::WebviewWindow, language: St
 }
 
 #[tauri::command]
-pub fn set_tool_default(language: String, role: String, path: Option<String>) -> Result<ToolchainSnapshot, String> {
+pub fn set_tool_default(app: tauri::AppHandle, language: String, role: String, path: Option<String>) -> Result<ToolchainSnapshot, String> {
+    let chosen = choose_tool(language.clone(), role, path)?;
+    tools_changed(&app, &language);
+    Ok(chosen)
+}
+
+pub(crate) fn choose_tool(language: String, role: String, path: Option<String>) -> Result<ToolchainSnapshot, String> {
     if !catalog(&language)?.iter().any(|(r, _)| *r == role) { return Err(format!("Unsupported role: {role}")); }
     if let Some(ref chosen) = path {
         if !Path::new(chosen).is_file() { return Err(format!("Tool does not exist: {chosen}")); }
@@ -473,7 +560,7 @@ pub fn set_tool_default(language: String, role: String, path: Option<String>) ->
             probe_usable(&language, &role, "", Path::new(chosen))?;
         }
     }
-    let _guard = PREFS_LOCK.lock().map_err(|e| e.to_string())?;
+    let guard = PREFS_LOCK.lock().map_err(|e| e.to_string())?;
     let prefs_path = prefs_path()?;
     let mut prefs = read_prefs(&prefs_path)?;
     let table = language_table_mut(&mut prefs, &language);
@@ -482,6 +569,8 @@ pub fn set_tool_default(language: String, role: String, path: Option<String>) ->
     if let Some(chosen) = path { defaults.insert(role, toml::Value::String(chosen)); }
     else { defaults.remove(&role); }
     save_prefs(&prefs_path, &prefs)?;
+    drop(guard);
+    super::debug::forget_adapter_availability(&language);
     Ok(snapshot(&language, &prefs, &prefs_path))
 }
 
@@ -508,7 +597,7 @@ pub fn resolve_tool(language: &str, role: &str) -> Result<PathBuf, String> {
     }
     if !snapshot.scanned {
         // Never scanned at all: first use is the discovery trigger.
-        let fresh = scan_toolchain(language.into())?;
+        let fresh = scan(language)?;
         return fresh.tools.iter().find(|tool| tool.role == role).map(|tool| PathBuf::from(&tool.path))
             .ok_or_else(|| format!("No {role} tool found for {language}. Install it or choose a path in Preferences."));
     }
@@ -555,7 +644,7 @@ pub fn resolve_known_program(program: &str) -> Result<Option<PathBuf>, String> {
 
     let cached = get_toolchain(language.into())?;
     let already_scanned = cached.scanned;
-    let current = if already_scanned { cached } else { scan_toolchain(language.into())? };
+    let current = if already_scanned { cached } else { scan(language)? };
     if let Some(path) = current.defaults.get(role) {
         let candidate = Path::new(path);
         if candidate.file_name().is_some_and(|name| name == program) && candidate.is_file() {
@@ -571,7 +660,7 @@ pub fn resolve_known_program(program: &str) -> Result<Option<PathBuf>, String> {
     }
 
     // Cached paths can become stale after an installation or removal.
-    let fresh = scan_toolchain(language.into())?;
+    let fresh = scan(language)?;
     fresh.tools.iter().find(|tool| tool.name == program)
         .map(|tool| Some(PathBuf::from(&tool.path)))
         .ok_or_else(|| format!("{program} was not found. Install it or choose a tool path in File → Preferences → Toolchain."))
@@ -788,11 +877,52 @@ mod tests {
     }
 
     #[test]
+    fn every_numbered_lldb_is_found_and_the_newest_comes_first() {
+        let base = std::env::temp_dir().join(format!("craidd-lldbs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        for (dir, name) in [("one", "lldb-dap-9"), ("one", "lldb-dap-20"), ("one", "lldb-dap-x"), ("one", "lldb-dap-21-old"), ("one", "lldb-dap-"), ("two", "lldb-dap-20"), ("two", "lldb-dap-103")] {
+            fs::create_dir_all(base.join(dir)).unwrap(); fs::write(base.join(dir).join(name), "").unwrap();
+        }
+        fs::create_dir_all(base.join("two/lldb-dap-200")).unwrap(); // Not a program.
+        let numbered = numbered_lldbs(&[base.join("one"), base.join("missing"), base.join("two")]);
+        assert_eq!(numbered, ["lldb-dap-103", "lldb-dap-20", "lldb-dap-9"]);
+        for language in ["rust", "cpp"] {
+            let debuggers: Vec<_> = names(language, &numbered).unwrap().into_iter().filter(|(role, _)| *role == "debugger").map(|(_, name)| name).collect();
+            assert_eq!(debuggers, ["lldb-dap", "lldb-dap-103", "lldb-dap-20", "lldb-dap-9", "lldb-vscode"], "{language}");
+        }
+        // One that a scan did not know takes its place in that order.
+        let file = base.join("one/lldb-dap-9").display().to_string();
+        let order = |numbered: &[String]| -> Vec<String> {
+            let stored = vec![entry("debugger", "lldb-vscode", &file), entry("debugger", "lldb-dap-9", &file)];
+            with_reprobed("cpp", stored, numbered, |_, role, name| (role == "debugger").then(|| entry(role, name, &file))).0.into_iter().map(|tool| tool.name).collect()
+        };
+        assert_eq!(order(&numbered), ["lldb-dap", "lldb-dap-103", "lldb-dap-20", "lldb-dap-9", "lldb-vscode"]);
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn an_lldb_is_listed_with_its_version_and_not_with_llvms_heading() {
+        // As LLDB 23.1.7 prints it.
+        let lldb = "lldb-dap: LLVM (http://llvm.org/):\n  LLVM version 23.1.7\n  Optimized build.\nliblldb: lldb version 23.1.7\n";
+        assert_eq!(version_text(lldb), "lldb version 23.1.7");
+        assert_eq!(version_text("LLVM (http://llvm.org/):\n  LLVM version 18.1.3\n  Optimized build.\n"), "LLVM version 18.1.3");
+        assert_eq!(version_text(LLVM_HEADING), LLVM_HEADING, "nothing better to show");
+        assert_eq!(version_text("g++ (GCC) 16.2.1\nCopyright\n"), "g++ (GCC) 16.2.1");
+        assert_eq!(version_text(""), "Version unavailable");
+        // What an earlier scan stored is looked at again.
+        let file = script("heading", "").display().to_string();
+        let stored = ToolEntry { version: format!("lldb-dap: {LLVM_HEADING}"), ..entry("debugger", "lldb-dap", &file) };
+        let (shown, changed) = with_reprobed("rust", vec![stored], &[], |_, role, name| (name == "lldb-dap").then(|| entry(role, name, &file)));
+        assert!(changed && shown.len() == 1 && shown[0].version == "v");
+        fs::remove_dir_all(Path::new(&file).parent().unwrap()).unwrap();
+    }
+
+    #[test]
     fn a_missing_role_binary_is_reprobed_on_read_without_touching_stored_entries() {
         let present = script("present", "echo x");
         let stored = vec![entry("build", "cargo", present.to_str().unwrap())];
         let finder = |_: &str, role: &str, name: &str| (name == "rust-analyzer").then(|| entry(role, name, "/found/rust-analyzer"));
-        let (shown, changed) = with_reprobed("rust", stored, finder);
+        let (shown, changed) = with_reprobed("rust", stored, &[], finder);
         assert!(changed);
         assert!(shown.iter().any(|t| t.name == "rust-analyzer" && t.path == "/found/rust-analyzer"), "stale scan gains the new binary");
         assert!(shown.iter().any(|t| t.name == "cargo" && t.path == present.to_str().unwrap()), "existing entry kept");
@@ -802,10 +932,10 @@ mod tests {
     #[test]
     fn a_stored_entry_whose_file_is_gone_is_replaced_or_left_alone() {
         let gone = vec![entry("language_server", "rust-analyzer", "/no/such/rust-analyzer")];
-        let (replaced, _) = with_reprobed("rust", gone.clone(), |_, role, name| (name == "rust-analyzer").then(|| entry(role, name, "/new/rust-analyzer")));
+        let (replaced, _) = with_reprobed("rust", gone.clone(), &[], |_, role, name| (name == "rust-analyzer").then(|| entry(role, name, "/new/rust-analyzer")));
         assert_eq!(replaced.iter().filter(|t| t.name == "rust-analyzer").count(), 1);
         assert!(replaced.iter().any(|t| t.path == "/new/rust-analyzer"));
-        let (unchanged, changed) = with_reprobed("rust", gone, |_, _, _| None);
+        let (unchanged, changed) = with_reprobed("rust", gone, &[], |_, _, _| None);
         assert!(!changed, "nothing found: the display does not differ from the stored scan");
         assert!(unchanged.iter().any(|t| t.path == "/no/such/rust-analyzer"), "nothing found: stored entry unchanged");
     }
@@ -813,7 +943,7 @@ mod tests {
     #[test]
     fn reprobing_is_a_pure_view_and_an_unknown_language_is_returned_as_is() {
         let tools = vec![entry("x", "y", "/z")];
-        assert_eq!(with_reprobed("nonsense", tools, |_, _, _| panic!("must not probe")).0.len(), 1);
+        assert_eq!(with_reprobed("nonsense", tools, &[], |_, _, _| panic!("must not probe")).0.len(), 1);
     }
 
     #[test]
@@ -906,9 +1036,9 @@ mod tests {
             assert!(version_line(path).is_err());
             assert!(probe("runtime", "node", path).version.contains("inside the open solution"), "still listed, not run");
         }
-        let (tools, changed) = with_reprobed("typescript", vec![found], |_, _, _| None);
+        let (tools, changed) = with_reprobed("typescript", vec![found], &[], |_, _, _| None);
         assert!(changed && tools.is_empty(), "a remembered one no longer counts");
-        assert!(set_tool_default("typescript".into(), "language_server".into(), Some(tool.display().to_string())).err().unwrap().contains("inside the open solution"));
+        assert!(choose_tool("typescript".into(), "language_server".into(), Some(tool.display().to_string())).err().unwrap().contains("inside the open solution"));
         assert!(typescript_missing(&inside, &version_line).contains("inside the open solution"));
         assert_eq!(ran(), 1, "nothing inside ran again");
 

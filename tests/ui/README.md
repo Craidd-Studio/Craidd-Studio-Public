@@ -106,6 +106,11 @@ only Python 3). It is not a full desktop session: input methods, portals and set
 
 ## Node debugging
 
+`debugger-setup.test.mjs` checks what comes before debugging: finding an LLDB that
+has only a versioned name, its version line, the missing-debugger notice, and
+one-thread Step in Rust and C++. It needs `cargo`, `cmake`, `g++` and an `lldb-dap`
+listed in `ONE_THREAD_STEP_LLDBS`; versions that are not installed are stand-ins.
+
 `debug-node.test.mjs` debugs disposable TypeScript and JavaScript programs in the
 real IDE. It is opt-in: set `CRAIDD_TEST_NODE_DEBUG=1`. It needs Node 22.18 or
 later and `ss`, and an X11 display for the same reason as the language servers
