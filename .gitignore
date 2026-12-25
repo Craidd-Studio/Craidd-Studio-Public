@@ -69,3 +69,6 @@ test-results/
 
 # Third-party notices generated for packaging (npm run notices)
 src-tauri/notices/
+
+# Files assembled for a release (npm run release:assemble)
+release-out/
