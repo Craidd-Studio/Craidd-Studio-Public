@@ -1,3 +1,4 @@
+import { mayLeaveOpenFiles } from "../../lib/leaveOpenFiles";
 import { useSolution } from "../../store/solutionStore";
 
 /**
@@ -17,6 +18,7 @@ export default function CriticalWorkspaceBanner() {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const selected = await open({ directory: true, multiple: false });
       if (typeof selected !== "string") return;
+      if (!(await mayLeaveOpenFiles())) return;
       clearRootMissing();
       await openFolder(selected);
     } catch (err) {
@@ -29,6 +31,7 @@ export default function CriticalWorkspaceBanner() {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const selected = await open({ directory: true, multiple: false });
       if (typeof selected !== "string") return;
+      if (!(await mayLeaveOpenFiles())) return;
       clearRootMissing();
       await openFolder(selected);
     } catch (err) {

@@ -67,6 +67,7 @@ pub fn run() {
     process_supervisor::initialize(&std::env::current_exe().expect("could not find IDE executable"))
         .expect("could not initialize IDE process cleanup supervisor");
     tauri::Builder::default()
+        .manage(commands::close_guard::CloseGuards::default())
         .manage(terminal::Terminals::default())
         .manage(BuildManager::default())
         .manage(WindowRequests::default())
@@ -88,16 +89,18 @@ pub fn run() {
         .on_page_load(|view, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
                 view.state::<terminal::Terminals>().close(view.window().label(), None);
+                view.state::<commands::close_guard::CloseGuards>().forget(view.window().label());
             }
         })
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
+                window.state::<commands::close_guard::CloseGuards>().forget(window.label());
                 window.state::<terminal::Terminals>().close(window.label(), None);
                 window.state::<commands::metrics::MetricManager>().close(window.label());
                 commands::perf::close(window.app_handle(), window.label());
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if !prepare_native_close(window) {
+                if !commands::close_guard::may_close(window) || !prepare_native_close(window) {
                     api.prevent_close();
                     return;
                 }
@@ -119,6 +122,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            commands::close_guard::guard_window_close, commands::close_guard::answer_window_close,
             terminal::terminal_open, terminal::terminal_control, terminal::terminal_read, terminal::terminal_exit, terminal::terminal_close, terminal::terminal_clipboard,
             commands::metrics::metric_action,
             commands::perf::perf_action,

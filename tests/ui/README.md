@@ -111,6 +111,9 @@ has only a versioned name, its version line, the missing-debugger notice, and
 one-thread Step in Rust and C++. It needs `cargo`, `cmake`, `g++` and an `lldb-dap`
 listed in `ONE_THREAD_STEP_LLDBS`; versions that are not installed are stand-ins.
 
+`unsaved-close.test.mjs` closes windows with unsaved files as the title bar's X does. It
+needs `GDK_BACKEND=x11` and Python.
+
 `new-projects.test.mjs` creates projects as the wizard does and presses Build, Run and
 Debug. Each template is skipped where its tools are not installed.
 
