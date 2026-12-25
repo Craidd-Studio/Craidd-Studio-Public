@@ -620,6 +620,33 @@ impl SustainedExecution {
     }
 }
 
+/// How long a debugger that keeps working may take for one part of its start.
+const LONGEST_START: Duration = Duration::from_secs(300);
+
+#[derive(Debug, PartialEq)]
+enum Start { Wait, SayStillStarting, GiveUp }
+
+/// Decides when a debugger that has not answered is stuck. Its files can come slowly from a busy
+/// disk, so what counts is the time in which it did nothing. Without word of its work, all time does.
+struct Patience { limit: Duration, began: Instant, moved: Instant, work: u64, said: bool }
+
+impl Patience {
+    /// Less than this can be a debugger that only answers Craidd's own regular questions.
+    const PROGRESS: u64 = 5;
+
+    fn new(limit: Duration, now: Instant) -> Self { Self { limit, began: now, moved: now, work: 0, said: false } }
+
+    fn observe(&mut self, work: Option<u64>, now: Instant) -> Start {
+        if let Some(work) = work.filter(|work| work.abs_diff(self.work) >= Self::PROGRESS) { self.work = work; self.moved = now; }
+        if now.duration_since(self.moved) >= self.limit || now.duration_since(self.began) >= LONGEST_START { return Start::GiveUp; }
+        if self.said || now.duration_since(self.began) < self.limit { return Start::Wait; }
+        // Something was done lately, but a debugger that has just got stuck looks the same for a while.
+        if now.duration_since(self.moved) >= self.limit / 3 { return Start::Wait; }
+        self.said = true;
+        Start::SayStillStarting
+    }
+}
+
 fn split_cargo_debug_args(mut command_args: Vec<String>) -> (Vec<String>, Vec<String>) {
     let program_args = match command_args.iter().position(|arg| arg == "--") {
         Some(index) => {
@@ -2372,22 +2399,35 @@ fn start_prepared(
     let app_watchdog = app.clone();
     let label_watchdog = label.clone();
     thread::spawn(move || {
-        let began = Instant::now();
-        let mut initialized_at = None;
+        let mut connected = false;
+        let mut patience = Patience::new(Duration::from_secs(15), Instant::now());
+        let mut looked_at = Instant::now();
         let mut polled_at = Instant::now() - Duration::from_secs(1);
         let mut execution = SustainedExecution::default();
         loop {
             if !watchdog_alive.load(Ordering::Acquire) || ready.load(Ordering::Acquire)
                 || watchdog_session.stopping.load(Ordering::Acquire) { return; }
-            if initialized.load(Ordering::Acquire) { initialized_at.get_or_insert_with(Instant::now); }
-            let timed_out = initialized_at.map_or(began.elapsed() >= Duration::from_secs(15),
-                |at| at.elapsed() >= Duration::from_secs(30));
-            if timed_out {
-                emit(&app_watchdog, &label_watchdog, json!({"status":"error", "text":if initialized_at.is_none() {
-                    format!("{adapter_name} did not respond to initialization within 15 seconds.")
+            if !connected && initialized.load(Ordering::Acquire) {
+                connected = true;
+                patience = Patience::new(Duration::from_secs(30), Instant::now());
+            }
+            let work = if uses_lldb(language) && looked_at.elapsed() >= Duration::from_secs(1) {
+                looked_at = Instant::now();
+                crate::process_supervisor::work_done(pgid, birth)
+            } else { None };
+            let start = patience.observe(work, Instant::now());
+            let waited = patience.began.elapsed().as_secs();
+            if start == Start::SayStillStarting {
+                emit(&app_watchdog, &label_watchdog, json!({"status":"output", "text":format!(
+                    "{adapter_name} is still {} after {waited} seconds. It is making progress, so Craidd goes on waiting. This can happen while the disk or the processor is busy. Stop ends it.",
+                    if connected { "loading the program" } else { "starting" })}));
+            }
+            if start == Start::GiveUp {
+                emit(&app_watchdog, &label_watchdog, json!({"status":"error", "text":if !connected {
+                    format!("{adapter_name} did not respond to initialization within {waited} seconds.")
                 } else if language == "csharp" { format!("{adapter_name} did not complete managed launch/configuration within 30 seconds.") }
                 else if language == "typescript" { "Node did not start the program under the debugger within 30 seconds.".into() }
-                else { format!("{adapter_name} connected but native execution or a breakpoint stop was not observed within 30 seconds. Check LLDB symbol downloads in Preferences → Toolchain; the application has not been marked ready.") }}));
+                else { format!("{adapter_name} connected but native execution or a breakpoint stop was not observed within {waited} seconds. Check LLDB symbol downloads in Preferences → Toolchain; the application has not been marked ready.") }}));
                 let _ = request_session_stop(&watchdog_session);
                 return;
             }
@@ -3277,6 +3317,26 @@ mod tests {
         assert!(!built(Value::Null), "unknown opens nothing");
         assert!(cargo_executable(&line("lib", Value::Null, json!({}))).is_none());
         assert!(cargo_executable(&json!({"reason":"build-finished", "success":true})).is_none());
+    }
+
+    #[test]
+    fn patience_lasts_while_the_debugger_works() {
+        let zero = Instant::now();
+        let at = |seconds: u64| zero + Duration::from_secs(seconds);
+        let limit = Duration::from_secs(15);
+        // Node and C#: nothing is known of their work, so the limit is what it says.
+        let mut plain = Patience::new(limit, zero);
+        assert_eq!((plain.observe(None, at(14)), plain.observe(None, at(15))), (Start::Wait, Start::GiveUp));
+        // Working all along: said once, and it has an end.
+        let mut slow = Patience::new(limit, zero);
+        let seen: Vec<_> = (1..=300).map(|second| slow.observe(Some(second * 5), at(second))).collect();
+        assert_eq!(seen.iter().filter(|start| **start == Start::SayStillStarting).count(), 1);
+        assert_eq!(seen.iter().position(|start| *start == Start::GiveUp), Some(299));
+        // Stuck from its second second on. A little work, such as answers to Craidd, is no progress.
+        let mut stuck = Patience::new(limit, zero);
+        let seen: Vec<_> = (1..=20).map(|second| stuck.observe(Some(30 + second / 5), at(second))).collect();
+        assert!(!seen.contains(&Start::SayStillStarting));
+        assert_eq!(seen.iter().position(|start| *start == Start::GiveUp), Some(15));
     }
 
     #[test]

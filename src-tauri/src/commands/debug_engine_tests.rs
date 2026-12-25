@@ -304,6 +304,7 @@ fn native_sessions_with_real_lldb() {
     assert!(!counter.exists(), "main() never ran");
     ended(&app);
     until("the held program ending", Duration::from_secs(5), || !Path::new(&format!("/proc/{pid}")).exists());
+    eprintln!("  held for {:?}", timeout.duration_since(began));
     eprintln!("  timed out, never reported running, program {pid} cleaned up");
     drop(scratch);
 }
