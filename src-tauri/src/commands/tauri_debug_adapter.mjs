@@ -50,7 +50,9 @@ onMessages(process.stdin, (text) => {
   void freePort().then((free) => {
     port = free;
     // On this machine only, at a random port, and only for this run.
-    launch.env = { ...launch.env, WEBKIT_INSPECTOR_HTTP_SERVER: `127.0.0.1:${port}` };
+    // A list, because LLDB 18 ignores an object.
+    const name = "WEBKIT_INSPECTOR_HTTP_SERVER=";
+    launch.env = [...(launch.env ?? []).filter((entry) => !entry.startsWith(name)), `${name}127.0.0.1:${port}`];
     sendText(lldb.stdin, JSON.stringify({ ...message, arguments: launch }));
   });
 });

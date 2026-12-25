@@ -1009,6 +1009,11 @@ fn without_collector_complaint(text: &str) -> Option<String> {
     (!kept.is_empty()).then_some(kept)
 }
 
+/// LLDB 18, as in Ubuntu 24.04 and Mint 22, silently ignores an object here. Newer ones take both forms.
+fn lldb_environment(env: &BTreeMap<String, String>) -> Vec<String> {
+    env.iter().map(|(name, value)| format!("{name}={value}")).collect()
+}
+
 fn window_switched_off(env: &BTreeMap<String, String>) -> bool {
     env.get(WINDOW_SWITCH).cloned().or_else(|| std::env::var(WINDOW_SWITCH).ok()).is_some_and(|value| value == "0")
 }
@@ -1678,7 +1683,7 @@ fn start_prepared(
             if let Ok(options) = std::env::var("NODE_OPTIONS") { env.entry("NODE_OPTIONS".into()).or_insert(options); }
             json!({"cwd": cwd, "args": args, "env": env})
         } else {
-            let mut launch = json!({"program": executable, "cwd": cwd, "args": args, "env": env, "stopOnEntry": false,
+            let mut launch = json!({"program": executable, "cwd": cwd, "args": args, "env": lldb_environment(&env), "stopOnEntry": false,
                 "initCommands":native_symbol_commands(download_symbols)});
             if let Some(source) = &window_source { launch["craiddWindow"] = json!(source); }
             launch
@@ -3188,6 +3193,13 @@ mod tests {
         assert!(!native_process_executing(0));
         assert!(!native_process_executing(-1));
         assert!(native_process_executing(std::process::id().into()));
+    }
+
+    #[test]
+    fn lldb_gets_the_environment_as_a_list() {
+        let env = [("B", "x=y z"), ("A", "")].map(|(name, value)| (name.to_string(), value.to_string())).into();
+        assert_eq!(lldb_environment(&env), ["A=", "B=x=y z"]);
+        assert!(lldb_environment(&BTreeMap::new()).is_empty());
     }
 
     #[test]
