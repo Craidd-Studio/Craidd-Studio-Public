@@ -175,6 +175,7 @@ Merged into local `master` on 24 December 2026, each after lead review:
 | `e61bb0d` | Any `lldb-dap-N` is found, with its version; the missing-debugger notice stays true. Not yet tried on Ubuntu (`6abb0518`) |
 | `e611498` | Edits by other programs show in open files while the window keeps focus (`59642eb4`) |
 | `d931ffd` | Files open from the keyboard; the wizard's details scroll by keyboard; Start capture stays in view (`78fcd3a9`) |
+| `e4bac77` | A refused attach says why, tools are named in words, Rust comments are coloured (`510f1af3`); an unsafe `exports.name` rename is refused (`ba0fc8d5`) |
 
 **Debugging Node and Tauri windows.** The independent tester failed it twice:
 a release build started by a command opened the debug port, and with two paused
@@ -282,11 +283,11 @@ Updated 24 December. Blockers are the four in the [verdict](#verdict).
 | `26135ea2` | Medium | Merge the four VM lanes' evidence |
 | `82499bd8` | Medium | IntelliSense on/off switch and the other open decisions |
 | `573368b6` | Medium | Review the patched C# debugger |
-| `510f1af3`, `d6d7bdd7` | Low to Medium | Small message and colour faults; test and contributor set-up gaps |
+| `28624b28`, `d6d7bdd7` | Low to Medium | A refused attach repeats LLDB's advice without its security cost; test and contributor set-up gaps |
 | `fe3a5a64` | Medium | Getting Started window after the last solution closes |
 | `5d22fec2` | Medium | Terminal in the Fedora VM (use current master, not `0d04535`) |
 | `ffee31f3` | Low | Two clangd gaps |
-| `d336574b`, `ba0fc8d5` | Low | Mixed line endings evened out on save; three rare CommonJS layouts break on rename |
+| `d336574b` | Low | Mixed line endings evened out on save |
 | `3453631a` | Close | An earlier version of this consolidation; the operator can cancel it |
 
 
