@@ -411,6 +411,34 @@ for (const [language, method, command, files] of [
   });
 }
 
+test("an LLDB that needs 20 s to start is waited for, and the output says so", options, async (t) => {
+  const { cln } = await lab(t);
+  const folder = await mkdtemp(join(tmpdir(), "late-lldb-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const real = execFileSync("sh", ["-c", "command -v lldb-dap"], { encoding: "utf8" }).trim();
+  // It works a little all the time, as one does whose files come slowly from a busy disk.
+  await writeFile(join(folder, "lldb-dap"), `#!/usr/bin/env python3
+import os, time
+began = time.monotonic()
+while time.monotonic() - began < 20:
+    turn = time.monotonic()
+    while time.monotonic() - turn < 0.01: pass
+    time.sleep(0.09)
+os.execv("${real}", ["lldb-dap"])
+`);
+  await chmod(join(folder, "lldb-dap"), 0o755);
+  const ide = await start(t, "late-lldb");
+  await openSolution(ide.app, cln, "lab");
+  await ide.app.invoke("set_tool_default", { language: "rust", role: "debugger", path: join(folder, "lldb-dap") });
+  await ide.breakpoint("src/main.tsx", 11);
+  await ide.key(F5);
+  await ide.said(/is still starting after 15 seconds/, 90_000);
+  await ide.app.screenshot("still-starting");
+  await ide.at("main.tsx:11", 60_000);
+  await ide.key([SHIFT, F5]);
+  await gone(ide);
+});
+
 test("without a usable Node, Rust is still debugged and the reason is shown", options, async (t) => {
   const { cln } = await lab(t);
   const folder = await mkdtemp(join(tmpdir(), "old-node-"));

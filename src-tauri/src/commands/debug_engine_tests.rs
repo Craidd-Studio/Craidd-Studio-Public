@@ -44,6 +44,19 @@ adapter.stdin.close()
 adapter.wait()
 "#;
 
+// Works a little all the time, as an adapter does whose files come slowly from a busy disk, and
+// gets there after 20 s. Told to be stuck, it sleeps instead.
+const LATE_ADAPTER: &str = r#"#!/usr/bin/env python3
+import os, time
+began = time.monotonic()
+while "STUCK" == "yes": time.sleep(60)
+while time.monotonic() - began < 20:
+    turn = time.monotonic()
+    while time.monotonic() - turn < 0.01: pass
+    time.sleep(0.09)
+os.execv("REAL_ADAPTER", ["lldb-dap"])
+"#;
+
 struct Target(Child);
 impl Drop for Target {
     fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); }
@@ -176,7 +189,7 @@ fn ended(app: &AppHandle) {
 }
 
 #[test]
-#[ignore = "takes about 3 minutes; requires lldb-dap with debuginfod support, g++, python3 and a display: \
+#[ignore = "takes about 4 minutes; requires lldb-dap with debuginfod support, g++, python3 and a display: \
     xvfb-run -a cargo test --lib native_sessions_with_real_lldb -- --ignored --nocapture"]
 fn native_sessions_with_real_lldb() {
     let folder = std::env::temp_dir().join(format!("craidd-engine-test-{}", std::process::id()));
@@ -264,9 +277,11 @@ fn native_sessions_with_real_lldb() {
     ended(&app);
     until("the launched program ending", Duration::from_secs(5), || !native_process_executing(i64::from(pid)));
 
-    let began = events.restart("launch a program held in library loading: it must time out");
     let real = std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths)
         .map(|path| path.join("lldb-dap")).find(|path| path.is_file())).expect("lldb-dap on PATH");
+    slow_and_stuck_starts(&app, &folder, &events, &real);
+
+    let began = events.restart("launch a program held in library loading: it must time out");
     let adapter = folder.join("slow-lookup-lldb-dap");
     std::fs::write(&adapter, SLOW_LOOKUP_ADAPTER.replace("REAL_ADAPTER", &real.to_string_lossy())).unwrap();
     std::fs::set_permissions(&adapter, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -282,7 +297,7 @@ fn native_sessions_with_real_lldb() {
     let timeout = events.wait("the watchdog", Duration::from_secs(40), |event| event["status"] == "error");
     events.print(began);
     assert!(events.find(|event| event["status"] == "error" && event["text"].as_str()
-        .is_some_and(|text| text.contains("not observed within 30 seconds"))).is_some());
+        .is_some_and(|text| text.contains("was not observed within 3"))).is_some());
     assert!(timeout.duration_since(began) >= Duration::from_secs(30));
     assert!(events.status("running").is_none(), "a held program must never be reported as running");
     events.no_refusals();
@@ -291,4 +306,34 @@ fn native_sessions_with_real_lldb() {
     until("the held program ending", Duration::from_secs(5), || !Path::new(&format!("/proc/{pid}")).exists());
     eprintln!("  timed out, never reported running, program {pid} cleaned up");
     drop(scratch);
+}
+
+/// Needs `runs` in the folder. Leaves the late adapter chosen.
+fn slow_and_stuck_starts(app: &AppHandle, folder: &Path, events: &Events, real: &Path) {
+    let adapter = folder.join("late-lldb-dap");
+    let use_adapter = |stuck: &str| {
+        std::fs::write(&adapter, LATE_ADAPTER.replace("REAL_ADAPTER", &real.to_string_lossy()).replace("STUCK", stuck)).unwrap();
+        std::fs::set_permissions(&adapter, std::fs::Permissions::from_mode(0o755)).unwrap();
+        super::super::toolchain::set_tool_default("cpp".into(), "debugger".into(), Some(adapter.to_string_lossy().into_owned())).unwrap();
+    };
+    let began = events.restart("an adapter that needs 20 s to start: it is waited for");
+    use_adapter("no");
+    let counter = folder.join("late");
+    launch(app, folder, "runs", &counter);
+    let ready = events.wait("running", Duration::from_secs(40), |event| event["status"] == "running" || event["status"] == "error");
+    events.print(began);
+    assert!(events.status("error").is_none(), "it was given up");
+    assert!(ready.duration_since(began) >= Duration::from_secs(20));
+    assert!(events.find(|event| event["text"].as_str().is_some_and(|text| text.contains("is still starting"))).is_some());
+    assert!(advances(&counter));
+    control_debug_by_label(app, LABEL, "stop").unwrap();
+    ended(app);
+
+    let began = events.restart("an adapter that is stuck: it is reported");
+    use_adapter("yes");
+    launch(app, folder, "runs", &folder.join("stuck"));
+    let reported = events.wait("the report", Duration::from_secs(25), |event| event["status"] == "error").duration_since(began);
+    events.print(began);
+    assert!(reported >= Duration::from_secs(15) && reported < Duration::from_secs(20), "{reported:?}");
+    ended(app);
 }
