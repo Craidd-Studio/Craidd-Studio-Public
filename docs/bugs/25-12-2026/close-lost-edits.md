@@ -26,7 +26,9 @@ now move with their folder.
 
 Logging out did not mention unsaved files either. Craidd now objects to it while a
 file is not saved. GNOME, Cinnamon and Xfce show that in their own dialog, where
-the user can still log out. Tested with a stand-in session manager only.
+the user can still log out. Cinnamon on Mint 22.3 asked and kept the edit, but could
+not name Craidd, because GTK passed no application name. Craidd now asks the session
+manager itself. The name has been checked with a stand-in session manager only.
 
 Saving over a read-only file replaced it without a word, because a save renames a
 new file over the old one. It is now refused, for project-wide rename too, and a

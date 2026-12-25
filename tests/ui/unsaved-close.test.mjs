@@ -77,8 +77,10 @@ test("closing a window asks about its unsaved files", { timeout: 180_000, skip }
   const only = await begin("Only");
   await ed.open("one.txt");
   await rm(join(only.root, "one.txt"));
-  await app.waitFor("the tab marked as deleted", async () => ({ done: await wd.execute(`return !!document.querySelector("[role=tab] [title='Deleted on disk']");`) }), 15_000);
-  await wd.execute(`window.dispatchEvent(new CustomEvent("craidd:exit-scope", { detail: "window" }));`);
+  // Asked at the very moment the tab turns red, before the other parts of Craidd have heard.
+  await app.waitFor("the tab marked as deleted", async () => ({ done: await wd.execute(`
+    if (!document.querySelector("[role=tab] [title='Deleted on disk']")) return false;
+    window.dispatchEvent(new CustomEvent("craidd:exit-scope", { detail: "window" })); return true;`) }), 15_000, 20);
   await app.waitFor("File, Exit asks", async () => { const value = await wd.execute(`return document.querySelector("[role=dialog]")?.innerText ?? "";`); return { done: /1 file is not saved[\s\S]*one\.txt \(deleted on disk\)/.test(value), value }; }, 10_000);
   await app.screenshot("exit-question");
   await wd.execute(`[...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent === "Manual Intervention").click();`);
@@ -150,7 +152,7 @@ test("the desktop's log-out dialog hears of unsaved files", { timeout: 90_000 },
   assert.deepEqual(calls, ["ready"], "nothing to say while everything is saved");
   await ed.type("new ");
   await until("it did not object", () => calls.length === 2);
-  assert.match(calls[1], /^Inhibit\|.*\|Some files are not saved\|1$/);
+  assert.equal(calls[1], "Inhibit|craidd-studio|0|Some files are not saved|1");
   await app.wd.keys(["\uE009", "s"]);
   await until("it still objects", () => calls.length === 3);
   assert.equal(calls[2], "Uninhibit|7");

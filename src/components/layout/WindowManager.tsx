@@ -211,7 +211,8 @@ export default function WindowManager() {
       setFlow({ initiator, scope: "ide", phase: "blocked", queue: plan.queue, current: null, targets: sorted, blockers });
       return;
     }
-    await promptNext({ initiator, scope: "ide", phase: "dirty", queue: plan.queue, current: null, targets: sorted });
+    const counted = sorted.map((item, at) => ({ ...item, dirtyCount: probes[at].dirty ?? item.dirtyCount }));
+    await promptNext({ initiator, scope: "ide", phase: "dirty", queue: plan.queue, current: null, targets: counted });
   };
 
   const forceExit = async () => {
@@ -402,7 +403,8 @@ export default function WindowManager() {
   // here (this component is mounted in every window's React tree, but only
   // the initiator's tree renders the flow dialogs).
   const renderFlow = flow && flow.initiator === own;
-  const asked = flow?.targets.find((item) => item.windowLabel === flow.current);
+  // The files may have changed since the flow took its list.
+  const asked = [...windows, ...(flow?.targets ?? [])].find((item) => item.windowLabel === flow?.current);
   const unsavedTabs = (asked?.tabs ?? []).filter((tab) => tab.dirty || tab.deleted);
   const unsavedCount = Math.max(unsavedTabs.length, asked?.dirtyCount ?? 0);
 
