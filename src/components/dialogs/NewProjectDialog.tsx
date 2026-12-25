@@ -182,7 +182,7 @@ export default function NewProjectDialog({ onClose, standalone = false, onCreate
             </div>
           </section>
 
-          <aside className="pw-details">
+          <aside className="pw-details" tabIndex={0} aria-label="Template details">
             {templates.length > 0 ? <>
             <div className="pw-detail-logos"><TechnologyLogo name={templateLogo(templateId, language)} className="pw-detail-logo" />
               {templateId.includes("tauri") && <TechnologyLogo name="react" className="pw-companion-logo" />}</div>

@@ -8,6 +8,7 @@ import NewFolderDialog from "../../dialogs/NewFolderDialog";
 import DeleteConfirmDialog from "../../dialogs/DeleteConfirmDialog";
 import PathActions from "../PathActions";
 import { useMenuPlacement } from "../../../hooks/useMenuPlacement";
+import { treeKeys } from "../../../lib/treeKeys";
 import { openInSideGroup } from "../../../store/splitStore";
 
 type DialogState =
@@ -60,7 +61,7 @@ export default function FileDiscovery() {
           </svg>
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto scroll-thin py-1">
+      <div {...treeKeys("File Discovery")} className="flex-1 overflow-y-auto scroll-thin py-1 outline-none">
         {!discovery || !rootPath ? (
           <div className="px-3 py-6 text-[12px] text-zinc-600 text-center">Nothing loaded.</div>
         ) : (

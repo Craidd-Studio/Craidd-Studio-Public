@@ -40,6 +40,8 @@ export default function FileTree({
   const renamingRequest = useSolution((s) => s.renamingRequest);
   const setFocusedTreeTarget = useSolution((s) => s.setFocusedTreeTarget);
 
+  // Project files start below their project's row, whatever their indent.
+  const level = depth + (source === "discovery" ? 1 : source === "solution-lang" ? -1 : -3);
   const indent = { paddingLeft: `${8 + depth * 12}px` };
 
   useEffect(() => {
@@ -158,7 +160,9 @@ export default function FileTree({
     <>
       <div
         ref={rowRef}
-        tabIndex={-1}
+        data-tree-row role="treeitem" tabIndex={-1}
+        aria-level={level} aria-expanded={isFolder ? open : undefined} aria-selected={isActive}
+        onFocus={(e) => { if (e.target === e.currentTarget) setFocusedTreeTarget({ path: absPath, source }); }}
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
         onContextMenu={(e) => {

@@ -212,9 +212,17 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
-[role="menuitem"]:focus-visible {
+[role="menuitem"]:focus-visible,
+[data-tree-row]:focus-visible,
+.pw-details:focus-visible {
   outline: 2px solid var(--color-blue-400);
   outline-offset: 2px;
+}
+
+/* These fill a scrolling area, which would cut off an outline outside them. */
+[data-tree-row]:focus-visible,
+.pw-details:focus-visible {
+  outline-offset: -2px;
 }
 
 /* Firefox dropdown caret color (WebKit ignores this, harmless) */
@@ -514,7 +522,8 @@ select {
 .perf-setup { padding:10px 12px; border-bottom:1px solid #3b4552; max-height:42%; overflow:auto; background:#222832; flex-shrink:0; }
 .perf-setup .analysis-field-row input { width:100px; }
 .perf-plan { margin:10px 0; padding:10px 12px; background:#1c2d3d; border:1px solid #415f7d; border-radius:4px; }
-.perf-plan > :is(strong,span) { display:block; margin-bottom:5px; }
+.perf-plan > span { display:block; margin-bottom:5px; }
+.perf-plan-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin-bottom:5px; scroll-margin:12px; }
 .perf-plan p { color:#bacadd; margin:6px 0; }
 .perf-workspace { display:flex; flex:1; min-height:0; }
 .perf-analysis { display:flex; flex-direction:column; flex:1; min-width:0; overflow:auto; }
