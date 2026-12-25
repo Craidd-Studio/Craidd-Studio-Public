@@ -270,7 +270,7 @@ fn not_routed(reason: NotRouted) -> String {
         NotRouted::Ambiguous(names) => format!("owned by more than one project: {}", names.join(", ")),
         NotRouted::ConfigFacet => "a project configuration file".into(),
         NotRouted::NoLanguage => "the owning project declares no language".into(),
-        NotRouted::NoAdapter(language) => format!("no language server for {language}"),
+        NotRouted::NoAdapter(language) => format!("no language server for {}", crate::commands::toolchain::language_name(&language)),
         NotRouted::NotADocument => "not a source document for this language".into(),
     }
 }

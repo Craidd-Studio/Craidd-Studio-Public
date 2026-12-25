@@ -961,7 +961,7 @@ fn adapter_path(language: &str) -> Result<PathBuf, String> {
     if let Ok(tools) = get_toolchain(language.into()) {
         if let Some(path) = tools.defaults.get(role) {
             if Path::new(path).is_file() { return Ok(PathBuf::from(path)); }
-            return Err(format!("Selected {noun} is missing: {path}. Rescan {language} tools in Preferences."));
+            return Err(format!("Selected {noun} is missing: {path}. Rescan the {} tools in File → Preferences → Toolchain.", super::toolchain::language_name(language)));
         }
         if let Some(tool) = tools.tools.iter().find(|tool| tool.role == role && Path::new(&tool.path).is_file()) {
             return Ok(PathBuf::from(&tool.path));
@@ -1229,6 +1229,34 @@ pub fn adapter_available_for_method(method: &str) -> bool {
         Some("node") => "typescript",
         _ => return false,
     })
+}
+
+/// Why a debugger refused. LLDB explains itself in the body and leaves the short message out.
+fn refusal(message: &Value) -> &str {
+    message["body"]["error"]["format"].as_str().filter(|text| !text.trim().is_empty())
+        .or_else(|| message["message"].as_str()).unwrap_or("request failed")
+}
+
+/// The program that already traces this one, with its name.
+fn tracer_of(pid: i32) -> Option<(i32, String)> {
+    let tracer = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?.lines()
+        .find_map(|line| line.strip_prefix("TracerPid:")?.trim().parse::<i32>().ok()).filter(|tracer| *tracer > 0)?;
+    Some((tracer, std::fs::read_to_string(format!("/proc/{tracer}/comm")).unwrap_or_default().trim().to_string()))
+}
+
+/// The likely cause of a refused attach, from what the system says. `scope` is Yama's
+/// `ptrace_scope`, absent where the kernel has none. None when nothing there explains it.
+fn attach_obstacle(tracer: Option<&(i32, String)>, scope: Option<&str>, root: bool) -> Option<String> {
+    if let Some((pid, name)) = tracer {
+        return Some(format!("Another debugger is already attached to this program: {name} (PID {pid}). A program can have only one."));
+    }
+    let rule = match scope?.trim() {
+        "1" if !root => "which lets a debugger attach only to programs that it started, unless the program allows it. An administrator can set it to 0, which lets your programs read and control each other",
+        "2" if !root => "which lets only an administrator attach a debugger",
+        "3" => "which forbids attaching to any program. It cannot be changed until the computer restarts",
+        _ => return None,
+    };
+    Some(format!("The likely cause is this computer's kernel.yama.ptrace_scope setting. It is {}, {rule}.", scope?.trim()))
 }
 
 /// DotRush's Mono adapter attached to a verified Unity Editor endpoint.
@@ -1606,6 +1634,7 @@ fn start_prepared(
         let _dev_lease = dev_lease;
         let mut reader = BufReader::new(stdout);
         let mut pending: HashMap<u64, String> = HashMap::new();
+        let mut tracer_before = None;
         let mut startup = DapStartup::default();
         let mut stopped_variables = Vec::new();
         let mut variable_requests = 0usize;
@@ -2161,9 +2190,12 @@ fn start_prepared(
                     // A poisoned lock counts as fully stopped, so the reply is reported.
                     if expected_threads_refusal(&message, session.threads.lock().map_or(true, |book| book.all_stopped)) { continue; }
                     let fatal = message["command"] == "initialize" || message["command"] == "launch" || message["command"] == "attach";
-                    emit(&app_reader, &label_reader, json!({"status":if fatal { "error" } else { "output" },
-                        "text":format!("{}: {}", message["command"].as_str().unwrap_or("DAP request"),
-                            message["message"].as_str().unwrap_or("request failed"))}));
+                    let mut text = format!("{}: {}", message["command"].as_str().unwrap_or("DAP request"), refusal(&message));
+                    if message["command"] == "attach" && !text.contains("ptrace_scope") {
+                        let scope = std::fs::read_to_string("/proc/sys/kernel/yama/ptrace_scope").ok();
+                        if let Some(cause) = attach_obstacle(tracer_before.as_ref(), scope.as_deref(), unsafe { libc::geteuid() } == 0) { text = format!("{text}\n{cause}"); }
+                    }
+                    emit(&app_reader, &label_reader, json!({"status":if fatal { "error" } else { "output" }, "text":text}));
                     if fatal {
                         if session.attached.is_some() { let _=request_session_stop(&session); continue; }
                         break;
@@ -2190,6 +2222,8 @@ fn start_prepared(
                         if session.attached.as_ref().is_some_and(|target|super::processes::verify(target).is_err()) {
                             emit(&app_reader,&label_reader,json!({"status":"error","text":"Attach target exited or changed identity before connection"})); let _=request_session_stop(&session);continue;
                         }
+                        // Now, since the debugger's own attempt also counts as tracing it.
+                        tracer_before = session.attached.as_ref().and_then(|target| tracer_of(target.pid));
                         if let (Some(target), Some(port)) = (&session.attached, session.unity_port) {
                             if super::processes::unity_editor_endpoint(target).map(|endpoint| endpoint.port) != Ok(port) {
                                 emit(&app_reader,&label_reader,json!({"status":"error","text":"Unity managed endpoint changed before connection; nothing was attached and no target signal was sent"}));
@@ -3001,6 +3035,25 @@ mod tests {
         assert_eq!(single_thread_capabilities("csharp", true, Some(1), &json!({})), (false, 0));
         assert_eq!(single_thread_capabilities("cpp", true, Some(1),
             &json!({"supportsSingleThreadExecutionRequests":true})), (false, 0));
+    }
+
+    #[test]
+    fn a_refused_attach_says_why() {
+        // As lldb-dap 23.1.7 answers: the reason is in the body, and there is no message.
+        let lldb = json!({"command":"attach", "success":false, "body":{"error":{"format":"The current value of ptrace_scope is 1", "id":3}}});
+        assert_eq!(refusal(&lldb), "The current value of ptrace_scope is 1");
+        assert_eq!(refusal(&json!({"message":"Failed command 'attach' : 0x80070057"})), "Failed command 'attach' : 0x80070057");
+        assert_eq!(refusal(&json!({})), "request failed");
+
+        let obstacle = |scope| attach_obstacle(None, scope, false).unwrap_or_default();
+        assert!(obstacle(Some("1\n")).contains("ptrace_scope setting. It is 1, which lets a debugger attach only to programs that it started"));
+        assert!(obstacle(Some("2")).contains("only an administrator") && obstacle(Some("3")).contains("restarts"));
+        // Nothing is guessed: not where the setting allows it, is absent, or does not apply to root.
+        for scope in [Some("0"), None, Some("?")] { assert_eq!(attach_obstacle(None, scope, false), None); }
+        assert_eq!(attach_obstacle(None, Some("1"), true), None);
+        assert!(attach_obstacle(None, Some("3"), true).is_some());
+        assert!(attach_obstacle(Some(&(42, "gdb".into())), Some("0"), false).unwrap().contains("already attached to this program: gdb (PID 42)"));
+        assert_eq!(tracer_of(std::process::id() as i32), None);
     }
 
     #[test]

@@ -101,10 +101,15 @@ export async function planRename(host: RenameHost, target: RenameTarget, name: s
   return { ...plan, notes, stamps: before.filter((stamp) => touched.has(stamp.slice(0, stamp.lastIndexOf(" ")))) };
 }
 
-/** The left side of `exports.name = …`. */
+/** Spaces, line ends and comments, which may stand between any two parts of `exports.name = …`. */
+const BETWEEN = String.raw`(?:\s|//[^\n]*\n|/\*(?:[^*]|\*(?!/))*\*/)*`;
+const BEFORE_MEMBER = new RegExp(String.raw`(^|[^.\w$])(module${BETWEEN}\.${BETWEEN})?exports${BETWEEN}\.${BETWEEN}$`);
+const BEFORE_VALUE = new RegExp(String.raw`^${BETWEEN}=(?!=)`);
+
+/** The left side of `exports.name = …`, however it is laid out. */
 function isExportsMember(host: RenameHost, fileId: string, { start, end }: LspRange): boolean {
-  return /(^|[^.\w$])(module\s*\.\s*)?exports\s*\.\s*$/.test(host.textAt(fileId, { start: { line: start.line, character: 0 }, end: start }))
-    && /^\s*=(?!=)/.test(host.textAt(fileId, { start: end, end: { line: end.line + 1, character: 0 } }));
+  return BEFORE_VALUE.test(host.textAt(fileId, { start: end, end: { line: 2 ** 30, character: 0 } }))
+    && BEFORE_MEMBER.test(host.textAt(fileId, { start: { line: 0, character: 0 }, end: start }));
 }
 
 const identity = (plan: RenamePlan) => JSON.stringify([plan.files, plan.stamps]);

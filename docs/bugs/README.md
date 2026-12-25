@@ -21,6 +21,8 @@
 
 - [Finding LLDB, its version, the debugger notice and one-thread Step, 25 December 2026](25-12-2026/debugger-discovery-and-versions.md): four faults from the VM checks, fixed.
 
+- [Small messages and the Rust comment colour, 25 December 2026](25-12-2026/small-messages-and-comment-colour.md): four faults from the VM checks, fixed.
+
 Still open as decisions rather than code defects: CR-06 command authorization, CR-13 tuning, Profiler R-04/R-05 and Gold Solo ownership. The C# hover scenario needs a host with `netcoredbg`.
 
 Keep findings separate from implementation evidence. A successful build or unit test does not confirm behavior in a running desktop app.

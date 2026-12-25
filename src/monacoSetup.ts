@@ -1,6 +1,7 @@
 import { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import * as tsMode from "monaco-editor/languages/features/typescript/tsMode";
+import { language as rustRules } from "monaco-editor/languages/definitions/rust/rust";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import JsonWorker from "monaco-editor/language/json/json.worker?worker";
 import CssWorker from "monaco-editor/language/css/css.worker?worker";
@@ -20,6 +21,10 @@ import { configureTypescript, registerTypescriptFallback } from "./lib/lsp/monac
     return new EditorWorker();
   },
 };
+
+// Monaco takes the // of `;// note` for one long operator, so the note is not coloured as a comment. An operator
+// ends where a comment begins. These are the rules that Monaco itself loads with the first Rust file.
+rustRules.symbols = /(?:(?!\/[/*])[#!%&*+\-./:;<=>@^|_?])+/;
 
 // A language server answers for TypeScript and JavaScript; Monaco's own support speaks only where there is none.
 configureTypescript(monaco.typescript);

@@ -2,7 +2,9 @@
 
 **Roadmap track:** Phase 3.x editor reliability.
 **Status:** Seen by ShinkuKira21 on the Arch host and in the Fedora VM.
-The cause was found in Monaco's Rust rules. Nothing has been fixed.
+The cause was found in Monaco's Rust rules. **Later, 25 December 2026:**
+fixed, together with `/*` and other operators. See
+[the fix](../25-12-2026/small-messages-and-comment-colour.md).
 **Finding:** Fedora human retest, H0.2 (Rust file), 29 November 2026.
 **Baseline:** `18af390` (master). Also seen in the `a7839d6` Fedora package.
 
