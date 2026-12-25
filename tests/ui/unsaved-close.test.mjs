@@ -77,8 +77,10 @@ test("closing a window asks about its unsaved files", { timeout: 180_000, skip }
   const only = await begin("Only");
   await ed.open("one.txt");
   await rm(join(only.root, "one.txt"));
-  await app.waitFor("the tab marked as deleted", async () => ({ done: await wd.execute(`return !!document.querySelector("[role=tab] [title='Deleted on disk']");`) }), 15_000);
-  await wd.execute(`window.dispatchEvent(new CustomEvent("craidd:exit-scope", { detail: "window" }));`);
+  // Asked at the very moment the tab turns red, before the other parts of Craidd have heard.
+  await app.waitFor("the tab marked as deleted", async () => ({ done: await wd.execute(`
+    if (!document.querySelector("[role=tab] [title='Deleted on disk']")) return false;
+    window.dispatchEvent(new CustomEvent("craidd:exit-scope", { detail: "window" })); return true;`) }), 15_000, 20);
   await app.waitFor("File, Exit asks", async () => { const value = await wd.execute(`return document.querySelector("[role=dialog]")?.innerText ?? "";`); return { done: /1 file is not saved[\s\S]*one\.txt \(deleted on disk\)/.test(value), value }; }, 10_000);
   await app.screenshot("exit-question");
   await wd.execute(`[...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent === "Manual Intervention").click();`);
@@ -150,8 +152,38 @@ test("the desktop's log-out dialog hears of unsaved files", { timeout: 90_000 },
   assert.deepEqual(calls, ["ready"], "nothing to say while everything is saved");
   await ed.type("new ");
   await until("it did not object", () => calls.length === 2);
-  assert.match(calls[1], /^Inhibit\|.*\|Some files are not saved\|1$/);
+  assert.equal(calls[1], "Inhibit|craidd-studio|0|Some files are not saved|1");
   await app.wd.keys(["\uE009", "s"]);
   await until("it still objects", () => calls.length === 3);
   assert.equal(calls[2], "Uninhibit|7");
+});
+
+test("closing another window from the window list asks about its unsaved files", { timeout: 90_000 }, async (t) => {
+  const app = await launch("unsaved-list-close");
+  t.after(() => app.close());
+  const { wd } = app;
+  const ed = editorOf(app);
+  const root = await mkdtemp(join(tmpdir(), "cui-list-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "one.txt"), "saved\n");
+  await writeFile(join(root, "Two.cln"), `[solution]\nname = "Two"\nversion = "1.0"\nprojects = ["Lab.craidd"]\n`);
+  await writeFile(join(root, "Lab.craidd"), `[project]\nname = "Lab"\nlanguage = "cpp"\nroot = "."\n`);
+  const main = await wd.execute("return window.__TAURI_INTERNALS__.metadata.currentWindow.label;");
+  const edited = await openSolution(app, join(root, "Two.cln"), "Two");
+  await ed.open("one.txt");
+  await ed.goTo("1:1");
+  await ed.type("new ");
+  await switchToLabel(app, main);
+  const other = await openSolution(app, join(root, "Two.cln"), "Two");
+  await wd.execute(`document.querySelector("button[title*='linked IDE windows']").click();`);
+  await app.waitFor("the other window listed as unsaved", async () => ({ done: await wd.execute(`return document.body.innerText.includes("1 unsaved");`) }), 10_000);
+  await wd.execute(`[...document.querySelectorAll("button[title^='Close ']")].find((b) => b.textContent.trim() === "Close" && b.closest("div").innerText.includes("1 unsaved")).click();`);
+  const click = (label) => app.waitFor(`${label} pressed`, async () => ({ done: await wd.execute(`const b = [...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent === arguments[0]); b?.click(); return !!b;`, [label]) }), 10_000);
+  await app.waitFor("the question", async () => { const value = await wd.execute(`return document.querySelector("[role=dialog]")?.innerText ?? "";`); return { done: /1 file is not saved[\s\S]*one\.txt/.test(value), value }; }, 10_000);
+  await app.screenshot("list-question");
+  await click("Save All");
+  await click("Close");
+  await app.waitFor("the other window closed", async () => ({ done: !(await app.invoke("get_application_windows")).some((item) => item.windowLabel === edited) }), 10_000);
+  assert.ok((await app.invoke("get_application_windows")).some((item) => item.windowLabel === other), "the window with the list stays");
+  assert.equal(await readFile(join(root, "one.txt"), "utf8"), "new saved\n");
 });

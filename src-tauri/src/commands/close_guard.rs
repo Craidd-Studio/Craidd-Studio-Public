@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+use glib::prelude::ToVariant;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 /// After this long without an answer the page is taken for dead, and closing again closes the window.
@@ -29,9 +30,8 @@ impl CloseGuards {
         if let Some(guard) = guards.get_mut(label) { change(guard); }
     }
 
-    fn unsaved(&self) -> Option<String> {
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).iter()
-            .find_map(|(label, guard)| guard.unsaved.then(|| label.clone()))
+    fn unsaved(&self) -> bool {
+        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).values().any(|guard| guard.unsaved)
     }
 }
 
@@ -40,26 +40,41 @@ pub fn forget(app: &AppHandle, label: &str) {
     hold_logout(app);
 }
 
-/// What GTK gave for the running objection to logging out.
-#[derive(Default)]
-pub struct LogoutHold(Mutex<Option<u32>>);
+/// The desktops that ask before logging out, as bus name, path and interface: GNOME and Cinnamon, then Xfce.
+const SESSION_MANAGERS: [[&str; 3]; 2] = [
+    ["org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager"],
+    ["org.xfce.SessionManager", "/org/xfce/SessionManager", "org.xfce.Session.Manager"],
+];
 
-/// Objects to logging out while a window has unsaved files. GNOME, Cinnamon and Xfce then show the reason
-/// and let the user log out anyway. Without such a session manager this does nothing.
+/// The running objection to logging out: who has it, and its number there.
+#[derive(Default)]
+pub struct LogoutHold(Mutex<Option<([&'static str; 3], u32)>>);
+
+/// Objects to logging out while a window has unsaved files. The desktop then shows the reason and lets the
+/// user log out anyway. Elsewhere this does nothing. GTK could ask too, but would not say which app it is.
 fn hold_logout(app: &AppHandle) {
     let app = app.clone();
     let _ = app.clone().run_on_main_thread(move || {
-        use gtk::prelude::{Cast, GtkApplicationExt};
         let hold = app.state::<LogoutHold>();
         let mut held = hold.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let unsaved = app.state::<CloseGuards>().unsaved();
-        if unsaved.is_some() == held.is_some() { return; }
-        let Some(gtk_app) = gtk::gio::Application::default().and_then(|app| app.downcast::<gtk::Application>().ok()) else { return };
-        if let Some(cookie) = held.take() { return gtk_app.uninhibit(cookie); }
-        let window = unsaved.and_then(|label| app.get_webview_window(&label)).and_then(|window| window.gtk_window().ok());
-        let cookie = gtk_app.inhibit(window.as_ref(), gtk::ApplicationInhibitFlags::LOGOUT, Some("Some files are not saved"));
-        *held = (cookie != 0).then_some(cookie);
+        if unsaved == held.is_some() { return; }
+        *held = match *held {
+            Some((manager, cookie)) => { let _ = ask(manager, "Uninhibit", (cookie,).to_variant()); None }
+            None => SESSION_MANAGERS.into_iter().find_map(|manager| {
+                // The name of the installed .desktop file, no window, and 1 for logging out.
+                let answer = ask(manager, "Inhibit", ("craidd-studio", 0u32, "Some files are not saved", 1u32).to_variant())?;
+                Some((manager, answer.child_value(0).get::<u32>()?))
+            }),
+        };
     });
+}
+
+fn ask([name, path, interface]: [&str; 3], method: &str, arguments: glib::Variant) -> Option<glib::Variant> {
+    use gtk::gio;
+    gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).ok()?
+        .call_sync(Some(name), path, interface, method, Some(&arguments), None, gio::DBusCallFlags::NO_AUTO_START, 2_000, gio::Cancellable::NONE)
+        .ok()
 }
 
 /// The page's files changed from all saved to not all saved, or back.
@@ -107,8 +122,8 @@ mod tests {
 
         guards.change("w", |guard| guard.approved = true);
         assert!(guards.may_close("w", start));
-        assert_eq!(guards.unsaved(), None);
+        assert!(!guards.unsaved());
         guards.change("w", |guard| guard.unsaved = true);
-        assert_eq!(guards.unsaved().as_deref(), Some("w"));
+        assert!(guards.unsaved());
     }
 }
