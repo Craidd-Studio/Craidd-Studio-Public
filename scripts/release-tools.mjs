@@ -1,14 +1,10 @@
-// The tool versions a release is built with, read from the files that pin them.
+// The tool versions a release is built with. Only the release reads them
+// (release-tools.json), so contributors' own tools are not switched.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export function pinnedTools(root) {
-  const read = (file) => readFileSync(join(root, file), "utf8");
-  return {
-    rustc: read("rust-toolchain.toml").match(/^channel = "([^"]+)"/m)[1],
-    node: read(".nvmrc").trim(),
-    npm: JSON.parse(read("package.json")).engines.npm,
-  };
+  return JSON.parse(readFileSync(join(root, "scripts/release-tools.json"), "utf8"));
 }
 
 export function toolMismatches(pinned, actual) {

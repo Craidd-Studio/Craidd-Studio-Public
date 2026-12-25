@@ -3,19 +3,20 @@
 **Roadmap track:** Wider Linux IDE release gate.
 
 The release `.deb` and `.rpm` are built in a clean Linux Mint 22.3 VM
-([shipping policy](policy-shipping.md), section 6). These steps have not yet
-been run in that VM.
+([shipping policy](policy-shipping.md), section 6). The setup steps have been
+run in that VM; the build has not yet.
 
 ## Tools
 
 | Tool | Version | Pinned in |
 | --- | --- | --- |
-| Rust | 1.100.1 | [`rust-toolchain.toml`](../../rust-toolchain.toml) |
-| Node.js | 24.21.0 | [`.nvmrc`](../../.nvmrc), `engines` |
-| npm | 11.19.0, the one that comes with that Node.js | `engines`, `packageManager` |
+| Rust | 1.100.1 | [`scripts/release-tools.json`](../../scripts/release-tools.json) |
+| Node.js | 24.21.0 | the same file, and `.nvmrc` for those who use nvm |
+| npm | 11.19.0, the one that comes with that Node.js | the same file |
 | Tauri CLI and npm packages | As locked | `package-lock.json` |
 | Rust crates | As locked | `src-tauri/Cargo.lock` |
 
+The pins apply to releases only; they do not change what contributors use.
 System packages are not pinned. Record them by taking a VM snapshot after
 these steps.
 
@@ -38,7 +39,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --defaul
 ```
 
 ```bash
-. "$HOME/.cargo/env" && rustup toolchain install 1.100.1 --profile minimal
+. "$HOME/.cargo/env" && rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
 ```
 
 Node.js, from nodejs.org with its checksum:

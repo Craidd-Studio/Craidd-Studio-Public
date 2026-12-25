@@ -284,8 +284,9 @@ no host or user name, and no real build folder.
 ### Build environment
 
 The operator chose a clean Linux Mint 22.3 VM on 25 December 2026.
-[Building the release packages](build-release.md) gives the steps. Rust, Node
-and npm are pinned (`rust-toolchain.toml`, `.nvmrc`, `engines`), and the
+[Building the release packages](build-release.md) gives the steps. The release's
+Rust, Node and npm versions are pinned in
+[`scripts/release-tools.json`](../../scripts/release-tools.json), and the
 assembly script refuses other versions when given a tag. The record states the
 versions used.
 

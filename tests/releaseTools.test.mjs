@@ -7,15 +7,14 @@ import { pinnedTools, toolMismatches } from "../scripts/release-tools.mjs";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
-test("every place that names a tool version agrees", () => {
+test("the pins are exact and the build steps use them", () => {
   const pinned = pinnedTools(root);
+  assert.deepEqual(Object.keys(pinned), ["rustc", "node", "npm"]);
   for (const version of Object.values(pinned)) assert.match(version, /^\d+\.\d+\.\d+$/);
-  const { engines, packageManager } = JSON.parse(read("package.json"));
-  assert.equal(engines.node, pinned.node);
-  assert.equal(packageManager, `npm@${pinned.npm}`);
-  assert.deepEqual(JSON.parse(read("package-lock.json")).packages[""].engines, engines);
+  assert.equal(read(".nvmrc").trim(), pinned.node);
   const steps = read("docs/releases/build-release.md");
   for (const version of Object.values(pinned)) assert.ok(steps.includes(version), version);
+  assert.ok(steps.includes(`rustup default ${pinned.rustc}`));
 });
 
 test("other tool versions are named", () => {
