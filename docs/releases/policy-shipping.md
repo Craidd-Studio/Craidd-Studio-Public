@@ -215,24 +215,22 @@ never released.
 
 ### Reproducibility
 
-**Release packages are not reproducible.** Tested on 23 December 2026 at
-`48c56fc` on the Arch development host (rustc and Cargo 1.100.1, Node
-24.21.0, npm 11.19.0, Tauri CLI 2.11.4), with 8 Cargo jobs and the two
-commands above (`npm ci` once; `target/` and `dist/` removed before each
-build).
+**Release packages are not reproducible. The program in them was, in the one
+comparison made.** On 25 December 2026 the assembly script was run from two
+clean local clones in different folders, one with spaces in its path, on the
+Arch development host (same tools as each other, 6 Cargo jobs).
 
 | Compared | Result |
 | --- | --- |
-| Program (`craidd-studio`), two clean builds, same folder | Identical: SHA-256 `2e5a49d5…e2cf5`, 18,928,872 bytes |
-| Files inside the two `.deb` and the two `.rpm` packages | Identical (`diff -r` after extraction) |
-| The `.deb` and `.rpm` files themselves | **Different** SHA-256 each time. The listed file times are the build times |
-| Two more bundlings with `SOURCE_DATE_EPOCH` fixed (`npm run tauri bundle`) | **Still different** |
+| Program (`craidd-studio` as packaged) | Identical: SHA-256 `38bde270…7560`, 19,638,064 bytes |
+| Every file inside the two `.deb` and the two `.rpm` packages, control data and the `.rpm` payload | Identical |
+| The `.deb` files | **Different.** The archive and file times inside are the build times |
+| The `.rpm` files | **Different** in three header fields: build time, file times and the header's SHA-256 |
 
-This shows only that one machine, one folder and one toolchain gave the same
-program twice. A build in another folder, on another machine or with other
-tool versions has not been compared. Release notes must not call the builds
-reproducible. The hashes identify the files that were tested and published,
-which cannot be recreated by rebuilding.
+A build on another machine, as another user, or with other tool versions has
+not been compared. Release notes must not call the builds reproducible. The
+hashes identify the files that were tested and published, which cannot be
+recreated by rebuilding.
 
 ### Assembling the release files
 
@@ -247,19 +245,25 @@ It refuses a tree with any change or untracked file, version files that differ
 from each other or from a tag, and a tag that is on another commit. It runs
 `npm ci` and a `--locked` build into a new, empty target folder, and writes to
 `release-out/X.Y.Z/` the renamed packages, `SHA256SUMS` and the provenance
-record. It only reads from git: it does not push, tag or upload. `--offline`
+record. It maps the home, Cargo, rustup and checkout folders to neutral names
+(`--remap-path-prefix`, keeping any flags the caller set) and writes nothing if
+one of those paths is left in the program or in either package
+([`scripts/release-paths.mjs`](../../scripts/release-paths.mjs)). A build made
+any other way, including plain `tauri build`, still contains the builder's home
+folder. It only reads from git: it does not push, tag or upload. `--offline`
 builds from the npm and cargo caches. The formats are one list, `FORMATS`, at
 the top of the script; `.deb` and `.rpm` are this draft's recommendation, not
 yet confirmed by the operator.
 
-It was run on 25 December 2026 from a clean local clone at `fd70fc7` on the
-Arch development host, without a tag. Those files are test builds. They were
+It was run on 25 December 2026 from clean local clones on the Arch
+development host, without a tag. With the mapping turned off in a throwaway
+clone, the check refused both packages. Those files are test builds. They were
 not installed.
 
 The provenance record holds the commit, tag, clean-tree check, distribution
 and kernel, tool versions, lock file hashes, highest glibc symbol, the number
 of open notice items, the commands, and each asset's size and SHA-256. It has
-no host or user name.
+no host or user name, and no real build folder.
 
 ### Required before the first release
 
