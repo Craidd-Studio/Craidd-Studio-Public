@@ -1,3 +1,4 @@
+import { mayLeaveOpenFiles } from "../../../lib/leaveOpenFiles";
 import { useState } from "react";
 import { useSolution } from "../../../store/solutionStore";
 import NewProjectDialog from "../../dialogs/NewProjectDialog";
@@ -59,7 +60,7 @@ export default function SolutionBanner() {
           {bannerMessage ? ` — ${bannerMessage}` : ""}.
         </div>
         <button
-          onClick={() => openSolution(bannerAncestor.clnPath)}
+          onClick={async () => { if (await mayLeaveOpenFiles()) await openSolution(bannerAncestor.clnPath); }}
           className="text-blue-400 hover:text-blue-300 mt-0.5"
         >
           Open parent solution

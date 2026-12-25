@@ -5,6 +5,7 @@ import { listenToBuildEvents, selectConfiguration, useBuild } from "./store/buil
 import { useDebug } from "./store/debugStore";
 import { setWindowInstanceId } from "./store/linkedWindowsStore";
 import { startupComplete } from "./lib/lsp/bridge";
+import CloseGuard from "./components/layout/CloseGuard";
 
 const AppShell = lazy(() => import("./components/layout/AppShell"));
 const GetStarted = lazy(() => import("./components/startup/GetStarted"));
@@ -128,7 +129,7 @@ export default function App() {
   }, [mode]);
 
   if (mode === "loading") return <div className="h-screen bg-zinc-950 flex items-center justify-center text-sm text-zinc-500">Opening Craidd Studio…</div>;
-  if (mode === "workspace") return <Suspense fallback={<div className="h-screen bg-zinc-950" />}><AppShell startProjectDialog={startProjectDialog} onCloseStartProjectDialog={() => setStartProjectDialog(false)} /></Suspense>;
+  if (mode === "workspace") return <Suspense fallback={<div className="h-screen bg-zinc-950" />}><AppShell startProjectDialog={startProjectDialog} onCloseStartProjectDialog={() => setStartProjectDialog(false)} /><CloseGuard /></Suspense>;
   return <Suspense fallback={<div className="h-screen bg-zinc-950" />}><GetStarted startup={startup} initialError={error} onOpen={async (entry) => {
     await openEntry(entry);
     setMode("workspace");

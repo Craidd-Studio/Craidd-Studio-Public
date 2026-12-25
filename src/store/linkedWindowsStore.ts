@@ -331,7 +331,7 @@ export async function listenToLinkedWindows(): Promise<() => void> {
   return () => { unlistenState(); unlistenCommand(); unlistenReveal(); unlistenTarget(); unlistenPrepare(); };
 }
 
-async function prepareOwnWindow(decision: "save" | "discard"): Promise<void> {
+export async function prepareOwnWindow(decision: "save" | "discard"): Promise<void> {
   const dirty = useSolution.getState().tabs.filter(isFileTab).filter((tab) => tab.dirty);
   for (const tab of dirty) {
     if (decision === "discard") {
