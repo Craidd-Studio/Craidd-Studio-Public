@@ -425,6 +425,41 @@ test("without a usable Node, Rust is still debugged and the reason is shown", op
   await gone(ide);
 });
 
+/** The frontend server: every process of `npm run dev` under this IDE, and whether its port answers. */
+const DEV_PORT = ROOT && Number(new URL(JSON.parse(readFileSync(join(ROOT, "src-tauri/tauri.conf.json"), "utf8")).build.devUrl).port);
+const frontend = (ide) => ownProcesses(ide.app, /npm run dev|vite/);
+const alive = (pid) => { try { return !/^State:\s+Z/m.test(readFileSync(`/proc/${pid}/status`, "utf8")); } catch { return false; } };
+const pressRun = async (ide) => ide.app.wd.click(await ide.app.wd.find("//button[starts-with(@title,'Run') or starts-with(@aria-label,'Run')]"));
+
+for (const [what, run, helpers] of [["the app is being debugged"], ["its supervisor is killed with it", false, true], ["its supervisor is killed with it, in Run Dev", true, true], ["the window is paused"], ["the server is starting"], ["Run Dev is running", true]]) {
+  test(`Craidd killed outright takes the frontend server and its port along: ${what}`, options, async (t) => {
+    assert.equal(await connects("127.0.0.1", DEV_PORT), false, "nothing else uses the port");
+    const { cln } = run ? await lab(t, "npm run tauri dev", "run", "npm") : await lab(t);
+    const ide = await start(t, "killed");
+    await openSolution(ide.app, cln, "lab");
+    if (what === "the window is paused") await ide.breakpoint("src/main.tsx", 11);
+    else await ide.ed.open("src", "main.tsx");
+    if (run) await pressRun(ide); else await ide.key(F5);
+    if (what === "the server is starting") await ide.app.waitFor("npm", async () => ({ done: (await frontend(ide)).length > 0 }), 90_000, 10);
+    else if (what === "the window is paused") await ide.at("main.tsx:11", 90_000);
+    else await ide.app.waitFor("the app runs", async () => ({ done: (await ide.programs()).length > 0 }), 90_000, 100);
+    if (what !== "the server is starting") await sleep(1500);
+    const processes = [...await frontend(ide), ...(await ide.programs()).map(({ pid }) => pid)];
+    assert.ok(processes.length > 0);
+    t.after(() => { for (const pid of processes) if (alive(pid)) process.kill(pid, "SIGKILL"); }); // All started by this test.
+    const { pid } = await ide.app.hostIdentity();
+    const supervisor = await ownProcesses(ide.app, /--craidd-process-supervisor/);
+    assert.equal(supervisor.length, 1);
+    ide.app.crashed = true;
+    // The Craidd this test started; with its helper, as `pkill -KILL craidd-studio` does.
+    for (const victim of [...helpers ? supervisor : [], pid]) process.kill(victim, "SIGKILL");
+    await ide.app.waitFor("server, app and port are gone", async () => {
+      const value = { alive: processes.filter(alive), port: await connects("127.0.0.1", DEV_PORT) };
+      return { done: !value.alive.length && !value.port, value };
+    }, 5_000, 50);
+  });
+}
+
 test("a normal Run opens nothing", options, async (t) => {
   const { cln } = await lab(t, "npm run tauri dev", "run", "npm");
   const ide = await start(t, "run");
