@@ -193,8 +193,10 @@ Known limits:
   running Tauri app can still stop on it.
 - Once, on `6c277c6`, a window stayed paused after Continue. It did not return
   in later runs and is not explained.
-- If Craidd is killed outright, the project's development server keeps running
-  (`45fcd8f5`).
+- The project's development server stayed if Craidd and its helper process were
+  both killed. Fixed in `a668ae8` (`45fcd8f5`).
+- Once, on a busy computer, the first debug session ended because LLDB had not
+  answered within 15 seconds. The same test then passed six times (`2f2c9152`).
 - Only this Arch host was tested, not the other distributions' WebKitGTK.
 - Debugging TypeScript in a browser is not included.
 
@@ -267,7 +269,7 @@ Updated 24 December. Blockers are the four in the [verdict](#verdict).
 | `5720d736` | Blocker, last | Freeze the candidate, build once, rerun every gate |
 | `9f917374` | High | Retest in the VMs what the host could not settle |
 | `e3b32cd0` | High, decision | Whether to ask before a project's own build scripts run on opening |
-| `45fcd8f5` | Medium | A Tauri project's development server keeps running if Craidd is killed |
+| `2f2c9152` | Medium | A slow first start of LLDB ends the debug session after 15 seconds |
 | `124c4c36`, `697ce4d7` | High | Release assets and checksums; pinned tools and a clean build machine. The version tool (`5f78f234`) is done |
 | `14ddabbd` | High | Choose and probe the C# language server |
 | `4f797fc4` | High if Unity is advertised | Unity event loss, replay and profiler layout |
