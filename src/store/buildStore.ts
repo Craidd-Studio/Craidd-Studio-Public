@@ -113,6 +113,20 @@ export function resolveSpec(...args:Parameters<typeof resolveSpecBase>):RunSpec|
  const spec=resolveSpecBase(...args);
  return spec&&args[0].kind==="run"&&args[0].embeddedMonoJitMap?{...spec,embeddedMonoJitMap:true}:spec;
 }
+function effectiveProfile(config: ConfigEntry, selectedName: string | null) {
+  const profiles = config.profiles ?? [];
+  return profiles.find((profile) => profile.name === selectedName)
+    ?? profiles.find((profile) => profile.name === config.defaultProfile)
+    ?? profiles[0];
+}
+
+/** Each configuration has its own profiles, and the toolbar shows those of the selected one, which may not be the one that starts. */
+function unusedProfileNote(shown: ConfigEntry | undefined, started: ConfigEntry, selectedName: string | null): string {
+  const profile = shown && shown.name !== started.name ? effectiveProfile(shown, selectedName) : undefined;
+  if (!shown || !profile || (profile.args.length === 0 && Object.keys(profile.env).length === 0)
+    || started.profiles?.some((candidate) => candidate.name === profile.name)) return "";
+  return `Note: "${profile.name}" is a profile of "${shown.name}", so its arguments and variables are not used here. To debug with them, add the profile to "${started.name}" too.\n`;
+}
 function resolveSpecBase(
   config: ConfigEntry,
   solutionRoot: string,
@@ -138,10 +152,7 @@ function resolveSpecBase(
   }
 
   // Profile env (from the selected profile, if any).
-  const profiles = config.profiles ?? [];
-  const chosen = profiles.find((p) => p.name === selectedProfileName)
-    ?? profiles.find((p) => p.name === config.defaultProfile)
-    ?? profiles[0];
+  const chosen = effectiveProfile(config, selectedProfileName);
   const env: Record<string, string> = { ...(chosen?.env ?? {}) };
   const profileArgs = chosen?.args ?? [];
   const order = config.order && solutionPath ? { solutionPath, configuration: config.name,
@@ -428,6 +439,7 @@ export const useBuild = create<BuildState>((set, get) => ({
         spec.env,
         spec.order,
         spec.program,
+        unusedProfileNote(all.find((config) => config.name === state.selectedConfigName), chosen, state.selectedProfileName),
       );
       return;
     }

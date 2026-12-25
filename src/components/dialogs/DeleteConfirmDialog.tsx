@@ -66,19 +66,7 @@ export default function DeleteConfirmDialog({
             </div>
           )}
 
-          <div className="text-zinc-500 border-t border-zinc-800 pt-3 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span>Git status</span>
-              <span className="text-zinc-400 italic">
-                not yet available — Git integration lands in Phase 2.2b
-              </span>
-            </div>
-            <div className="text-[11px] text-zinc-600 leading-4">
-              When Git is detected, files that are committed will delete with
-              no confirmation at all. This dialog is a temporary safeguard
-              until that lands. See <span className="font-mono">docs/philosophy-delete.md</span>.
-            </div>
-          </div>
+          {!isFolder && <div>It will be deleted from disk permanently.</div>}
 
           {error && (
             <div className="text-red-400 text-[11px] bg-red-950/40 border border-red-900/60 rounded px-2 py-1.5">

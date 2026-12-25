@@ -78,7 +78,7 @@ interface DebugState {
   threadLanguage: string | null;
   exclusiveStepTarget: ExclusiveStepTarget | null;
   exclusiveStepOutcome: string | null;
-  start: (method: "cargo" | "dotnet" | "cmake" | "node", cwd: string, profile: string, commandArgs?: string[], env?: Record<string, string>, order?: OrderRequest, program?: string) => Promise<void>;
+  start: (method: "cargo" | "dotnet" | "cmake" | "node", cwd: string, profile: string, commandArgs?: string[], env?: Record<string, string>, order?: OrderRequest, program?: string, note?: string) => Promise<void>;
   control: (action: "continue" | "pause" | "stepOver" | "stepInto" | "stepOut" | "stop") => Promise<void>;
   /** Pause one window of a Tauri app, leaving Rust running. */
   pauseWindow: (threadId: number) => Promise<void>;
@@ -116,11 +116,11 @@ export const useDebug = create<DebugState>((set, get) => ({
   nativeStepTarget: null, nativeStepOutcome: null, nativeReleaseFailed: false, nativeCanRetryRelease: false,
   selectedThreadId: null, selectionEpoch: 0, inspectionError: null,
   exclusiveNextSessionKey: null, exclusiveMethod: null, threadLanguage: null, exclusiveStepTarget: null, exclusiveStepOutcome: null,
-  start: async (method, cwd, profile, commandArgs = [], env = {}, order, program) => {
+  start: async (method, cwd, profile, commandArgs = [], env = {}, order, program, note = "") => {
     if (["building", "starting", "running", "paused"].includes(get().status)) return;
     const language = method === "cargo" ? "Rust" : method === "dotnet" ? "C#" : "C++";
     const opening = method === "node" ? `$ ${program ?? "node"} ${commandArgs.join(" ")}\n` : `Building a debuggable ${language} executable…\n`;
-    set({ target: null, attached: false, modules: [], status: "building", output: opening, frames: [], variables: [], file: null, line: null,
+    set({ target: null, attached: false, modules: [], status: "building", output: note + opening, frames: [], variables: [], file: null, line: null,
       threads: [], completedThreads: [], threadsStale: false, allThreadsStopped: false, threadSessionKey: null,
       nativeSingleStepSessionKey: null, nativeStepTarget: null, nativeStepOutcome: null, nativeReleaseFailed: false, nativeCanRetryRelease: false,
       selectedThreadId: null, selectionEpoch: 0, inspectionError: null,

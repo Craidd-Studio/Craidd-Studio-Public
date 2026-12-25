@@ -75,7 +75,27 @@ for (const { template, needs, run, debug } of PROJECTS) {
       await ide.at(`${debug[0].split("/").at(-1)}:${debug[1]}`, 120_000);
       await app.screenshot("debugged");
     }
+    if (template === "rust-console") {
+      // `cargo run` hands a bare argument to the program, so Debug has to as well.
+      await create("Arguments", (text) => {
+        const changed = text.split(/^(?=\[\[config\]\])/m).map((block) => /^kind = "debug"/m.test(block) ? block.replace("args = []", 'args = ["two words"]') : block).join("");
+        assert.notEqual(changed, text, "the Debug configuration's profile takes an argument");
+        return changed;
+      });
+      await ide.breakpoint(...debug);
+      await press("Debug");
+      await ide.at("main.rs:2", 60_000);
+    }
     if (template === "cpp-console") {
+      // The toolbar shows the Run configuration's profile, which the Debug configuration does not have.
+      const profile = `[[config.profile]]\nname = "Profile 1"\nargs = ["one"]\n\n`;
+      await create("Unshared", (text) => text.replace(/^default_config = .*$/m, 'default_config = "Run"').split(/^(?=\[\[)/m).map((block) => {
+        if (/^kind = "run"/m.test(block)) return `${block.trimEnd().replace(/^name = .*$/m, 'name = "Run"')}\n\n${profile}`;
+        return block.replace(/^run = .*$/m, 'run = "Run"');
+      }).join(""));
+      await press("Debug");
+      assert.match(await ide.said(/profile of "Run"/, 20_000), /Note: "Profile 1" is a profile of "Run", so its arguments and variables are not used here/);
+      await app.screenshot("unshared-profile");
       // What "+ Add profile" makes, once selected. The name is no build type, and breakpoints need a debug build.
       let added = 0;
       await create("Profiled", (text) => text.split(/^(?=\[\[)/m).map((block) => {

@@ -630,18 +630,23 @@ fn start_limits(language: &str, connected: bool) -> (Option<Duration>, Duration)
     (Some(Duration::from_secs(slow)), Duration::from_secs(longest))
 }
 
+/// Cargo options whose value can be the next argument.
+const CARGO_VALUE_OPTIONS: &[&str] = &["--message-format", "--color", "--config", "-Z", "-p", "--package", "--bin", "--example",
+    "-F", "--features", "-j", "--jobs", "--profile", "--target", "--target-dir", "-m", "--manifest-path"];
+
+/// Splits as `cargo run` does: the program's arguments start after `--` or at the first bare one.
 fn split_cargo_debug_args(mut command_args: Vec<String>) -> (Vec<String>, Vec<String>) {
-    let program_args = match command_args.iter().position(|arg| arg == "--") {
-        Some(index) => {
-            let program_args = command_args.split_off(index + 1);
-            command_args.pop();
-            program_args
-        }
-        None => vec![],
-    };
     if command_args.first().is_some_and(|arg| matches!(arg.as_str(), "build" | "run" | "check")) {
         command_args.remove(0);
     }
+    let mut end = 0;
+    while let Some(arg) = command_args.get(end).filter(|arg| arg.starts_with('-') && *arg != "--") {
+        let value = CARGO_VALUE_OPTIONS.contains(&arg.as_str())
+            && command_args.get(end + 1).is_some_and(|next| !next.starts_with('-'));
+        end += if value { 2 } else { 1 };
+    }
+    let mut program_args = command_args.split_off(end);
+    if program_args.first().is_some_and(|arg| arg == "--") { program_args.remove(0); }
     let mut cargo_args = Vec::with_capacity(command_args.len());
     let mut skip_value = false;
     for arg in command_args {
@@ -3211,6 +3216,16 @@ mod tests {
         ]);
         assert_eq!(cargo, vec!["--release", "--bin", "server"]);
         assert_eq!(program, vec!["--port", "3000"]);
+    }
+
+    #[test]
+    fn a_bare_cargo_argument_is_the_programs_as_in_cargo_run() {
+        let split = |args: &[&str]| split_cargo_debug_args(args.iter().map(ToString::to_string).collect());
+        let strings = |args: &[&str]| args.iter().map(ToString::to_string).collect::<Vec<_>>();
+        assert_eq!(split(&["run", "two words"]), (vec![], strings(&["two words"])));
+        assert_eq!(split(&["run", "--release", "-p", "app", "--bin=server", "-j8", "in.txt", "--release", "-p", "1"]),
+            (strings(&["--release", "-p", "app", "--bin=server", "-j8"]), strings(&["in.txt", "--release", "-p", "1"])));
+        assert_eq!(split(&["build", "--bin", "--", "--bin"]), (strings(&["--bin"]), strings(&["--bin"])));
     }
 
     #[test]

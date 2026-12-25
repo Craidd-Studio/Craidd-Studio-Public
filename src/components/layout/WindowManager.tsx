@@ -569,7 +569,7 @@ export default function WindowManager() {
           </h2>
           <p className="text-zinc-400">
             {flow!.targets.find((w) => w.windowLabel === flow!.current)?.dirtyCount ?? 0} file
-            {(flow!.targets.find((w) => w.windowLabel === flow!.current)?.dirtyCount ?? 0) === 1 ? "" : "s"} have unsaved changes.
+            {(flow!.targets.find((w) => w.windowLabel === flow!.current)?.dirtyCount ?? 0) === 1 ? " has" : "s have"} unsaved changes.
           </p>
           <div className="mt-2 max-h-40 overflow-auto text-xs text-zinc-500">
             {(flow!.targets.find((w) => w.windowLabel === flow!.current)?.tabs ?? [])

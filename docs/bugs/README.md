@@ -23,6 +23,8 @@
 
 - [Breakpoints never stopped in a CMake project with a profile, 25 December 2026](25-12-2026/cmake-profile-names.md): fixed.
 
+- [Debug refused a Rust argument and silently ignored a profile, 25 December 2026](25-12-2026/debug-arguments-and-profiles.md): fixed.
+
 - [Closing a window threw away unsaved files, 25 December 2026](25-12-2026/close-lost-edits.md): the title bar's X and Alt+F4 did not ask, fixed.
 
 - [LLDB 18 and 19 ignored the environment of a debugged program, 25 December 2026](25-12-2026/lldb-18-environment.md): Tauri window breakpoints and variables on Mint 22.3 and Debian 13, fixed.
