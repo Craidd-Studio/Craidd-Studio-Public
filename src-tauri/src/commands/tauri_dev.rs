@@ -14,12 +14,12 @@
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fs;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, PipeReader, PipeWriter, Read};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
@@ -27,6 +27,21 @@ use tauri::{AppHandle, Manager};
 use super::runner::RunSpec;
 
 const DEV_SERVER_WAIT: Duration = Duration::from_secs(30);
+
+/// Runs `$1` with a watcher beside it in its process group. The watcher's input ends when Craidd
+/// does, however that happens, and it then ends the group. The process supervisor does so too, but
+/// `killall -KILL craidd-studio` stops both. A normal stop is a TERM, which ends the watcher as well.
+const WATCHED: &str = "exec 3<&0 </dev/null
+(sh -c 'read -r line <&3; trap \"\" TERM; kill 0; sleep 1; kill -KILL 0' >/dev/null 2>&1 &)
+exec 3<&-
+exec sh -c \"$1\"";
+
+/// An input that ends with this process: only it holds the writing end, and nothing is written.
+fn until_craidd_ends() -> std::io::Result<Stdio> {
+    static PIPE: OnceLock<(PipeReader, PipeWriter)> = OnceLock::new();
+    if PIPE.get().is_none() { let _ = PIPE.set(std::io::pipe()?); }
+    Ok(PIPE.get().expect("just set").0.try_clone()?.into())
+}
 
 struct Server {
     pgid: i32,
@@ -147,8 +162,8 @@ fn start_server(cwd: &Path, command: &str, host: &str, port: u16, env: &BTreeMap
         return Ok(Server { pgid: 0, clients: 1, alive: Arc::new(AtomicBool::new(true)), env: env.clone() });
     }
     let mut process = Command::new("sh");
-    process.arg("-c").arg(command).current_dir(cwd).envs(env)
-        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    process.args(["-c", WATCHED, "sh", command]).current_dir(cwd).envs(env)
+        .stdin(until_craidd_ends().map_err(|error| format!("Could not start Tauri frontend: {error}"))?).stdout(Stdio::piped()).stderr(Stdio::piped());
     unsafe { process.pre_exec(|| {
         if libc::setsid() == -1 { return Err(std::io::Error::last_os_error()); }
         Ok(())
