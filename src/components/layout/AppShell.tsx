@@ -25,6 +25,7 @@ import SessionNotice from "./SessionNotice";
 import { usePreferences } from "../../store/preferencesStore";
 import { useLayout } from "../../store/layoutStore";
 import { useKeyboardShortcuts } from "../../hooks/useKeyboardShortcuts";
+import { watchOutsideEdits } from "../../lib/outsideEdits";
 import { useSolution } from "../../store/solutionStore";
 import { useBuild } from "../../store/buildStore";
 import { listenToLinkedWindows, publishLinkedWindow, useLinkedWindows } from "../../store/linkedWindowsStore";
@@ -261,6 +262,11 @@ export default function AppShell({ startProjectDialog = false, onCloseStartProje
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, []);
+  // An edit by another program shows while the window keeps focus, too.
+  useEffect(() => watchOutsideEdits(
+    () => useSolution.getState().refreshDiskStates({ settled: true }),
+    () => document.visibilityState === "visible",
+  ), []);
 
   const sidebarVisible = usePreferences((s) => s.sidebarVisible);
   const bottomPanelVisible = usePreferences((s) => s.bottomPanelVisible);

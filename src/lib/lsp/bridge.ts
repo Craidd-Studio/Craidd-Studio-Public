@@ -1098,6 +1098,7 @@ export async function startupComplete(): Promise<void> {
   window.addEventListener("craidd:file-saved", (event) => { void tracker.saved((event as CustomEvent<string>).detail); });
   window.addEventListener("focus", () => { for (const scheduler of schedulers.values()) scheduler.focused(); checkFiles(); });
   window.addEventListener("craidd:terminal-quiet", checkFiles);
+  window.addEventListener("craidd:outside-edit", checkFiles);
   // Decision 21: a manifest Craidd saved or reloaded from disk (its saved content changed).
   useSolution.subscribe((state, previous) => {
     for (const tab of state.tabs.filter(isFileTab)) {
