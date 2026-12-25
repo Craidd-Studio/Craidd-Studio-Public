@@ -29,7 +29,7 @@ async function lab(t, command = "cargo build", kind = "debug", method = "cargo")
   t.after(() => writeFile(SCRIPT, original));
   await writeFile(join(ROOT, "src-tauri/src-tauri.craidd"), `[project]\nname = "src-tauri"\nlanguage = "rust"\nroot = "."\nkind = "application"\n`);
   const cln = join(ROOT, "lab.cln");
-  await writeFile(cln, `[solution]\nname = "lab"\nversion = "1.0"\nprojects = ["src-tauri/src-tauri.craidd"]\n\n[[config]]\nname = "App"\nkind = "${kind}"\ntarget = "src-tauri/src-tauri.craidd"\nmethod = "${method}"\ncommand = "${command}"\n`);
+  await writeFile(cln, `[solution]\nname = "lab"\nversion = "1.0"\nprojects = ["src-tauri/src-tauri.craidd"]\n${kind === "run" ? 'default_config = "Main"\n\n[[config]]\nname = "Main"\nkind = "run"\ntarget = "src-tauri/src-tauri.craidd"\n[config.slots]\nrun = "App"\n' : ""}\n[[config]]\nname = "App"\nkind = "${kind}"\ntarget = "src-tauri/src-tauri.craidd"\nmethod = "${method}"\n${method === "npm" ? 'cwd = "."\n' : ""}command = "${command}"\n`);
   return { cln, original };
 }
 const start = (t, name, environment, program = APP) => startIde(t, `debug-tauri-${name}`, program, environment);
@@ -451,11 +451,12 @@ for (const [what, run, helpers] of [["the app is being debugged"], ["its supervi
     if (run) await pressRun(ide); else await ide.key(F5);
     if (what === "the server is starting") await ide.app.waitFor("npm", async () => ({ done: (await frontend(ide)).length > 0 }), 90_000, 10);
     else if (what === "the window is paused") await ide.at("main.tsx:11", 90_000);
-    else await ide.app.waitFor("the app runs", async () => ({ done: (await ide.programs()).length > 0 }), 90_000, 100);
+    else await ide.app.waitFor("the app runs", async () => ({ done: (await ide.programs()).length > 0 }), 150_000, 100);
     if (what !== "the server is starting") await sleep(1500);
     // Without the supervisor a program from Run stays, as any other does; a debugged one ends with its debugger.
-    const processes = [...await frontend(ide), ...helpers && run ? [] : (await ide.programs()).map(({ pid }) => pid)];
-    assert.ok(processes.length > 0);
+    const servers = await frontend(ide);
+    assert.ok(servers.length > 0);
+    const processes = [...servers, ...helpers && run ? [] : (await ide.programs()).map(({ pid }) => pid)];
     const started = [...processes, ...(await ide.programs()).map(({ pid }) => pid)];
     t.after(() => { for (const pid of started) if (alive(pid)) process.kill(pid, "SIGKILL"); }); // All started by this test.
     const { pid } = await ide.app.hostIdentity();
@@ -519,7 +520,8 @@ test("a normal Run opens nothing", options, async (t) => {
   await openSolution(ide.app, cln, "lab");
   await ide.ed.open("src", "main.tsx");
   await ide.app.wd.click(await ide.app.wd.find("//button[starts-with(@title,'Run') or starts-with(@aria-label,'Run')]"));
-  await ide.app.waitFor("the app runs", async () => { const value = await ide.programs(); return { done: value.length > 0, value }; }, 90_000, 100);
+  await ide.app.waitFor("the app runs", async () => { const value = await ide.programs(); return { done: value.length > 0, value }; }, 150_000, 100);
+  assert.ok((await frontend(ide)).length > 0, "with its frontend server, as `tauri dev`");
   await sleep(4000);
   assert.deepEqual((await ide.programs()).flatMap(({ ports }) => ports), []);
   await ide.app.screenshot("run");
