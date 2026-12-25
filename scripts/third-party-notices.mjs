@@ -7,8 +7,12 @@
 // those linked into the program for Linux x86_64; the npm packages are those
 // Vite puts into the frontend and its workers. Output goes to src-tauri/notices/.
 //
-// It fails on a licence it does not know, and on a component with no licence
-// text unless scripts/notices-open.json already lists it as an open item.
+// Where a component ships no licence text, the text downloaded from its own
+// project is read from scripts/licences/ (see record.json there).
+//
+// It fails on a licence it does not know, on a component with no licence text
+// unless scripts/notices-open.json already lists it as an open item, and on a
+// downloaded text that no longer matches what is built.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
@@ -17,6 +21,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDir = join(root, "src-tauri/notices");
 const manifest = join(root, "src-tauri/Cargo.toml");
+const licenceDir = join(root, "scripts/licences");
 const TARGET = "x86_64-unknown-linux-gnu";
 const LICENCE_FILE = /^(licen[cs]e|copying|copyright|notice|unlicense|third.?party.?notices)/i;
 
@@ -67,6 +72,60 @@ function licenceTexts(dir) {
     .filter((name) => LICENCE_FILE.test(name) && statSync(join(dir, name)).isFile())
     .sort()
     .map((name) => ({ name, text: readFileSync(join(dir, name), "utf8").replaceAll("\r\n", "\n").trim() }));
+}
+
+const readText = (path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n").trim();
+const recordedTexts = (record, files) =>
+  files.map((file) => ({ name: `${file.split("/").at(-1)}, from ${record.files[file]}`, text: readText(join(licenceDir, file)) }));
+
+// Fills in downloaded texts for components that ship none. A crate is recorded
+// by name and version. A copy inside monaco-editor carries no version of its
+// own, so its record holds only for the monaco-editor version it was made for.
+export function applyRecord(components, record, monacoVersion) {
+  const problems = [];
+  const used = new Set();
+  const filled = components.map((c) => {
+    const entry = record.components[label(c)];
+    if (!entry || c.texts.length > 0) return c;
+    used.add(label(c));
+    if (entry.version && record.monacoEditor !== monacoVersion) {
+      problems.push(`${label(c)}: licence recorded for monaco-editor ${record.monacoEditor}, not ${monacoVersion}`);
+    }
+    return {
+      ...c,
+      version: entry.version ?? c.version,
+      licence: c.licence ?? entry.licence,
+      source: entry.source ?? c.source,
+      texts: recordedTexts(record, entry.files),
+    };
+  });
+  for (const name of Object.keys(record.components)) {
+    if (!used.has(name)) problems.push(`licences/record.json lists ${name}, which needs no downloaded text`);
+  }
+  return { components: filled, problems };
+}
+
+// Icons and fonts that are neither a crate nor an npm package.
+function assets(record) {
+  const devicon = readText(join(root, "public/language-icons/README.md")).match(/commit `([0-9a-f]{40})`/)[1];
+  return [
+    {
+      kind: "icon font in monaco-editor, CC-BY-4.0, by Microsoft Corporation",
+      name: "Codicons (codicon.ttf)",
+      version: record.codicons.version,
+      licence: record.codicons.licence,
+      source: record.codicons.source,
+      texts: recordedTexts(record, record.codicons.files),
+    },
+    {
+      kind: "language and framework icons, unmodified; trademarks belong to their owners",
+      name: "Devicon",
+      version: devicon.slice(0, 8),
+      licence: "MIT",
+      source: `https://github.com/devicons/devicon/tree/${devicon}`,
+      texts: licenceTexts(join(root, "public/language-icons")),
+    },
+  ];
 }
 
 function rustCrates() {
@@ -196,11 +255,17 @@ export function render(components, open) {
     "covered by RUST-STANDARD-LIBRARY.html beside this file.",
     "",
     rule, "OPEN ITEMS", rule,
+    ...(open.length + missing.length ? [] : ["None."]),
     ...open.map((item) => `- ${item}`),
     ...missing.map((c) => `- No licence text found: ${label(c)} (${c.licence ?? "no licence declared"}), ${c.source}`),
     "",
     rule, "MPL-2.0 COMPONENTS, unmodified; their source is available at", rule,
     ...mpl.map((c) => `- ${label(c)}: ${c.source}`),
+    "",
+    rule, "CRAIDD STUDIO ARTWORK", rule,
+    "The application icon, app-craidd-icon.svg and CHeart.svg were made for",
+    "Craidd Studio in Photopea, with inspiration from AI. desktop-app.svg is a",
+    "plain window drawn for Craidd Studio.",
     "",
     rule, "COMPONENTS", rule,
     ...sorted.map((c) => `- ${label(c)} [${c.kind}] ${c.licence ?? "not declared"}`),
@@ -213,8 +278,10 @@ export function render(components, open) {
 
 async function main() {
   const known = JSON.parse(readFileSync(join(root, "scripts/notices-open.json"), "utf8"));
-  const components = [...rustCrates(), ...(await npmPackages())];
-  const problems = [];
+  const record = JSON.parse(readFileSync(join(licenceDir, "record.json"), "utf8"));
+  const monaco = JSON.parse(readFileSync(join(root, "node_modules/monaco-editor/package.json"), "utf8")).version;
+  const { components, problems } = applyRecord([...rustCrates(), ...(await npmPackages())], record, monaco);
+  if (record.monacoEditor !== monaco) problems.push(`licences/record.json is for monaco-editor ${record.monacoEditor}, not ${monaco}`);
   for (const c of components) {
     // A vendored copy with no declared licence is covered by the missing-text rule.
     if (c.licence !== undefined && !licenceAccepted(c.licence)) problems.push(`licence not accepted: ${label(c)}: ${c.licence}`);
@@ -226,7 +293,7 @@ async function main() {
   }
   if (problems.length) throw new Error(`third-party notices:\n  ${problems.join("\n  ")}`);
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "THIRD-PARTY-NOTICES.txt"), render(components, known.questions));
+  writeFileSync(join(outDir, "THIRD-PARTY-NOTICES.txt"), render([...components, ...assets(record)], known.questions));
   writeFileSync(join(outDir, "RUST-STANDARD-LIBRARY.html"), rustStandardLibrary());
   const count = (kind) => components.filter((c) => c.kind === kind).length;
   console.log(

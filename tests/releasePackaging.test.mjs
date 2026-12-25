@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { licenceAccepted, render } from "../scripts/third-party-notices.mjs";
+import { applyRecord, licenceAccepted, render } from "../scripts/third-party-notices.mjs";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const { bundle, identifier } = JSON.parse(read("src-tauri/tauri.conf.json"));
@@ -46,4 +46,21 @@ test("notices list open items and share identical texts", () => {
   const out = render([component("b", same), component("a", same), component("c", [])], ["a question"]);
   assert.equal(out.split("same words").length, 2);
   assert.match(out, /- a question\n- No licence text found: c 1\.0\.0/);
+});
+
+test("every downloaded licence text is on disk and pinned to a commit", () => {
+  const record = JSON.parse(read("scripts/licences/record.json"));
+  const used = [...Object.values(record.components), record.codicons].flatMap((entry) => entry.files);
+  for (const file of used) {
+    assert.match(record.files[file], /^https:\/\/raw\.githubusercontent\.com\/.+\/[0-9a-f]{40}\//, file);
+    assert.ok(read(`scripts/licences/${file}`).length > 100, file);
+  }
+});
+
+test("a downloaded licence text does not outlive the version it was taken for", () => {
+  const record = { monacoEditor: "1.0.0", files: {}, components: { lib: { version: "2.0.0", licence: "MIT", files: [] } } };
+  const lib = { kind: "vendored", name: "lib", version: "", licence: undefined, source: "x", texts: [] };
+  assert.deepEqual(applyRecord([lib], record, "1.0.0").problems, []);
+  assert.match(applyRecord([lib], record, "1.0.1").problems[0], /recorded for monaco-editor 1\.0\.0/);
+  assert.match(applyRecord([], record, "1.0.0").problems[0], /needs no downloaded text/);
 });
