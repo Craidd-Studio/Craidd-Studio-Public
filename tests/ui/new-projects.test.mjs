@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openSolution, switchToLabel } from "./lib/harness.mjs";
@@ -30,12 +30,14 @@ for (const { template, needs, run, debug } of PROJECTS) {
     t.after(() => rm(parent, { recursive: true, force: true }));
     const { app } = ide;
     const main = await app.wd.execute("return window.__TAURI_INTERNALS__.metadata.currentWindow.label;");
-    const create = async (name) => {
+    const create = async (name, change = (text) => text) => {
       await switchToLabel(app, main);
       const request = { templateId: template, name, parent, setupConfigs: true, dotnetFramework: dotnet, solutionPath: null };
       const { token } = await app.invoke("preview_project_creation", { request });
       await app.invoke("create_project_from_template", { request, expectedToken: token });
-      await openSolution(app, join(parent, name, `${name}.cln`), name);
+      const solution = join(parent, name, `${name}.cln`);
+      await writeFile(solution, change(await readFile(solution, "utf8")));
+      await openSolution(app, solution, name);
     };
     const press = (kind) => app.waitFor(`${kind} pressed`, async () => ({ done: await app.wd.execute(`
       const button = [...document.querySelectorAll("button")].find((el) => el.title.startsWith(arguments[0] + " — "));
@@ -72,6 +74,41 @@ for (const { template, needs, run, debug } of PROJECTS) {
       await press("Debug");
       await ide.at(`${debug[0].split("/").at(-1)}:${debug[1]}`, 120_000);
       await app.screenshot("debugged");
+    }
+    if (template === "rust-console") {
+      // `cargo run` hands a bare argument to the program, so Debug has to as well.
+      await create("Arguments", (text) => {
+        const changed = text.split(/^(?=\[\[config\]\])/m).map((block) => /^kind = "debug"/m.test(block) ? block.replace("args = []", 'args = ["two words"]') : block).join("");
+        assert.notEqual(changed, text, "the Debug configuration's profile takes an argument");
+        return changed;
+      });
+      await ide.breakpoint(...debug);
+      await press("Debug");
+      await ide.at("main.rs:2", 60_000);
+    }
+    if (template === "cpp-console") {
+      // The toolbar shows the Run configuration's profile, which the Debug configuration does not have.
+      const profile = `[[config.profile]]\nname = "Profile 1"\nargs = ["one"]\n\n`;
+      await create("Unshared", (text) => text.replace(/^default_config = .*$/m, 'default_config = "Run"').split(/^(?=\[\[)/m).map((block) => {
+        if (/^kind = "run"/m.test(block)) return `${block.trimEnd().replace(/^name = .*$/m, 'name = "Run"')}\n\n${profile}`;
+        return block.replace(/^run = .*$/m, 'run = "Run"');
+      }).join(""));
+      await press("Debug");
+      assert.match(await ide.said(/profile of "Run"/, 20_000), /Note: "Profile 1" is a profile of "Run", so its arguments and variables are not used here/);
+      await app.screenshot("unshared-profile");
+      // What "+ Add profile" makes, once selected. The name is no build type, and breakpoints need a debug build.
+      let added = 0;
+      await create("Profiled", (text) => text.split(/^(?=\[\[)/m).map((block) => {
+        if (!/^kind = "debug"/m.test(block)) return block;
+        added += 1;
+        return `${block.trimEnd().replace("\n", '\ndefault_profile = "Profile 1"\n')}\n\n[[config.profile]]\nname = "Profile 1"\n[config.profile.env]\n"GREETING" = "first=1 second=2"\n\n`;
+      }).join(""));
+      assert.equal(added, 1, "the project has one Debug configuration");
+      await ide.breakpoint(...debug);
+      await press("Debug");
+      await ide.at("main.cpp:4", 60_000);
+      assert.match(await readFile(join(parent, "Profiled/build/CMakeCache.txt"), "utf8"), /^CMAKE_BUILD_TYPE:\w+=Debug$/m);
+      await app.screenshot("profiled");
     }
   });
 }

@@ -29,7 +29,9 @@ test("Exit → This Application closes every window, including a hidden one", { 
   app.record("before-exit", { host });
 
   await app.wd.execute(`window.dispatchEvent(new CustomEvent("craidd:exit-scope", { detail: "ide" }));`);
-  await app.waitFor("exit dialog", async () => ({ done: await app.wd.execute(CLICK, ["Close"]), value: true }), 15_000)
+  // The app can end before the click is answered.
+  const ended = async () => { const process = await processIdentity(host.pid).catch(() => null); return !process || process.birth !== host.birth || process.state === "Z"; };
+  await app.waitFor("exit dialog", async () => ({ done: await app.wd.execute(CLICK, ["Close"]).catch(async (error) => { if (await ended()) return true; throw error; }), value: true }), 15_000)
     .catch(async (error) => { await app.screenshot("exit-dialog-missing"); throw error; });
   exited = true;
 

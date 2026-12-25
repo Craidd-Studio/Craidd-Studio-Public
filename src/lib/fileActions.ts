@@ -11,7 +11,7 @@ async function saveFile(fileId: string, force = false): Promise<boolean> {
   if (!tab) throw new Error("The file is no longer open.");
   const result = await state.saveFile(fileId, force);
   if (result === "conflict") state.setPendingSave({ fileId, kind: "newer" });
-  if (result === "error") throw new Error(`Could not save ${tab.name}.`);
+  if (result === "error") throw new Error(`Could not save ${tab.name}: ${useSolution.getState().saveError ?? "unknown error"}.`);
   return result === "saved";
 }
 

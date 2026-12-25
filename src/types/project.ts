@@ -109,6 +109,10 @@ export interface ProfilerEditorTab {
 export const PROFILER_TAB_ID = "workspace:profiler";
 export type EditorTab = FileEditorTab | ProfilerEditorTab;
 export const isFileTab = (tab: EditorTab): tab is FileEditorTab => tab.kind === "file";
+/** The tab may hold the only copy of the file. */
+export const isDeletedTab = (tab: FileEditorTab): boolean => tab.diskState === "deleted" && !tab.readOnly;
+/** Closing this tab loses text. */
+export const isUnsaved = (tab: FileEditorTab): boolean => tab.dirty || isDeletedTab(tab);
 export function findFileTab(tabs: EditorTab[], fileId: string | null | undefined): FileEditorTab | undefined {
   return tabs.find((tab): tab is FileEditorTab => tab.kind === "file" && tab.fileId === fileId);
 }

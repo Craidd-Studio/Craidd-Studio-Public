@@ -11,6 +11,7 @@ pub mod build;
 pub mod manifests;
 pub mod infer;
 pub mod window;
+pub mod close_guard;
 pub mod window_title;
 pub mod external_tools;
 pub mod runner;

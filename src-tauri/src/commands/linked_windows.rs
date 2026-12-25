@@ -121,6 +121,9 @@ pub struct LinkedTab {
     pub path: String,
     pub name: String,
     pub dirty: bool,
+    /// Deleted on disk, so this window may hold the only copy.
+    #[serde(default)]
+    pub deleted: bool,
 }
 
 #[derive(Clone)]
@@ -779,7 +782,7 @@ pub fn update_linked_window(
                 file
             }),
             // Every unsaved file is kept: a rename in another window must not write over it.
-            tabs: update.tabs.into_iter().enumerate().filter(|(at, tab)| *at < 100 || tab.dirty).map(|(_, tab)| tab).collect(),
+            tabs: update.tabs.into_iter().enumerate().filter(|(at, tab)| *at < 100 || tab.dirty || tab.deleted).map(|(_, tab)| tab).collect(),
             output: update.output.chars().rev().take(16_000).collect::<String>().chars().rev().collect(),
             dirty_count: update.dirty_count,
             debug_frames: update.debug_frames.into_iter().take(32).collect(),
@@ -997,7 +1000,7 @@ fn parked_select_file(registry: &mut Registry, label: &str, preview: LinkedFile)
     let path = preview.path.clone();
     if let Some(item) = registry.windows.get_mut(label) {
         if !item.tabs.iter().any(|tab| tab.path == path) {
-            item.tabs.push(LinkedTab { path: path.clone(), name: preview.name.clone(), dirty: false });
+            item.tabs.push(LinkedTab { path: path.clone(), name: preview.name.clone(), dirty: false, deleted: false });
         }
         item.active_file = Some(preview);
     }
@@ -1079,7 +1082,7 @@ pub fn set_linked_window_visible(
     if !visible && app.state::<crate::terminal::Terminals>().active(&target_label) {
         return Err("Close running terminals before hiding this linked window. You can hide its bottom panel instead.".into());
     }
-    if !visible && target.dirty_count > 0 { return Err("Save or discard unsaved files in that IDE window before hiding it".into()); }
+    if !visible && (target.dirty_count > 0 || target.tabs.iter().any(|tab| tab.deleted)) { return Err("Save or discard unsaved files in that IDE window before hiding it".into()); }
     if !visible && registry.windows.values().filter(|item| item.solution_path == source.solution_path && item.visible && !item.restoring).count() <= 1 {
         return Err("Keep at least one IDE window visible for this solution".into());
     }
@@ -2286,8 +2289,7 @@ pub fn prepare_native_close(window: &tauri::Window) -> bool {
     // lingers, then let the OS close the window. The on_window_event
     // handler already cancels this window's build/run/debug just after.
     //
-    // No deferral, no dialog, no event. Whatever dialog the user wants
-    // is a pre-close concern, not a blocker.
+    // No deferral here: `close_guard` has already asked about unsaved files.
     let label = window.label();
     registry.windows.remove(label);
     registry.last_titles.remove(label);

@@ -128,6 +128,8 @@ interface SolutionState {
   setPendingSave: (v: { fileId: string; kind: "deleted" | "newer" } | null) => void;
   reloadTabFromDisk: (fileId: string, options?: { ifClean?: boolean }) => Promise<void>;
   saveFile: (fileId: string, force?: boolean) => Promise<"saved" | "conflict" | "error">;
+  /** Why the last failed save failed, such as a full disk or a read-only file. */
+  saveError: string | null;
   saveFileAs: (fileId: string, newPath: string) => Promise<void>;
   /** `verifyContent`: confirm a stat that looks unchanged by reading the file (before Run and linked saves). */
   /** `settled`: the regular check while the window is visible (see `settledChanges`). */
@@ -438,6 +440,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
   pendingPath: null,
   bannerAncestor: null,
   pendingSave: null,
+  saveError: null,
   renamingRequest: null,
   focusedTreeTarget: null,
 
@@ -1534,16 +1537,18 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
     try { await useBreakpoints.getState().movePath(oldPath, newPath); }
     catch (error) { logErr("Could not update breakpoint paths after rename:", error); }
 
-    // Update any open tab that pointed at the old path.
+    // Update any open tab at the old path, or inside it when a folder was renamed.
+    const moved = (path: string) => path === oldPath || path.startsWith(`${oldPath}/`) ? newPath + path.slice(oldPath.length) : path;
     set((s) => ({
       tabs: s.tabs.map((t) => {
-        if (t.kind !== "file" || t.fileId !== oldPath) return t;
-        const name = newPath.split(/[\\/]/).pop() ?? t.name;
+        if (t.kind !== "file" || moved(t.fileId) === t.fileId) return t;
+        const path = moved(t.fileId);
+        const name = path.split(/[\\/]/).pop() ?? t.name;
         const language = languageFromFilename(name);
-        return { ...t, id: newPath, fileId: newPath, name, language };
+        return { ...t, id: path, fileId: path, name, language };
       }),
-      activeTabId: s.activeTabId === oldPath ? newPath : s.activeTabId,
-      lastSourceFileId: s.lastSourceFileId === oldPath ? newPath : s.lastSourceFileId,
+      activeTabId: s.activeTabId && moved(s.activeTabId),
+      lastSourceFileId: s.lastSourceFileId && moved(s.lastSourceFileId),
     }));
 
     await get().refreshDiscovery();
@@ -1663,6 +1668,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
   saveFile: async (fileId, force = false) => {
     const state = get();
     const tab = findFileTab(state.tabs, fileId);
+    set({ saveError: null });
     if (!tab || tab.readOnly) return "error"; // a read-only navigation target has no save path
     const { invoke } = await import("@tauri-apps/api/core");
 
@@ -1701,6 +1707,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
       return "saved";
     } catch (err) {
       logErr("saveFile failed:", err);
+      set({ saveError: String(err).replace(/^.*? failed: /, "").replace(/ \(os error \d+\)$/, "") });
       return "error";
     }
   },

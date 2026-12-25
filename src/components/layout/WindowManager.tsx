@@ -9,6 +9,7 @@ import {
   waitForLinkedWindowReady,
   publishLinkedWindow,
 } from "../../store/linkedWindowsStore";
+import { isFileTab, isUnsaved } from "../../types/project";
 import { useSolution } from "../../store/solutionStore";
 import { planExit, unregisteredBlocker, type ExitProbe } from "../../lib/exitBlockers";
 import type { LinkedMember } from "../../store/linkedWindowsStore";
@@ -190,7 +191,7 @@ export default function WindowManager() {
       await publishLinkedWindow(solution, clnPath).catch(() => {});
       targets = await invoke<LinkedMember[]>("get_application_windows").catch(() => targets);
       if (!targets.some((item) => item.windowLabel === initiator)) {
-        const blocker = unregisteredBlocker(useSolution.getState().tabs.filter((tab) => tab.kind === "file" && tab.dirty).length);
+        const blocker = unregisteredBlocker(useSolution.getState().tabs.filter(isFileTab).filter(isUnsaved).length);
         if (blocker) blockers.push(blocker);
       }
     }
@@ -271,7 +272,7 @@ export default function WindowManager() {
       }
       const target = flow.targets.find((item) => item.windowLabel === flow.current);
       if (!target) throw new Error("The window being saved is no longer available");
-      await prepareApplicationWindow(flow.current, target.solutionPath, "save");
+      await prepareApplicationWindow(flow.current, target.solutionPath, "save-all");
       await promptNext(flow);
     } catch (cause) {
       setError(String(cause));
@@ -401,6 +402,9 @@ export default function WindowManager() {
   // here (this component is mounted in every window's React tree, but only
   // the initiator's tree renders the flow dialogs).
   const renderFlow = flow && flow.initiator === own;
+  const asked = flow?.targets.find((item) => item.windowLabel === flow.current);
+  const unsavedTabs = (asked?.tabs ?? []).filter((tab) => tab.dirty || tab.deleted);
+  const unsavedCount = Math.max(unsavedTabs.length, asked?.dirtyCount ?? 0);
 
   if (windows.length < 2 && !flow && !error) return null;
 
@@ -568,14 +572,11 @@ export default function WindowManager() {
             Unsaved changes — {shortName(flow!.targets.find((w) => w.windowLabel === flow!.current) ?? windows[0])}
           </h2>
           <p className="text-zinc-400">
-            {flow!.targets.find((w) => w.windowLabel === flow!.current)?.dirtyCount ?? 0} file
-            {(flow!.targets.find((w) => w.windowLabel === flow!.current)?.dirtyCount ?? 0) === 1 ? "" : "s"} have unsaved changes.
+            {unsavedCount} file{unsavedCount === 1 ? " is" : "s are"} not saved.
           </p>
           <div className="mt-2 max-h-40 overflow-auto text-xs text-zinc-500">
-            {(flow!.targets.find((w) => w.windowLabel === flow!.current)?.tabs ?? [])
-              .filter((t) => t.dirty)
-              .map((t) => (
-                <div key={t.path} className="truncate pl-1" title={t.path}>• {t.name}</div>
+            {unsavedTabs.map((t) => (
+                <div key={t.path} className="truncate pl-1" title={t.path}>• {t.name}{t.deleted ? " (deleted on disk)" : ""}</div>
               ))}
           </div>
           {error && <p className="text-red-400 mt-3">{error}</p>}
