@@ -35,13 +35,13 @@ async function lab(t, command = "cargo build", kind = "debug", method = "cargo")
 const start = (t, name, environment, program = APP) => startIde(t, `debug-tauri-${name}`, program, environment);
 const gone = (ide) => ide.app.waitFor("the app has ended", async () => { const value = await ide.programs(); return { done: value.length === 0, value }; }, 10_000, 50);
 
-test("Rust and the window in one session: breakpoints, values, steps, an edit, and Stop ends both", options, async (t) => {
+test("Rust and the window in one session: breakpoints, values, steps, an edit, and Stop ends both", { ...options, timeout: 400_000 }, async (t) => {
   const { cln, original } = await lab(t);
   const ide = await start(t, "both");
   await openSolution(ide.app, cln, "lab");
   await ide.breakpoint("src/main.tsx", 31); // Runs once, as the page loads.
   await ide.key(F5);
-  await ide.at("main.tsx:31", 90_000);
+  await ide.at("main.tsx:31", 300_000); // The first test may have to build the whole app.
   const said = await ide.output();
   assert.match(said, /only this computer can reach \(127\.0\.0\.1:\d+\)/);
   await ide.breakpoint("src/main.tsx", 11);

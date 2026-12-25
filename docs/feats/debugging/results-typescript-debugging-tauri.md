@@ -316,22 +316,27 @@ In the 13.6 s, Node took 8.0 s to load and `lldb-dap` the rest, with 0.3 s
 of processor time. The adapter's own code is not what is slow. The failing run
 itself was not measured, so that this was its cause is likely, not proven.
 
-**The fix.** For Rust and C++, both limits now count only time in which
-the debugger did nothing. Craidd looks once a second at the processor time and the
-disk reads of the debugger's processes. When the limit passes and they are still
-working, the output says so once, and that Stop ends it. A
-debugger that does nothing is reported after 15 seconds as before, and one that
-only seems busy after 5 minutes. Node and C# keep their fixed limits.
+Later an ordinary C++ session, started just after a build had finished, took
+11.4 s to connect without any of this being arranged.
+
+**The fix.** For Rust and C++, Craidd now waits longer and says so. After 15
+seconds without an answer the output says that the debugger is still
+starting, that a busy disk can cause this, and that Stop ends it. Craidd gives up
+after 2 minutes. Once connected, it says the same after 30 seconds, with a hint about
+symbol downloads, and gives up after 3 minutes. A debugger that ends is
+reported at once, as before. Node and C# keep their limits of 15 and 30 seconds.
 
 | Check | Before | After |
 | --- | --- | --- |
-| An LLDB that works for 20 s before it answers | Ended at 15.0 s | Runs after 21.5 s, and the output explains the wait |
-| An LLDB that is stuck | Not run | Reported after 15.1 s |
-| A program held while its libraries load | After 30 s at the earliest, by the existing test | Reported after 31.1 s |
+| An LLDB that answers after 20 s | Ended at 15.0 s | Runs, and the output explains the wait |
+| One that never answers, Stop at once, after 2 s and after 17 s | Not run | Ends within 0.9 s, and nothing is left |
+| One that never answers | Not run | Given up, with the time in the message |
+| One that ends by itself | Not run | Reported at once |
+| A program held while its libraries load | After 30 s at the earliest, by the existing test | Message at 30 s, then given up |
 
-With three programs writing to the disk, the longest time without a sign of work was
-0.4 s. An LLDB that waits on the network for symbols shows none, so there the limit is
-30 seconds as before.
+The tests of giving up use shorter limits, so the 2 and 3 minutes themselves were
+not waited for. On a disk so busy that LLDB needs more than 2 minutes, the session
+still ends.
 
 ## Limits
 
