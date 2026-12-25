@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { prepareOwnWindow } from "../../store/linkedWindowsStore";
 import { useSolution } from "../../store/solutionStore";
+import { isDeletedTab, isFileTab, isUnsaved } from "../../types/project";
 
-const unsaved = () => useSolution.getState().tabs.flatMap((tab) => tab.kind === "file" && tab.dirty ? [{ path: tab.fileId, name: tab.name }] : []);
+const unsaved = () => useSolution.getState().tabs.filter(isFileTab).filter(isUnsaved)
+  .map((tab) => ({ path: tab.fileId, name: tab.name, deleted: isDeletedTab(tab) }));
 
 const answer = async (close: boolean) => {
   const { invoke } = await import("@tauri-apps/api/core");
@@ -42,7 +44,7 @@ export default function CloseGuard() {
     setSaving(true);
     setError(null);
     try {
-      if (saveFirst) await prepareOwnWindow("save");
+      if (saveFirst) await prepareOwnWindow("save-all");
       await answer(true);
     } catch (cause) {
       setError(String(cause).replace(/^Error: /, ""));
@@ -54,11 +56,11 @@ export default function CloseGuard() {
     <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/50"
       onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape" && !saving) setFiles(null); }}>
       <div role="alertdialog" aria-modal="true" aria-labelledby="close-guard-title" className="w-[440px] bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
-        <div id="close-guard-title" className="px-4 py-3 border-b border-zinc-800 text-sm text-zinc-200 font-medium">Unsaved changes</div>
+        <div id="close-guard-title" className="px-4 py-3 border-b border-zinc-800 text-sm text-zinc-200 font-medium">Unsaved files</div>
         <div className="px-4 py-4 text-xs text-zinc-400 leading-5">
-          Save changes to {files.length === 1 ? "this file" : `these ${files.length} files`} before closing the window?
+          Save {files.length === 1 ? "this file" : `these ${files.length} files`} before closing the window?
           <ul className="mt-2 max-h-40 overflow-auto">
-            {files.map((file) => <li key={file.path} title={file.path} className="truncate text-zinc-200 font-mono">{file.name}</li>)}
+            {files.map((file) => <li key={file.path} title={file.path} className="truncate text-zinc-200 font-mono">{file.name}{file.deleted ? " (deleted on disk)" : ""}</li>)}
           </ul>
           {error && <p role="alert" className="mt-3 text-red-400">{error}</p>}
         </div>

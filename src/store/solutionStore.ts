@@ -1534,16 +1534,18 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
     try { await useBreakpoints.getState().movePath(oldPath, newPath); }
     catch (error) { logErr("Could not update breakpoint paths after rename:", error); }
 
-    // Update any open tab that pointed at the old path.
+    // Update any open tab at the old path, or inside it when a folder was renamed.
+    const moved = (path: string) => path === oldPath || path.startsWith(`${oldPath}/`) ? newPath + path.slice(oldPath.length) : path;
     set((s) => ({
       tabs: s.tabs.map((t) => {
-        if (t.kind !== "file" || t.fileId !== oldPath) return t;
-        const name = newPath.split(/[\\/]/).pop() ?? t.name;
+        if (t.kind !== "file" || moved(t.fileId) === t.fileId) return t;
+        const path = moved(t.fileId);
+        const name = path.split(/[\\/]/).pop() ?? t.name;
         const language = languageFromFilename(name);
-        return { ...t, id: newPath, fileId: newPath, name, language };
+        return { ...t, id: path, fileId: path, name, language };
       }),
-      activeTabId: s.activeTabId === oldPath ? newPath : s.activeTabId,
-      lastSourceFileId: s.lastSourceFileId === oldPath ? newPath : s.lastSourceFileId,
+      activeTabId: s.activeTabId && moved(s.activeTabId),
+      lastSourceFileId: s.lastSourceFileId && moved(s.lastSourceFileId),
     }));
 
     await get().refreshDiscovery();

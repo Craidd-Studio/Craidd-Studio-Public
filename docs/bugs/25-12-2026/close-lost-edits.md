@@ -1,4 +1,4 @@
-# Closing a window threw away unsaved files
+# Closing a window or renaming a folder lost unsaved work
 
 **Roadmap track:** Wider Linux IDE release gate.
 **Status:** Found in the release candidate `c4ca43f` on Linux Mint 22.3, and
@@ -15,6 +15,14 @@ files it closes at once, as before. Otherwise it asks: Cancel, Don't Save, or Sa
 
 If the page does not answer for 3 seconds, closing again closes the window, so a
 page that hangs cannot keep it open. Unsaved work is lost then.
+
+A file deleted on disk but still open counts as unsaved here, because its tab may
+hold the only copy. File, Exit and hiding a window missed it too. Saving puts the
+file back.
+
+Renaming a folder left its open files at the old path. Saving one then brought
+the old folder back, and the edit was missing from the renamed one. Open files
+now move with their folder.
 
 "Open parent solution" and choosing another folder after the project's folder
 disappeared also closed the open files without asking. They now ask first.

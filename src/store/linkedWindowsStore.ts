@@ -1,4 +1,4 @@
-import { isFileTab } from "../types/project";
+import { isDeletedTab, isFileTab, isUnsaved } from "../types/project";
 import { create } from "zustand";
 import type { CraiddSolution } from "../types/project";
 import { choicesForConfig, resolveSpec, selectConfiguration, useBuild } from "./buildStore";
@@ -48,7 +48,7 @@ export interface LinkedMember {
   debugging: boolean;
   activeAction: Action | null;
   activeFile: { path: string; name: string; language: string; content: string; dirty: boolean; truncated: boolean } | null;
-  tabs: { path: string; name: string; dirty: boolean }[];
+  tabs: { path: string; name: string; dirty: boolean; deleted?: boolean }[];
   output: string;
   dirtyCount: number;
   pausedLine: number | null;
@@ -195,7 +195,7 @@ export async function publishLinkedWindow(solution: CraiddSolution | null, clnPa
     activeFile: activeTab ? { path: activeTab.fileId, name: activeTab.name,
       language: activeTab.monacoLanguage, content: activeTab.content.slice(0, 80_000),
       dirty: activeTab.dirty, truncated: activeTab.content.length > 80_000 } : null,
-    tabs: solutionState.tabs.filter(isFileTab).map((tab) => ({ path: tab.fileId, name: tab.name, dirty: tab.dirty })),
+    tabs: solutionState.tabs.filter(isFileTab).map((tab) => ({ path: tab.fileId, name: tab.name, dirty: tab.dirty, deleted: isDeletedTab(tab) })),
     output: currentOutput(debug, build).slice(-16_000),
     dirtyCount: solutionState.tabs.filter(isFileTab).filter((tab) => tab.dirty).length,
     debugFrames: debug.frames,
@@ -308,7 +308,7 @@ export async function listenToLinkedWindows(): Promise<() => void> {
       }
     },
   );
-  const unlistenPrepare = await currentWindow.listen<{ requestId: string; replyLabel: string; decision: "save" | "discard" | "inspect"; solutionPath: string }>(
+  const unlistenPrepare = await currentWindow.listen<{ requestId: string; replyLabel: string; decision: PrepareDecision | "inspect"; solutionPath: string }>(
     "craidd:linked-prepare", (event) => {
       const { requestId, replyLabel, decision, solutionPath } = event.payload;
       void (async () => {
@@ -319,7 +319,7 @@ export async function listenToLinkedWindows(): Promise<() => void> {
           await publishLinkedWindow(useSolution.getState().solution, useSolution.getState().clnPath);
         } catch (cause) { error = String(cause); }
         await emitTo(replyLabel, "craidd:linked-prepare-result", { requestId, error,
-          dirtyCount: useSolution.getState().tabs.filter(isFileTab).filter((tab) => tab.dirty).length });
+          dirtyCount: useSolution.getState().tabs.filter(isFileTab).filter(isUnsaved).length });
       })();
     },
   );
@@ -331,8 +331,11 @@ export async function listenToLinkedWindows(): Promise<() => void> {
   return () => { unlistenState(); unlistenCommand(); unlistenReveal(); unlistenTarget(); unlistenPrepare(); };
 }
 
-export async function prepareOwnWindow(decision: "save" | "discard"): Promise<void> {
-  const dirty = useSolution.getState().tabs.filter(isFileTab).filter((tab) => tab.dirty);
+/** `save-all` also puts back files that were deleted on disk, because the window is about to go. */
+type PrepareDecision = "save" | "save-all" | "discard";
+
+export async function prepareOwnWindow(decision: PrepareDecision): Promise<void> {
+  const dirty = useSolution.getState().tabs.filter(isFileTab).filter(decision === "save-all" ? isUnsaved : (tab) => tab.dirty);
   for (const tab of dirty) {
     if (decision === "discard") {
       useSolution.getState().discardTab(tab.fileId);
@@ -341,7 +344,7 @@ export async function prepareOwnWindow(decision: "save" | "discard"): Promise<vo
       if (result !== "saved") throw new Error(`${result === "conflict" ? "Disk conflict" : "Could not save"}: ${tab.name}`);
     }
   }
-  if (decision === "save") {
+  if (decision !== "discard") {
     await useSolution.getState().refreshDiskStates({ verifyContent: true });
     for (const tab of useSolution.getState().tabs.filter(isFileTab).filter((item) => !item.dirty && item.diskState === "newer")) {
       await useSolution.getState().reloadTabFromDisk(tab.fileId);
@@ -349,7 +352,7 @@ export async function prepareOwnWindow(decision: "save" | "discard"): Promise<vo
   }
 }
 
-export async function prepareLinkedWindow(targetLabel: string, decision: "save" | "discard" | "inspect"): Promise<number> {
+export async function prepareLinkedWindow(targetLabel: string, decision: PrepareDecision | "inspect"): Promise<number> {
   const { ownWindowLabel, windows } = useLinkedWindows.getState();
   const solutionPath = useSolution.getState().clnPath;
   if (!ownWindowLabel || !solutionPath || !windows.some((item) => item.windowLabel === targetLabel)) {
@@ -358,14 +361,14 @@ export async function prepareLinkedWindow(targetLabel: string, decision: "save" 
   return prepareApplicationWindow(targetLabel, solutionPath, decision);
 }
 
-export async function prepareApplicationWindow(targetLabel: string, solutionPath: string, decision: "save" | "discard" | "inspect", timeoutMs = 30_000): Promise<number> {
+export async function prepareApplicationWindow(targetLabel: string, solutionPath: string, decision: PrepareDecision | "inspect", timeoutMs = 30_000): Promise<number> {
   const ownWindowLabel = useLinkedWindows.getState().ownWindowLabel;
   if (!ownWindowLabel) throw new Error("This IDE window is no longer registered");
   if (targetLabel === ownWindowLabel) {
     if (useSolution.getState().clnPath !== solutionPath) throw new Error("The solution changed before this window could be prepared");
     if (decision !== "inspect") await prepareOwnWindow(decision);
     await publishLinkedWindow(useSolution.getState().solution, solutionPath);
-    return useSolution.getState().tabs.filter(isFileTab).filter((tab) => tab.dirty).length;
+    return useSolution.getState().tabs.filter(isFileTab).filter(isUnsaved).length;
   }
   const { emitTo } = await import("@tauri-apps/api/event");
   const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
