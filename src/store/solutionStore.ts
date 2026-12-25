@@ -128,6 +128,8 @@ interface SolutionState {
   setPendingSave: (v: { fileId: string; kind: "deleted" | "newer" } | null) => void;
   reloadTabFromDisk: (fileId: string, options?: { ifClean?: boolean }) => Promise<void>;
   saveFile: (fileId: string, force?: boolean) => Promise<"saved" | "conflict" | "error">;
+  /** Why the last failed save failed, such as a full disk or a read-only file. */
+  saveError: string | null;
   saveFileAs: (fileId: string, newPath: string) => Promise<void>;
   /** `verifyContent`: confirm a stat that looks unchanged by reading the file (before Run and linked saves). */
   /** `settled`: the regular check while the window is visible (see `settledChanges`). */
@@ -438,6 +440,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
   pendingPath: null,
   bannerAncestor: null,
   pendingSave: null,
+  saveError: null,
   renamingRequest: null,
   focusedTreeTarget: null,
 
@@ -1665,6 +1668,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
   saveFile: async (fileId, force = false) => {
     const state = get();
     const tab = findFileTab(state.tabs, fileId);
+    set({ saveError: null });
     if (!tab || tab.readOnly) return "error"; // a read-only navigation target has no save path
     const { invoke } = await import("@tauri-apps/api/core");
 
@@ -1703,6 +1707,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
       return "saved";
     } catch (err) {
       logErr("saveFile failed:", err);
+      set({ saveError: String(err).replace(/^.*? failed: /, "").replace(/ \(os error \d+\)$/, "") });
       return "error";
     }
   },

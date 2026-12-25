@@ -24,6 +24,10 @@ Renaming a folder left its open files at the old path. Saving one then brought
 the old folder back, and the edit was missing from the renamed one. Open files
 now move with their folder.
 
+Saving over a read-only file replaced it without a word, because a save renames a
+new file over the old one. It is now refused, for project-wide rename too, and a
+failed save says why.
+
 "Open parent solution" and choosing another folder after the project's folder
 disappeared also closed the open files without asking. They now ask first.
 
@@ -31,6 +35,8 @@ disappeared also closed the open files without asking. They now ask first.
 
 Still open:
 
+- Saving a file that belongs to another user but that you may write to makes you
+  its owner.
 - Nothing is kept if Craidd crashes, is killed, or the desktop session ends.
 - The [linked windows design](../../feats/linked-windows/design-linked-session-ux.md)
   also wants the X to offer closing all linked windows. It closes only its own;

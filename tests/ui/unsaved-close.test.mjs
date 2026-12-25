@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,8 +63,12 @@ test("closing a window asks about its unsaved files", { timeout: 180_000, skip }
 
   const dropped = await begin("Dropped");
   await dropped.edit("one.txt", "new ");
+  await chmod(join(dropped.root, "one.txt"), 0o444);
   dropped.close();
   await question();
+  assert.ok(await press("Save"));
+  await app.waitFor("why it was not saved", async () => { const value = await asked(); return { done: /Could not save: one\.txt \(the file is read-only\)/.test(value), value }; }, 10_000);
+  assert.equal(await dropped.disk("one.txt"), "saved\n", "a read-only file is not replaced");
   assert.ok(await press("Don't Save"));
   await dropped.gone();
   assert.equal(await dropped.disk("one.txt"), "saved\n");

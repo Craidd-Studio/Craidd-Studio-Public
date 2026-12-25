@@ -476,11 +476,20 @@ fn atomic_overwrite(path: &Path, content: &[u8]) -> io::Result<()> {
     result
 }
 
+fn writable(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    std::ffi::CString::new(path.as_os_str().as_bytes()).is_ok_and(|path| unsafe { libc::access(path.as_ptr(), libc::W_OK) } == 0)
+}
+
 /// The new content in a finished file beside `target`, with its permissions,
 /// ready to be renamed over it. Nothing is left behind on failure.
 pub(crate) fn stage_overwrite(target: &Path, content: &[u8]) -> io::Result<std::path::PathBuf> {
     let parent = target.parent().ok_or_else(|| io::Error::other("File has no parent directory"))?;
     let existing = fs::metadata(target).ok();
+    // Renaming over a file needs no right to write to it, so a protected file would be replaced without a word.
+    if existing.is_some() && !writable(target) {
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "the file is read-only"));
+    }
     let (temporary, mut file) = loop {
         let nonce = SAVE_NONCE.fetch_add(1, Ordering::Relaxed);
         let temporary = parent.join(format!(".craidd-save-{}-{nonce}", std::process::id()));
@@ -722,6 +731,21 @@ mod discovery_tests {
         assert!(atomic_overwrite(&folder, b"text").is_err(), "a file cannot replace a folder");
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1, "no temporary file is left");
         assert!(atomic_overwrite(Path::new("/proc/craidd-save"), b"text").is_err(), "nothing can be written here");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_read_only_file_is_not_replaced() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("craidd-save-ro-{}-{}", std::process::id(),
+            SAVE_NONCE.fetch_add(1, Ordering::Relaxed)));
+        fs::create_dir_all(&root).unwrap();
+        let file = root.join("main.rs");
+        fs::write(&file, "before").unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o444)).unwrap();
+        assert_eq!(atomic_overwrite(&file, b"after").unwrap_err().to_string(), "the file is read-only");
+        assert_eq!(fs::read_to_string(&file).unwrap(), "before");
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 1, "no temporary file is left");
         fs::remove_dir_all(root).unwrap();
     }
 

@@ -391,7 +391,7 @@ export const useBuild = create<BuildState>((set, get) => ({
     for (const tab of useSolution.getState().tabs.filter(isFileTab).filter((tab) => tab.dirty)) {
       const result = await useSolution.getState().saveFile(tab.fileId);
       if (result !== "saved") {
-        set({ status: "failed", outputTurn: claimOutput(), output: `${result === "conflict" ? "Disk conflict" : "Could not save"}: ${tab.name}. Resolve it before ${action}.\n` });
+        set({ status: "failed", outputTurn: claimOutput(), output: `${result === "conflict" ? "Disk conflict" : "Could not save"}: ${tab.name}${result === "error" && useSolution.getState().saveError ? ` (${useSolution.getState().saveError})` : ""}. Resolve it before ${action}.\n` });
         if (result === "conflict") useSolution.getState().setPendingSave({ fileId: tab.fileId, kind: "newer" });
         return;
       }

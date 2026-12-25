@@ -341,7 +341,7 @@ export async function prepareOwnWindow(decision: PrepareDecision): Promise<void>
       useSolution.getState().discardTab(tab.fileId);
     } else {
       const result = await useSolution.getState().saveFile(tab.fileId);
-      if (result !== "saved") throw new Error(`${result === "conflict" ? "Disk conflict" : "Could not save"}: ${tab.name}`);
+      if (result !== "saved") throw new Error(`${result === "conflict" ? "Disk conflict" : "Could not save"}: ${tab.name}${result === "error" && useSolution.getState().saveError ? ` (${useSolution.getState().saveError})` : ""}`);
     }
   }
   if (decision !== "discard") {
