@@ -174,6 +174,9 @@ step_remove() {
   local left="" f
   while read -r f; do [ -e "$f" ] && left="$left$f "; done < "$out/files.txt"
   check remove.files "no program file is left${left:+: $left}" test -s "$out/files.txt" -a -z "$left"
+  local folders
+  folders=$(sed 's:/[^/]*$::' "$out/files.txt" | grep "/$PACKAGE\$" | sort -u | while read -r f; do [ -d "$f" ] && echo "$f"; done)
+  check remove.folders "no folder of its own is left${folders:+: $folders}" test -z "$folders"
   check remove.processes "no process is left" sh -c "! pgrep -x $PACKAGE"
   check remove.settings "settings stay, as the release notes say" test -d "$SETTINGS"
   { find "$SETTINGS" "$DATA" -maxdepth 1 2> /dev/null; } > "$out/left-behind.txt"
