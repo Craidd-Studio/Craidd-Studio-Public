@@ -98,8 +98,9 @@ sudo dnf remove craidd-studio
 
 Removing the package keeps your projects and these folders:
 
-- `~/.craidd-studio/`: preferences, recent projects, breakpoints and markers
-- `~/.local/share/com.skira21.craidd-studio/`: window layout and web view data
+- `~/.craidd-studio/`: tool choices, recent projects, breakpoints and markers
+- `~/.local/share/com.skira21.craidd-studio/`: themes, watch expressions,
+  window choices and other web view data
 
 Delete them yourself if you want nothing left.
 
