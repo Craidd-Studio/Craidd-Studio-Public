@@ -620,31 +620,14 @@ impl SustainedExecution {
     }
 }
 
-/// How long a debugger that keeps working may take for one part of its start.
-const LONGEST_START: Duration = Duration::from_secs(300);
-
-#[derive(Debug, PartialEq)]
-enum Start { Wait, SayStillStarting, GiveUp }
-
-/// Decides when a debugger that has not answered is stuck. Its files can come slowly from a busy
-/// disk, so what counts is the time in which it did nothing. Without word of its work, all time does.
-struct Patience { limit: Duration, began: Instant, moved: Instant, work: u64, said: bool }
-
-impl Patience {
-    /// Less than this can be a debugger that only answers Craidd's own regular questions.
-    const PROGRESS: u64 = 5;
-
-    fn new(limit: Duration, now: Instant) -> Self { Self { limit, began: now, moved: now, work: 0, said: false } }
-
-    fn observe(&mut self, work: Option<u64>, now: Instant) -> Start {
-        if let Some(work) = work.filter(|work| work.abs_diff(self.work) >= Self::PROGRESS) { self.work = work; self.moved = now; }
-        if now.duration_since(self.moved) >= self.limit || now.duration_since(self.began) >= LONGEST_START { return Start::GiveUp; }
-        if self.said || now.duration_since(self.began) < self.limit { return Start::Wait; }
-        // Something was done lately, but a debugger that has just got stuck looks the same for a while.
-        if now.duration_since(self.moved) >= self.limit / 3 { return Start::Wait; }
-        self.said = true;
-        Start::SayStillStarting
-    }
+/// How long a debugger may take to answer, or once it has, to get the program running: when to
+/// say that it is slow, and when to give up. LLDB's files can come slowly from a busy disk.
+fn start_limits(language: &str, connected: bool) -> (Option<Duration>, Duration) {
+    let (slow, longest) = if connected { (30, 180) } else { (15, 120) };
+    if !uses_lldb(language) { return (None, Duration::from_secs(slow)); }
+    #[cfg(test)]
+    if let Some(longest) = *engine_tests::GIVE_UP_AFTER.lock().unwrap() { return (Some(Duration::from_secs(slow)), longest); }
+    (Some(Duration::from_secs(slow)), Duration::from_secs(longest))
 }
 
 fn split_cargo_debug_args(mut command_args: Vec<String>) -> (Vec<String>, Vec<String>) {
@@ -2400,8 +2383,8 @@ fn start_prepared(
     let label_watchdog = label.clone();
     thread::spawn(move || {
         let mut connected = false;
-        let mut patience = Patience::new(Duration::from_secs(15), Instant::now());
-        let mut looked_at = Instant::now();
+        let mut began = Instant::now();
+        let mut said = false;
         let mut polled_at = Instant::now() - Duration::from_secs(1);
         let mut execution = SustainedExecution::default();
         loop {
@@ -2409,20 +2392,21 @@ fn start_prepared(
                 || watchdog_session.stopping.load(Ordering::Acquire) { return; }
             if !connected && initialized.load(Ordering::Acquire) {
                 connected = true;
-                patience = Patience::new(Duration::from_secs(30), Instant::now());
+                began = Instant::now();
+                said = false;
             }
-            let work = if uses_lldb(language) && looked_at.elapsed() >= Duration::from_secs(1) {
-                looked_at = Instant::now();
-                crate::process_supervisor::work_done(pgid, birth)
-            } else { None };
-            let start = patience.observe(work, Instant::now());
-            let waited = patience.began.elapsed().as_secs();
-            if start == Start::SayStillStarting {
-                emit(&app_watchdog, &label_watchdog, json!({"status":"output", "text":format!(
-                    "{adapter_name} is still {} after {waited} seconds. It is making progress, so Craidd goes on waiting. This can happen while the disk or the processor is busy. Stop ends it.",
-                    if connected { "loading the program" } else { "starting" })}));
+            let (slow, longest) = start_limits(language, connected);
+            let waited = began.elapsed();
+            if !said && slow.is_some_and(|slow| waited >= slow) {
+                said = true;
+                emit(&app_watchdog, &label_watchdog, json!({"status":"output", "text":if connected {
+                    format!("{adapter_name} is still loading the program after {} seconds. A busy disk can cause this, and so can LLDB symbol downloads (Preferences → Toolchain). Craidd goes on waiting; Stop ends it.", waited.as_secs())
+                } else {
+                    format!("{adapter_name} is still starting after {} seconds. A busy disk can cause this. Craidd goes on waiting; Stop ends it.", waited.as_secs())
+                }}));
             }
-            if start == Start::GiveUp {
+            if waited >= longest {
+                let waited = waited.as_secs();
                 emit(&app_watchdog, &label_watchdog, json!({"status":"error", "text":if !connected {
                     format!("{adapter_name} did not respond to initialization within {waited} seconds.")
                 } else if language == "csharp" { format!("{adapter_name} did not complete managed launch/configuration within 30 seconds.") }
@@ -3320,23 +3304,16 @@ mod tests {
     }
 
     #[test]
-    fn patience_lasts_while_the_debugger_works() {
-        let zero = Instant::now();
-        let at = |seconds: u64| zero + Duration::from_secs(seconds);
-        let limit = Duration::from_secs(15);
-        // Node and C#: nothing is known of their work, so the limit is what it says.
-        let mut plain = Patience::new(limit, zero);
-        assert_eq!((plain.observe(None, at(14)), plain.observe(None, at(15))), (Start::Wait, Start::GiveUp));
-        // Working all along: said once, and it has an end.
-        let mut slow = Patience::new(limit, zero);
-        let seen: Vec<_> = (1..=300).map(|second| slow.observe(Some(second * 5), at(second))).collect();
-        assert_eq!(seen.iter().filter(|start| **start == Start::SayStillStarting).count(), 1);
-        assert_eq!(seen.iter().position(|start| *start == Start::GiveUp), Some(299));
-        // Stuck from its second second on. A little work, such as answers to Craidd, is no progress.
-        let mut stuck = Patience::new(limit, zero);
-        let seen: Vec<_> = (1..=20).map(|second| stuck.observe(Some(30 + second / 5), at(second))).collect();
-        assert!(!seen.contains(&Start::SayStillStarting));
-        assert_eq!(seen.iter().position(|start| *start == Start::GiveUp), Some(15));
+    fn only_lldb_gets_longer_to_start() {
+        let seconds = Duration::from_secs;
+        for language in ["rust", "cpp"] {
+            assert_eq!(start_limits(language, false), (Some(seconds(15)), seconds(120)));
+            assert_eq!(start_limits(language, true), (Some(seconds(30)), seconds(180)));
+        }
+        for language in ["typescript", "csharp"] {
+            assert_eq!(start_limits(language, false), (None, seconds(15)));
+            assert_eq!(start_limits(language, true), (None, seconds(30)));
+        }
     }
 
     #[test]

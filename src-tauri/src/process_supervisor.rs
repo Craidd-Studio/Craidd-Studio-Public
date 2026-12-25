@@ -134,15 +134,13 @@ pub fn shutdown() {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Process { pid: i32, parent: i32, group: i32, birth: u64, zombie: bool, work: u64 }
+struct Process { pid: i32, parent: i32, group: i32, birth: u64, zombie: bool }
 
 fn parse_process(pid: i32, stat: &str) -> Option<Process> {
     // comm may contain spaces and ')'; the final ')' ends that field.
     let fields: Vec<_> = stat.get(stat.rfind(')')? + 2..)?.split_whitespace().collect();
     Some(Process { pid, parent: fields.get(1)?.parse().ok()?, group: fields.get(2)?.parse().ok()?,
-        birth: fields.get(19)?.parse().ok()?, zombie: *fields.first()? == "Z",
-        // Major page faults, and clock ticks in user and kernel mode.
-        work: [9, 11, 12].iter().filter_map(|field| fields.get(*field)?.parse::<u64>().ok()).sum() })
+        birth: fields.get(19)?.parse().ok()?, zombie: *fields.first()? == "Z" })
 }
 fn process(pid: i32) -> Option<Process> {
     parse_process(pid, &std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)
@@ -151,13 +149,6 @@ fn processes() -> HashMap<i32, Process> {
     std::fs::read_dir("/proc").into_iter().flatten().flatten()
         .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
         .filter_map(process).map(|item| (item.pid, item)).collect()
-}
-
-/// What a program and its descendants have done so far: processor time, and reads of their files
-/// that had to wait for the disk. It stands still while they are stuck. The unit means nothing.
-pub(crate) fn work_done(pid: i32, birth: u64) -> Option<u64> {
-    let tree = capture_tree(pid, birth)?.0;
-    Some(processes().values().filter(|item| tree.known.get(&item.pid) == Some(&item.birth)).map(|item| item.work).sum())
 }
 
 pub(crate) fn process_birth(pid: i32) -> Option<u64> { process(pid).map(|item| item.birth) }
@@ -361,9 +352,9 @@ mod tests {
     }
     #[test]
     fn tracks_detached_descendants_without_claiming_unrelated_or_reused_pids() {
-        let root = Process { pid: 10, parent: 1, group: 10, birth: 100, zombie: false, work: 0 };
-        let detached = Process { pid: 11, parent: 10, group: 11, birth: 200, zombie: false, work: 0 };
-        let unrelated = Process { pid: 12, parent: 1, group: 12, birth: 300, zombie: false, work: 0 };
+        let root = Process { pid: 10, parent: 1, group: 10, birth: 100, zombie: false };
+        let detached = Process { pid: 11, parent: 10, group: 11, birth: 200, zombie: false };
+        let unrelated = Process { pid: 12, parent: 1, group: 12, birth: 300, zombie: false };
         let mut tree = Tree { roots: HashMap::from([(10, 100)]), known: HashMap::from([(10, 100)]) };
         tree.refresh(&HashMap::from([(10, root), (11, detached), (12, unrelated)]));
         assert_eq!(tree.known.len(), 2);
@@ -375,7 +366,7 @@ mod tests {
     #[test]
     fn reused_root_group_is_not_owned() {
         let mut tree = Tree { roots: HashMap::from([(10, 100)]), known: HashMap::from([(10, 100)]) };
-        tree.refresh(&HashMap::from([(10, Process { pid: 10, parent: 1, group: 10, birth: 999, zombie: false, work: 0 })]));
+        tree.refresh(&HashMap::from([(10, Process { pid: 10, parent: 1, group: 10, birth: 999, zombie: false })]));
         assert!(tree.known.is_empty());
         assert!(tree.roots.is_empty());
     }

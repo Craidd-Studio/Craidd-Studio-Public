@@ -411,33 +411,31 @@ for (const [language, method, command, files] of [
   });
 }
 
-test("an LLDB that needs 20 s to start is waited for, and the output says so", options, async (t) => {
-  const { cln } = await lab(t);
-  const folder = await mkdtemp(join(tmpdir(), "late-lldb-"));
-  t.after(() => rm(folder, { recursive: true, force: true }));
-  const real = execFileSync("sh", ["-c", "command -v lldb-dap"], { encoding: "utf8" }).trim();
-  // It works a little all the time, as one does whose files come slowly from a busy disk.
-  await writeFile(join(folder, "lldb-dap"), `#!/usr/bin/env python3
-import os, time
-began = time.monotonic()
-while time.monotonic() - began < 20:
-    turn = time.monotonic()
-    while time.monotonic() - turn < 0.01: pass
-    time.sleep(0.09)
-os.execv("${real}", ["lldb-dap"])
-`);
-  await chmod(join(folder, "lldb-dap"), 0o755);
-  const ide = await start(t, "late-lldb");
-  await openSolution(ide.app, cln, "lab");
-  await ide.app.invoke("set_tool_default", { language: "rust", role: "debugger", path: join(folder, "lldb-dap") });
-  await ide.breakpoint("src/main.tsx", 11);
-  await ide.key(F5);
-  await ide.said(/is still starting after 15 seconds/, 90_000);
-  await ide.app.screenshot("still-starting");
-  await ide.at("main.tsx:11", 60_000);
-  await ide.key([SHIFT, F5]);
-  await gone(ide);
-});
+for (const answers of [true, false]) {
+  test(`an LLDB that has not answered after 15 s is waited for: ${answers ? "it answers after 20 s" : "it never does, and Stop leaves nothing"}`, options, async (t) => {
+    await free();
+    const { cln } = await lab(t);
+    const folder = await mkdtemp(join(tmpdir(), "late-lldb-"));
+    t.after(() => rm(folder, { recursive: true, force: true }));
+    const real = execFileSync("sh", ["-c", "command -v lldb-dap"], { encoding: "utf8" }).trim();
+    await writeFile(join(folder, "lldb-dap"), `#!/bin/sh\n${answers ? `sleep 20; exec '${real}'` : "sleep 600 & wait"}\n`);
+    await chmod(join(folder, "lldb-dap"), 0o755);
+    const ide = await start(t, answers ? "late-lldb" : "stuck-lldb");
+    await openSolution(ide.app, cln, "lab");
+    await ide.app.invoke("set_tool_default", { language: "rust", role: "debugger", path: join(folder, "lldb-dap") });
+    await ide.breakpoint("src/main.tsx", 11);
+    await ide.key(F5);
+    await ide.said(/is still starting after 15 seconds/, 90_000);
+    await ide.app.screenshot("still-starting");
+    if (answers) await ide.at("main.tsx:11", 60_000);
+    const parts = await ownProcesses(ide.app, /lldb-dap|sleep 600|CRAIDD_NODE_DEBUG_ADAPTER|CRAIDD_LLDB_DAP|npm run dev|vite/);
+    assert.ok(parts.length >= 4, `the adapter, LLDB or its stand-in, and the server: ${parts.length}`);
+    await ide.key([SHIFT, F5]);
+    await gone(ide);
+    await ide.ended();
+    await until("everything has ended", async () => !parts.some(alive) && !await served(), 10_000);
+  });
+}
 
 test("without a usable Node, Rust is still debugged and the reason is shown", options, async (t) => {
   const { cln } = await lab(t);
