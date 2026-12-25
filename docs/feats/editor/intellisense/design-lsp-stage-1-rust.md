@@ -48,7 +48,7 @@ Verified against the source on this branch.
 | Tool discovery | `toolchain.rs` static `catalog(language)` of `(role, name)` pairs, `resolve_tool(language, role)`, preferences in `~/.craidd-studio/user_preferences.toml` | Add a `language_server` role to the Rust entry. |
 | Problems panel | `useBuild.problems` (`BuildProblem`: file, line, column, severity, message, code) and linked-window problems carrying `windowLabel` / `projectName` | Add an LSP diagnostic source beside it. |
 | Editor | `@monaco-editor/react` `<Editor path={fileId}>` in `CodeView.tsx` and `SideEditor.tsx`. Two views can show the same file, so a model is shared. | Document tracking is per model, not per view. |
-| Disk changes | `stat_files`-on-focus and conflict/reload through `solutionStore`. No file watcher. | See [External disk changes](#external-disk-changes). |
+| Disk changes | `stat_files` on focus, and about every 2 s while the window is visible, with conflict/reload through `solutionStore`. No file watcher. | See [External disk changes](#external-disk-changes). |
 | Tests | `src-tauri/tests/process_cleanup.rs` (production supervisor, no GTK); `node --test` suites | Same shapes for LSP tests. |
 
 Gaps found while reading, to be resolved during implementation, not assumed here:
@@ -500,6 +500,15 @@ Corollaries:
 - Craidd never infers "file changed on disk" from a server message.
 - When Craidd reloads a document from disk, the bridge sends that to the server as an ordinary content change (same path as any edit). Server and editor therefore agree on buffer text from Craidd's side regardless of what the server's watcher saw.
 - Open documents are analysed from the buffer the server was sent, not from disk; the server's watcher is not relied on for them.
+
+**Outside edits while the window keeps focus (lead's decision, 25 December 2026, CJB 59642eb4).** Reload on focus alone missed an edit made by another program while the user stayed in Craidd. Craidd now also checks its open files about every 2 s while the window is visible. It doesn't use a file-watching library: notifications may not arrive on shared folders, and a new dependency needs the user's approval.
+
+- **One route.** The check is the focus reload (`refreshDiskStates`) with `settled: true`. A clean tab reloads, a tab with unsaved edits keeps them and is marked "Changed on disk", and the language server sees the reload as an ordinary edit. When a check finds a change, Craidd also does what it does on focus for servers that compare timestamps (`lsp_check_files`).
+- **Cost.** One `stat_files` call for all open files. A file is read only when its time or size changed. The next check is scheduled when the last one has finished, so a slow disk can't pile them up. Measured on the Arch host with 30 open files, idle for 60 s, three runs each: the app and its page used about 90 ms of CPU time instead of about 23 ms, or roughly 0.1% of one core more.
+- **Half-written files.** A change counts only when two checks in a row see the same time and size, and the file still has them after it was read. So an outside edit shows after 2 to 4 s. A file that has become empty doesn't empty its tab: the tab keeps its text and is marked "Changed on disk". A deleted or unreadable file doesn't change the text either. Returning to the window still loads an empty file, as before.
+- **Craidd's own saves** store the new time and size with the tab, so they aren't outside edits. A check that started before a save finished is dropped for that tab.
+- **Cursor and scroll position.** A reload replaces only the lines that differ. A cursor outside them stays with its text; one inside them keeps its line and column. The scroll position is put back.
+- **Limit.** An edit that keeps both the time and the size is noticed on focus or when its tab is shown, as before, because only reading the file reveals it. File Discovery isn't part of this check.
 
 **Keeping a Craidd-native watcher possible.** A future Craidd watcher must not require an LSP redesign. The seam is a single backend function, `notify_files_changed(session, changes)`, that would send `workspace/didChangeWatchedFiles`. It is not implemented or advertised in Stage 1. Adding it later means: advertise the capability for that language, route events from the Craidd watcher to the function, and switch the server's watcher option to the client setting. Identity hashing already includes the watcher setting (it is part of `initializationOptions`), so the switch is a clean restart, not a special case.
 
@@ -1212,5 +1221,5 @@ Philosophy amendments are applied or withdrawn before the stage they govern is m
 
 ---
 
-*Last updated: Phase 3.y, 24 December 2026 (a server refresh reaches files behind other tabs; Stage 1 proposal; pull diagnostics in Stage 1b, decisions 16–18 approved, decisions 19–36 and 38 and amendments A2, A4 approved; A2 wording corrected and decision 39 recorded under stand-in approvals DA-4 and DA-5; Stage 1c plan linked, decisions 40–51 and 53–55 approved as stand-ins (DA-14), decisions 52 and 56 approved by the architect, A7 applied, A6 applied (check at `882045f`), G4 Pass, G3 pending (14 November 2026); decision 37 keeps V16 open). Author(s): ShinkuKira21*
+*Last updated: Phase 3.y, 25 December 2026 (open files are checked for outside edits while the window is visible; a server refresh reaches files behind other tabs; Stage 1 proposal; pull diagnostics in Stage 1b, decisions 16–18 approved, decisions 19–36 and 38 and amendments A2, A4 approved; A2 wording corrected and decision 39 recorded under stand-in approvals DA-4 and DA-5; Stage 1c plan linked, decisions 40–51 and 53–55 approved as stand-ins (DA-14), decisions 52 and 56 approved by the architect, A7 applied, A6 applied (check at `882045f`), G4 Pass, G3 pending (14 November 2026); decision 37 keeps V16 open). Author(s): ShinkuKira21*
 *This document is a design.*

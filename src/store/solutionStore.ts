@@ -13,7 +13,7 @@ import type {
 import { findFileTab, isFileTab, PROFILER_TAB_ID } from "../types/project";
 import { languageFromFilename, monacoLanguageForFilename, projectExtensions, projectWellKnownFiles, languageMeta } from "../lib/languages";
 import { seedMainChoices, syncMainChoices } from "./buildStore";
-import { checkDisk, diskChanged, identityOf, splitMark, withMark, type DiskCheck, type DiskIdentity } from "../lib/diskIdentity";
+import { checkDisk, diskChanged, identityOf, splitMark, statChanged, withMark, type DiskCheck, type DiskIdentity, type DiskStat } from "../lib/diskIdentity";
 
 async function publishSavedSource(fileId: string): Promise<void> {
   window.dispatchEvent(new CustomEvent("craidd:file-saved", { detail: fileId }));
@@ -130,7 +130,8 @@ interface SolutionState {
   saveFile: (fileId: string, force?: boolean) => Promise<"saved" | "conflict" | "error">;
   saveFileAs: (fileId: string, newPath: string) => Promise<void>;
   /** `verifyContent`: confirm a stat that looks unchanged by reading the file (before Run and linked saves). */
-  refreshDiskStates: (options?: { verifyContent?: boolean }) => Promise<void>;
+  /** `settled`: the regular check while the window is visible (see `settledChanges`). */
+  refreshDiskStates: (options?: { verifyContent?: boolean; settled?: boolean }) => Promise<void>;
   refreshDiskStateFor: (fileId: string) => Promise<void>;
   discardTab: (fileId: string) => void;
 }
@@ -1759,16 +1760,33 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
         { paths }
       );
       const byPath = new Map(stats.map((s) => [s.path, s]));
+      const settled = options?.settled === true;
+      const tabs = settled ? settledChanges(state.tabs.filter(isFileTab), byPath) : state.tabs.filter(isFileTab);
+      if (settled && !tabs.length) return;
       const checks = new Map<string, { identity: DiskIdentity; check: DiskCheck }>();
-      for (const t of state.tabs.filter(isFileTab)) {
+      for (const t of tabs) {
         const st = byPath.get(t.fileId);
         if (!st || !t.diskIdentity) continue;
+        // Most likely a write that has only begun: the tab keeps its text until the file has some, or the user returns to the window.
+        if (settled && st.exists && st.size === 0 && t.diskIdentity.size > 0) {
+          checks.set(t.fileId, { identity: t.diskIdentity, check: { diskState: "newer" } });
+          continue;
+        }
         // A clean tab is always confirmed by content, so a change that keeps the time and size still reloads it.
         const check = await checkDisk(t.diskIdentity, st, () => invoke<string>("read_file", { path: t.fileId }),
-          !t.dirty || options?.verifyContent === true);
+          !settled && (!t.dirty || options?.verifyContent === true));
+        // The file is there but would not be read: the next check tries again.
+        if (settled && check.diskState === "newer" && check.text === undefined) judged.delete(t.fileId);
         checks.set(t.fileId, { identity: t.diskIdentity, check });
       }
+      if (settled) {
+        // A file written again while it was read is left for the next check.
+        const after = await invoke<DiskStatOf[]>("stat_files", { paths: [...checks.keys()] });
+        for (const s of after) if (statKey(s) !== statKey(byPath.get(s.path)!)) { checks.delete(s.path); judged.delete(s.path); }
+        if (!get().tabs.some((t) => t.kind === "file" && applyDiskCheck(t, checks.get(t.fileId)) !== t)) return;
+      }
       set((s) => ({ tabs: s.tabs.map((t) => t.kind === "file" ? applyDiskCheck(t, checks.get(t.fileId)) : t) }));
+      if (settled) window.dispatchEvent(new CustomEvent("craidd:outside-edit"));
     } catch (err) {
       logErr("refreshDiskStates failed:", err);
     }
@@ -1799,6 +1817,35 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
   },
   });
 });
+
+type DiskStatOf = DiskStat & { path: string };
+const statKey = (s: DiskStat) => `${s.exists} ${s.readable} ${s.mtimeMs} ${s.size}`;
+/** What the last regular check saw of each changed file, and what it has already dealt with. */
+let lastSeen = new Map<string, string>();
+const judged = new Map<string, string>();
+
+/**
+ * The tabs the regular check has to act on: their file no longer has the time and size the tab last synced, two
+ * checks in a row saw it the same (so nobody is still writing it), and that state has not been dealt with yet.
+ */
+function settledChanges(tabs: FileEditorTab[], stats: Map<string, DiskStatOf>): FileEditorTab[] {
+  const seen = new Map<string, string>();
+  const ready = tabs.filter((t) => {
+    const st = stats.get(t.fileId);
+    if (!st || !t.diskIdentity || t.readOnly) return false;
+    if (st.exists && !statChanged(t.diskIdentity, st) && t.diskState === "inSync") { judged.delete(t.fileId); return false; }
+    const key = statKey(st);
+    seen.set(t.fileId, key);
+    // An edit undone since makes the tab clean, which changes what the same file means for it.
+    const now = `${key} ${t.dirty}`;
+    if (lastSeen.get(t.fileId) !== key || judged.get(t.fileId) === now) return false;
+    judged.set(t.fileId, now);
+    return true;
+  });
+  lastSeen = seen;
+  for (const path of judged.keys()) if (!seen.has(path)) judged.delete(path);
+  return ready;
+}
 
 /**
  * Apply a disk check made against `identity`. A tab saved, reloaded or edited
