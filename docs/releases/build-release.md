@@ -3,8 +3,9 @@
 **Roadmap track:** Wider Linux IDE release gate.
 
 The release `.deb` and `.rpm` are built in a clean Linux Mint 22.3 VM
-([shipping policy](policy-shipping.md), section 6). The setup steps have been
-run in that VM; the build has not yet.
+([shipping policy](policy-shipping.md), section 6). On 25 December
+2026 the setup steps and two trial builds (without `--tag`) ran there; no
+tagged or release build has.
 
 ## Tools
 
