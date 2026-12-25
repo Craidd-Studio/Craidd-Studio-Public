@@ -281,14 +281,19 @@ and kernel, tool versions, lock file hashes, highest glibc symbol, the number
 of open notice items, the commands, and each asset's size and SHA-256. It has
 no host or user name, and no real build folder.
 
-### Required before the first release
+### Build environment
 
-- One named build environment, preferably a clean virtual machine of the
-  oldest supported distribution.
-- Pinned tool versions. The record states them, but nothing fixes them: there
-  is no `rust-toolchain.toml`, `.nvmrc` or `engines` field.
-- A release built from the tag, not from an agent worktree, a shared folder or
-  an untagged commit. The script cannot tell where it runs.
+The operator chose a clean Linux Mint 22.3 VM on 25 December 2026.
+[Building the release packages](build-release.md) gives the steps. Rust, Node
+and npm are pinned (`rust-toolchain.toml`, `.nvmrc`, `engines`), and the
+assembly script refuses other versions when given a tag. The record states the
+versions used.
+
+**Required before the first release:**
+
+- Run the steps in that VM, and compare two clean builds there.
+- Build the release from the tag, not from an agent worktree, a shared folder
+  or an untagged commit. The script cannot tell where it runs.
 
 A hand-written or script-written record states how a file was built. It is not
 proof. GitHub artifact attestations would add verifiable provenance but need a
@@ -421,7 +426,7 @@ Posted to the Clanker Job Board (CJB) on 23 December 2026.
 | G2 | Release assembly script: built, see section 6 | `124c4c36-3c3c-4763-8a9d-45ae79444b8c` |
 | G3 | Packaging details, licence texts and artwork: built, see section 2 | `6e419b4c-9344-4ba8-828a-0da02fbef766`, `919a77f0-6077-49d3-a2b2-1f5b5285332b` |
 | G4 | Install, upgrade, downgrade and uninstall of the candidate's packages (after G2, G3) | `9569c896-d4ae-40de-9498-1c4bd86a256a` |
-| G5 | Pinned tools, a named build environment, two-build comparison | `697ce4d7-bad4-43cc-a5e1-3d9ce9a0d4ea` |
+| G5 | Tools pinned and build machine chosen (section 6); build and comparison in that VM open | `697ce4d7-bad4-43cc-a5e1-3d9ce9a0d4ea` |
 | G6 | README claim about published builds: reworded | `c3ad3a81-fd25-4f7b-90ea-14f874b3a7bf` |
 
 ### Operator decisions, 25 December 2026

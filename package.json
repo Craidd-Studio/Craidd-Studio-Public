@@ -2,6 +2,11 @@
   "name": "craidd-studio",
   "private": true,
   "license": "Apache-2.0",
+  "engines": {
+    "node": "24.21.0",
+    "npm": "11.19.0"
+  },
+  "packageManager": "npm@11.19.0",
   "version": "0.1.0",
   "type": "module",
   "scripts": {

@@ -1,0 +1,4 @@
+# The release build uses this compiler. Keep in step with docs/releases/build-release.md.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

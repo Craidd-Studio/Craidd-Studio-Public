@@ -2,7 +2,8 @@
 //
 //   npm run release:assemble [-- options]
 //
-//   --tag vX.Y.Z   require every version file to match this tag
+//   --tag vX.Y.Z   require every version file to match this tag, and the pinned
+//                  Rust, Node and npm versions (otherwise a difference is a warning)
 //   --offline      build from the npm cache and cargo registry only
 //   --check        run the refusals and stop before building
 //   --root DIR     work on another checkout
@@ -21,6 +22,7 @@ import { release } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildFolders, findLeaks, neutral, remappedFlags } from "./release-paths.mjs";
+import { pinnedTools, toolMismatches } from "./release-tools.mjs";
 
 // The formats of a release. Change this line to add or drop one.
 const FORMATS = ["deb", "rpm"];
@@ -122,6 +124,14 @@ function main() {
   const commit = output("git", ["rev-parse", "HEAD"]);
   if (options.check) return console.log(`ready: version ${version} at ${commit}`);
 
+  const other = toolMismatches(pinnedTools(root), {
+    rustc: output("rustc", ["--version"]).split(" ")[1],
+    node: process.versions.node,
+    npm: output("npm", ["--version"]),
+  });
+  if (other.length && options.tag) throw new Error(`other tool versions:\n  ${other.join("\n  ")}`);
+  for (const line of other) console.warn(`warning: ${line}`);
+
   // A target folder of its own, empty, so nothing from earlier builds is released.
   const targetDir = join(root, "src-tauri/target/release-assembly");
   rmSync(targetDir, { recursive: true, force: true });
@@ -167,6 +177,7 @@ function main() {
     `cargo: ${output("cargo", ["--version"])}`,
     `node: ${process.version}`,
     `npm: ${output("npm", ["--version"])}`,
+    `pinned tool versions: ${other.length ? `NOT followed: ${other.join("; ")}` : "followed"}`,
     `tauri CLI: ${output("npm", ["run", "--silent", "tauri", "--", "--version"])}`,
     `package-lock.json sha256: ${sha256(join(root, "package-lock.json"))}`,
     `src-tauri/Cargo.lock sha256: ${sha256(join(root, "src-tauri/Cargo.lock"))}`,
