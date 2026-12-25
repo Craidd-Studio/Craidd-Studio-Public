@@ -15,8 +15,8 @@ checks below. It isn't a release candidate yet, because:
 | Blocker | Why it blocks | Job |
 | --- | --- | --- |
 | Human acceptance | Everything here was run by scripts. No person has accepted this build, and Stage 1 IntelliSense gate G1 is a recorded Fail awaiting a rerun | `1fa256d1` |
-| Install and upgrade tests | The second candidate (`13def46`) installed, upgraded, downgraded and was removed on Mint 22.3, Fedora 45 and Debian 13, and new C++, Rust and Tauri projects worked where tried. It **failed** on one fault: LLDB 18 and 19 ignored the environment of a debugged program. Fixed; the third candidate must be tested. Ubuntu not run. C# debugging not tested: no `netcoredbg` | `9569c896` |
-| Frozen release build | Two candidates were built in the clean Mint VM and rejected; a third is frozen. The published files need a build from the tag | `5720d736` |
+| Install and upgrade tests | The second candidate (`13def46`) installed, upgraded, downgraded and was removed on Mint 22.3, Fedora 45 and Debian 13, and new C++, Rust and Tauri projects worked where tried. It **failed** on one fault: LLDB 18 and 19 ignored the environment of a debugged program. Fixed: the third candidate (`c4ca43f`) passed that check on Mint 22.3 and Debian 13. A new user's first steps on it then showed that closing a window, logging out or renaming a folder could lose unsaved work, and that breakpoints never stopped in a CMake project with a profile. These are fixed; the fourth candidate must be tested in full. Ubuntu not run. C# debugging not tested: no `netcoredbg` | `9569c896` |
+| Frozen release build | Three candidates were built in the clean Mint VM and rejected; a fourth comes next. The published files need a build from the tag | `5720d736` |
 
 The false "Save failed" on VirtualBox shared folders is
 [fixed](#fixed-after-this-report) and passes on a real share in Linux Mint.
@@ -180,6 +180,7 @@ Merged into local `master` on 24 December 2026, each after lead review:
 | `33babef` | New C++ and C# projects build and run; the rpm leaves no empty folder. Found by testing the first candidate |
 | `e371d7e`, `cfd3eae` | Install test script; release notes draft for 0.1.0 |
 | `458dc52` | LLDB 18 and 19 get a debugged program's environment. Found by testing the second candidate |
+| `a6a833b` | Closing a window asks about unsaved files, and so does the desktop's log-out dialog; a renamed folder keeps its open files; a read-only file is not replaced; breakpoints stop in a CMake project with a profile; Debug takes a Rust program argument and names a profile it does not use. Found by testing the third candidate |
 
 **Debugging Node and Tauri windows.** The independent tester failed it twice:
 a release build started by a command opened the debug port, and with two paused
