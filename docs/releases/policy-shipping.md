@@ -1,7 +1,8 @@
 # Shipping policy: GitHub Releases
 
 **Roadmap track:** Wider Linux IDE release gate.
-**Status:** Draft for the operator's review, 23 December 2026. Not in force until the operator approves it. It approves no release.
+**Status:** Draft. The operator confirmed its open shipping choices on 25
+December 2026 ([section 10](#10-decisions-and-gaps)). It approves no release.
 
 How Craidd Studio IDE builds are distributed through GitHub Releases. Each
 section separates **Works today** (with the file or command that shows it)
@@ -32,14 +33,15 @@ publication.** No agent or workflow does.
 
 | Format | Built today | Installed and tested | In the first release |
 | --- | --- | --- | --- |
-| `.deb` | Yes (built at `48c56fc`, not installed) | Ubuntu 26.04, Linux Mint 22.3 and Debian 13, from `409c7fa`. Not from the current candidate | Proposed: yes |
-| `.rpm` | Yes (built at `48c56fc`, not installed) | Fedora Workstation 45, from `409c7fa` and `a7839d6`. Not from the current candidate | Proposed: yes |
-| AppImage | Configured (`bundle.targets: "all"`), not built or checked for this policy | Never | Proposed: no, until built and tested |
-| Portable `.zip` or `.tar.gz` of the program | **No.** Nothing in the repository makes one, and Tauri's Linux bundler has no such target | Never | Proposed: no, unless the operator asks for it |
+| `.deb` | Yes (built at `48c56fc`, not installed) | Ubuntu 26.04, Linux Mint 22.3 and Debian 13, from `409c7fa`. Not from the current candidate | Yes |
+| `.rpm` | Yes (built at `48c56fc`, not installed) | Fedora Workstation 45, from `409c7fa` and `a7839d6`. Not from the current candidate | Yes |
+| AppImage | Configured (`bundle.targets: "all"`), not built or checked for this policy | Never | No |
+| Portable `.zip` or `.tar.gz` of the program | **No.** Nothing in the repository makes one, and Tauri's Linux bundler has no such target | Never | No |
 | Source archives (`.zip`, `.tar.gz`) | GitHub attaches them to every release from the tag | Not tested as a build input | Present automatically |
 | Run from source | `npm install` then `npm run tauri dev` ([README](../../README.md#getting-started)) | Yes, in development and the VM lanes | Documented, not a release asset |
 
-Flatpak, Snap, AUR and package repositories (apt, dnf) are not configured.
+The operator decided on 25 December 2026 that releases carry `.deb` and `.rpm`
+only. Flatpak, Snap, AUR and package repositories (apt, dnf) are not configured.
 
 A GitHub source archive is not a program download. Release notes must not
 call it the `.zip` of Craidd Studio.
@@ -66,7 +68,8 @@ Source: [`tauri.conf.json`](../../src-tauri/tauri.conf.json); checked on
 - Both install third-party notices and the Rust standard library's copyright
   file, under `/usr/share/doc/craidd-studio/` (`.deb`) or
   `/usr/share/licenses/craidd-studio/` (`.rpm`).
-- Nothing is signed.
+- Nothing is signed. The operator decided on 25 December 2026 that the first
+  pre-release is published unsigned and says so.
 
 `npm run notices` writes the notices
 ([`scripts/third-party-notices.mjs`](../../scripts/third-party-notices.mjs));
@@ -74,14 +77,22 @@ bundling runs it. It uses only what is on the build machine and fails on a
 licence it does not accept, or on a component with no licence text that
 [`scripts/notices-open.json`](../../scripts/notices-open.json) does not list.
 
-**Required before the first release** (open items):
+### Licences and artwork
 
-- **Licence texts.** Sixteen components ship none: seven Rust crates and nine
-  libraries copied inside `monaco-editor`. The notices name each one.
-- **Codicon font** (inside `monaco-editor`): its licence is not stated in the
-  installed package. Confirm it and add the attribution.
-- **Logos** under `public/` (`tauri.svg`, `vite.svg`, `language-icons/`): no
-  source or licence is recorded.
+- **Licence texts.** Sixteen components ship none. Each text was downloaded
+  from the project's own repository at the matching version and is kept, with
+  its source, in [`scripts/licences/`](../../scripts/licences/record.json).
+  The notices script fails when a recorded version no longer matches.
+- **Codicon font** (inside `monaco-editor`): CC-BY-4.0, attributed to
+  Microsoft Corporation in the notices.
+- **Language icons** under `public/language-icons/`: unmodified from Devicon at
+  a recorded commit, MIT ([record](../../public/language-icons/README.md)).
+  The logos remain their owners' trademarks.
+- **Craidd's own artwork** (the application icon, `app-craidd-icon.svg`,
+  `CHeart.svg`): made by the operator in Photopea, with inspiration from AI.
+- **Starter-project logos** are gone. `vite.svg` was unused. Tauri licenses
+  its logo as CC-BY-NC-ND, so Tauri templates now show a plain window icon.
+
 - **Contact.** Decided on 25 December 2026: the project's
   [GitHub issues page](https://github.com/Craidd-Studio/Craidd-Studio-Public/issues).
   No email address is given until the project has its own email server; one
@@ -104,8 +115,7 @@ The `.icns` and `.ico` icons in the bundle configuration do not imply any.
 | Arch Linux | Development host, running from source. No Arch package is produced |
 | ChromeOS Linux environment | Earlier user reports only; not requalified |
 
-**Required before the first release:** choose the build machine (see
-[section 6](#6-builds-and-provenance)) and check the highest `GLIBC_` symbol
+**Required before the first release:** check the highest `GLIBC_` symbol
 of each release binary (`objdump -T`) against the oldest supported
 distribution.
 
@@ -195,7 +205,9 @@ A release is marked **Latest** only when all of these hold:
 
 The [23 October assessment](public-release-readiness-2026-10-23.md) found the
 project not ready for the public-release gate. Until a later assessment says
-otherwise, anything published is a pre-release. `gh release create` marks a
+otherwise, anything published is a pre-release. The operator decided on 25
+December 2026 that the first public binary is version `0.1.0`, a pre-release
+and not Latest. `gh release create` marks a
 release Latest by default, so pre-releases need `--prerelease --latest=false`.
 
 ## 6. Builds and provenance
@@ -257,8 +269,7 @@ one of those paths is left in the program or in either package
 any other way, including plain `tauri build`, still contains the builder's home
 folder. It only reads from git: it does not push, tag or upload. `--offline`
 builds from the npm and cargo caches. The formats are one list, `FORMATS`, at
-the top of the script; `.deb` and `.rpm` are this draft's recommendation, not
-yet confirmed by the operator.
+the top of the script; `.deb` and `.rpm` are the formats the operator chose.
 
 It was run on 25 December 2026 from clean local clones on the Arch
 development host, without a tag. With the mapping turned off in a throwaway
@@ -400,7 +411,7 @@ gh release edit vPREVIOUS --repo Craidd-Studio/Craidd-Studio-Public --latest
 gh release edit vBAD --repo Craidd-Studio/Craidd-Studio-Public --prerelease --latest=false
 ```
 
-## 10. Gaps and decisions
+## 10. Decisions and gaps
 
 Posted to the Clanker Job Board (CJB) on 23 December 2026.
 
@@ -408,29 +419,22 @@ Posted to the Clanker Job Board (CJB) on 23 December 2026.
 | --- | --- | --- |
 | G1 | Version command and check: built, see section 4 | `5f78f234-53f7-47d2-97b0-a961810973cb` |
 | G2 | Release assembly script: built, see section 6 | `124c4c36-3c3c-4763-8a9d-45ae79444b8c` |
-| G3 | Packaging details: built; open items in section 2 | `6e419b4c-9344-4ba8-828a-0da02fbef766` |
+| G3 | Packaging details, licence texts and artwork: built, see section 2 | `6e419b4c-9344-4ba8-828a-0da02fbef766`, `919a77f0-6077-49d3-a2b2-1f5b5285332b` |
 | G4 | Install, upgrade, downgrade and uninstall of the candidate's packages (after G2, G3) | `9569c896-d4ae-40de-9498-1c4bd86a256a` |
 | G5 | Pinned tools, a named build environment, two-build comparison | `697ce4d7-bad4-43cc-a5e1-3d9ce9a0d4ea` |
 | G6 | README claim about published builds: reworded | `c3ad3a81-fd25-4f7b-90ea-14f874b3a7bf` |
 
-Signing, a portable archive and AppImage have no job: they wait for the
-decisions below.
+### Operator decisions, 25 December 2026
 
-### Operator decisions
-
-1. **Formats for the first release.** Recommended: `.deb` and `.rpm` only.
-   A portable `.zip` or AppImage adds building and testing work.
-2. **First public binary.** Recommended: a pre-release, not Latest, until the
-   roadmap's language gate and the failures in the latest assessment are
-   closed or a narrower scope is written down.
-3. **First version number.** The files say `0.1.0` and nothing has been
-   released under it.
-4. **Signing.** Recommended: publish the first pre-release unsigned, saying
-   so. Decide on a signing key, and who holds it, before the first Latest.
-5. **Build environment.** Recommended: a clean Linux Mint 22.3 or Ubuntu
-   24.04 VM, whose glibc is 2.39. Ubuntu 24.04 itself has not been tested.
-6. **Bundle identifier.** Decided on 25 December 2026:
-   `com.skira21.craidd-studio`.
+| Question | Decision |
+| --- | --- |
+| Formats | `.deb` and `.rpm` only |
+| First public binary | A pre-release, not Latest |
+| First version number | `0.1.0` |
+| Signing | The first pre-release is unsigned and says so. A signing key, and who holds it, is decided before the first Latest |
+| Build environment | A clean Linux Mint 22.3 VM |
+| Application ID | `com.skira21.craidd-studio` |
+| Contact | The GitHub issues page; no email address for now |
 
 ---
 
