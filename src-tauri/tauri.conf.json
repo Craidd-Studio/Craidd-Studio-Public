@@ -7,6 +7,7 @@
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "npm run build",
+    "beforeBundleCommand": "npm run notices",
     "frontendDist": "../dist"
   },
   "app": {
@@ -29,11 +30,29 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Craidd Studio",
+    "homepage": "https://github.com/Craidd-Studio/Craidd-Studio-Public",
+    "license": "Apache-2.0",
+    "longDescription": "Craidd Studio is a solution-first IDE for projects that span languages and processes. Linked windows let you work across a client, an API and a native library. It is an early alpha. Compilers, language servers, debuggers and profilers are not bundled: it discovers the ones installed on your system.",
     "linux": {
       "deb": {
         "desktopTemplate": "linux/hidden-desktop.desktop.hbs",
         "files": {
-          "/usr/share/applications/craidd-studio.desktop": "linux/craidd-studio.desktop"
+          "/usr/share/applications/craidd-studio.desktop": "linux/craidd-studio.desktop",
+          "/usr/share/metainfo/com.skira24.craidd-studio.metainfo.xml": "linux/com.skira24.craidd-studio.metainfo.xml",
+          "/usr/share/doc/craidd-studio/copyright": "../LICENSE",
+          "/usr/share/doc/craidd-studio/THIRD-PARTY-NOTICES.txt": "notices/THIRD-PARTY-NOTICES.txt",
+          "/usr/share/doc/craidd-studio/RUST-STANDARD-LIBRARY.html": "notices/RUST-STANDARD-LIBRARY.html"
+        }
+      },
+      "rpm": {
+        "desktopTemplate": "linux/hidden-desktop.desktop.hbs",
+        "files": {
+          "/usr/share/applications/craidd-studio.desktop": "linux/craidd-studio.desktop",
+          "/usr/share/metainfo/com.skira24.craidd-studio.metainfo.xml": "linux/com.skira24.craidd-studio.metainfo.xml",
+          "/usr/share/licenses/craidd-studio/LICENSE": "../LICENSE",
+          "/usr/share/licenses/craidd-studio/THIRD-PARTY-NOTICES.txt": "notices/THIRD-PARTY-NOTICES.txt",
+          "/usr/share/licenses/craidd-studio/RUST-STANDARD-LIBRARY.html": "notices/RUST-STANDARD-LIBRARY.html"
         }
       }
     },

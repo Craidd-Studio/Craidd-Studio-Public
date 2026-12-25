@@ -1,0 +1,24 @@
+{
+  "missingText": [
+    "@vscode/l10n",
+    "alloc-stdlib 0.2.4",
+    "dlopen2 0.8.2",
+    "jsonc-parser",
+    "monaco-lsp-client",
+    "unic-char-property 0.9.0",
+    "unic-char-range 0.9.0",
+    "unic-common 0.9.0",
+    "unic-ucd-ident 0.9.0",
+    "unic-ucd-version 0.9.0",
+    "vscode-css-languageservice",
+    "vscode-html-languageservice",
+    "vscode-json-languageservice",
+    "vscode-languageserver-textdocument",
+    "vscode-languageserver-types",
+    "vscode-uri"
+  ],
+  "questions": [
+    "Codicon font (monaco-editor, codicon.ttf): monaco-editor ships no separate licence for it. Its upstream licence still has to be confirmed and attributed.",
+    "Logos shipped from public/ (tauri.svg, vite.svg, language-icons/*.svg): the repository records no source or licence for them, and several are trademarks."
+  ]
+}

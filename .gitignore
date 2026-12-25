@@ -66,3 +66,6 @@ workspaces/profiling-perf-backend/__pycache__/
 
 # UI harness evidence (tests/ui)
 test-results/
+
+# Third-party notices generated for packaging (npm run notices)
+src-tauri/notices/
