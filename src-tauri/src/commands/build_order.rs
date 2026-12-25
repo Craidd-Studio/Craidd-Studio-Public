@@ -416,6 +416,18 @@ fn cmake_directory(spec: &BuildSpec) -> Result<String, String> {
         .ok_or_else(|| "CMake build directory is missing".into())
 }
 
+/// The build folder of a step that only prepares it, such as `cmake -S . -B build`.
+fn cmake_prepared_directory(spec: &BuildSpec) -> Option<String> {
+    if spec.args.iter().any(|arg| matches!(arg.as_str(), "--build" | "--install" | "--open" | "--workflow" | "-E" | "-P")) {
+        return None;
+    }
+    let index = spec.args.iter().position(|arg| arg.starts_with("-B"))?;
+    match &spec.args[index][2..] {
+        "" => spec.args.get(index + 1).cloned(),
+        attached => Some(attached.into()),
+    }
+}
+
 fn dotnet_target(
     spec: &BuildSpec,
     job: &OrderJob,
@@ -558,7 +570,8 @@ pub fn execute(
                 ));
                 let spec = &specs[name];
                 if configuration(solution, name)?.method.as_deref() == Some("cmake") {
-                    let directory = cmake_directory(spec)?;
+                    let prepared = cmake_prepared_directory(spec);
+                    let directory = prepared.clone().map_or_else(|| cmake_directory(spec), Ok)?;
                     let output = spec.cwd.join(&directory);
                     if !output.starts_with(&root)
                         || output
@@ -570,18 +583,20 @@ pub fn execute(
                                 .into(),
                         );
                     }
-                    command(
-                        spec,
-                        &[
-                            "-S".into(),
-                            ".".into(),
-                            "-B".into(),
-                            directory,
-                            format!("-DCMAKE_BUILD_TYPE={}", spec.profile),
-                        ],
-                        job,
-                        report,
-                    )?;
+                    if prepared.is_none() {
+                        command(
+                            spec,
+                            &[
+                                "-S".into(),
+                                ".".into(),
+                                "-B".into(),
+                                directory,
+                                format!("-DCMAKE_BUILD_TYPE={}", spec.profile),
+                            ],
+                            job,
+                            report,
+                        )?;
+                    }
                 }
                 command(spec, &spec.args, job, report)?;
                 if configuration(solution, name)?.method.as_deref() == Some("dotnet") {
@@ -997,6 +1012,33 @@ mod tests {
             .unwrap()
             .iter()
             .any(|line| line.contains("[Order 2/")));
+    }
+
+    #[test]
+    fn a_cmake_step_may_only_prepare_its_folder_inside_the_solution() {
+        let step = |command: &str| BuildSpec {
+            cwd: PathBuf::new(),
+            program: "cmake".into(),
+            args: parse_arguments(command).unwrap(),
+            env: BTreeMap::new(),
+            profile: "Debug".into(),
+        };
+        // As the project wizard writes it.
+        for command in ["-S . -B build -DCMAKE_BUILD_TYPE=Debug", "-S . -Bbuild", "-B build"] {
+            assert_eq!(cmake_prepared_directory(&step(command)).as_deref(), Some("build"), "{command}");
+        }
+        for command in ["--build build", "--build build -- -B", "-P script.cmake -B build", "-E rm -B build", "-S .", "-S . -B"] {
+            assert_eq!(cmake_prepared_directory(&step(command)), None, "{command}");
+        }
+
+        let (mut solution, request) = lab();
+        let native = solution.configs.iter_mut().find(|config| config.method.as_deref() == Some("cmake")).unwrap();
+        let name = native.name.clone();
+        native.command = Some("cmake -S . -B ../../../outside".into());
+        native.profiles.clear();
+        let before = solution.configs.iter_mut().find(|config| config.name == request.configuration).unwrap();
+        before.order = serde_json::from_value(serde_json::json!({ "before": name })).unwrap();
+        assert!(execute(&solution, &request, &OrderJob::default(), &|_| {}).unwrap_err().contains("must stay inside the solution"));
     }
 
     /// Real tools, no scripts: run explicitly when dotnet and cmake are installed.

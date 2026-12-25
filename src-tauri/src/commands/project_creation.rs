@@ -204,7 +204,7 @@ fn plan(request: &CreationRequest) -> Result<CreationPlan, String> {
     if !template.available {
         return Err("This template is planned and cannot be created yet.".into());
     }
-    if !["net8.0", "net9.0", "net10.0"].contains(&request.dotnet_framework.as_str()) {
+    if !["net8.0", "net9.0", "net10.0", "net11.0"].contains(&request.dotnet_framework.as_str()) {
         return Err("Choose a supported .NET target framework.".into());
     }
     let parent_input = Path::new(&request.parent);
