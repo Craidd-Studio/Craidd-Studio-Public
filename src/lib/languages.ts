@@ -68,6 +68,11 @@ export const LANGUAGES: LanguageMeta[] = [
   },
 ];
 
+/** What people call a language, for messages. */
+export function languageLabel(id: string): string {
+  return LANGUAGES.find((language) => language.id === id)?.label ?? id;
+}
+
 export function languageMeta(id: Language): LanguageMeta {
   return LANGUAGES.find((l) => l.id === id) ?? LANGUAGES[LANGUAGES.length - 1];
 }

@@ -11,7 +11,7 @@ import type {
   ProjectKind,
 } from "../types/project";
 import { findFileTab, isFileTab, PROFILER_TAB_ID } from "../types/project";
-import { languageFromFilename, monacoLanguageForFilename, projectExtensions, projectWellKnownFiles, languageMeta } from "../lib/languages";
+import { languageFromFilename, monacoLanguageForFilename, projectExtensions, projectWellKnownFiles, languageLabel, languageMeta } from "../lib/languages";
 import { seedMainChoices, syncMainChoices } from "./buildStore";
 import { checkDisk, diskChanged, identityOf, splitMark, withMark, type DiskCheck, type DiskIdentity } from "../lib/diskIdentity";
 
@@ -1050,7 +1050,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
         );
         if (live) {
           throw new Error(
-            `This folder already has a live ${language} project (${f.path.split("/").pop()}). ` +
+            `This folder already has a live ${languageLabel(language)} project (${f.path.split("/").pop()}). ` +
             `Either pick a different language, or clean up the folder first.`,
           );
         }
@@ -1073,7 +1073,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
         );
         if (live) {
           throw new Error(
-            `This folder has a live ${c.language} project. ` +
+            `This folder has a live ${languageLabel(c.language)} project. ` +
             `Use Option 2 (point at the existing marker) or Option 3 (move elsewhere).`,
           );
         }
@@ -1164,7 +1164,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
         );
         if (liveOthers.length > 0) {
           throw new Error(
-            `This folder already has a live ${markerLanguage} project. Clean up the folder first.`,
+            `This folder already has a live ${languageLabel(markerLanguage)} project. Clean up the folder first.`,
           );
         }
       }
@@ -1225,7 +1225,7 @@ export const useSolution = create<SolutionState>((storeSet, get) => {
         );
         if (live) {
           throw new Error(
-            `This folder already has a live ${targetLanguage} project (${m.name}). Clean up the folder first.`,
+            `This folder already has a live ${languageLabel(targetLanguage)} project (${m.name}). Clean up the folder first.`,
           );
         }
       }

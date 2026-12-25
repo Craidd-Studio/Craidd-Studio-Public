@@ -62,6 +62,29 @@ fn catalog(language: &str) -> Result<&'static [(&'static str, &'static str)], St
     }
 }
 
+/// What people call a language, for messages.
+pub(crate) fn language_name(id: &str) -> &str {
+    match id {
+        "rust" => "Rust", "typescript" => "TypeScript", "javascript" => "JavaScript",
+        "cpp" => "C++", "csharp" => "C#", "python" => "Python",
+        other => other,
+    }
+}
+
+/// What people call a role of the catalog, for messages.
+fn role_name(role: &str) -> &str {
+    match role {
+        "build" => "build tool", "build_system" => "build system", "manager" => "toolchain manager",
+        "package_manager" => "package manager", "language_server" => "language server",
+        "sdk" => "SDK", "unity_debugger" => "Unity debugger",
+        other => other,
+    }
+}
+
+fn no_tool(language: &str, role: &str) -> String {
+    format!("No {} was found for {}. Install it, then rescan, or choose its path in File → Preferences → Toolchain.", role_name(role), language_name(language))
+}
+
 /// N of `lldb-dap-N`, as Debian, Ubuntu and LLVM's own packages name it.
 fn lldb_number(name: &str) -> Option<u32> {
     name.strip_prefix("lldb-dap-").filter(|number| number.bytes().all(|byte| byte.is_ascii_digit()))?.parse().ok()
@@ -590,7 +613,7 @@ pub fn resolve_tool(language: &str, role: &str) -> Result<PathBuf, String> {
     let snapshot = get_toolchain(language.into())?;
     if let Some(path) = snapshot.defaults.get(role) {
         if Path::new(path).is_file() { return Ok(PathBuf::from(path)); }
-        return Err(format!("Selected {role} tool is missing: {path}. Rescan or change it in Preferences."));
+        return Err(format!("The {} selected for {} is missing: {path}. Rescan or change it in File → Preferences → Toolchain.", role_name(role), language_name(language)));
     }
     if let Some(tool) = snapshot.tools.iter().find(|tool| tool.role == role && Path::new(&tool.path).is_file()) {
         return Ok(PathBuf::from(&tool.path));
@@ -599,11 +622,11 @@ pub fn resolve_tool(language: &str, role: &str) -> Result<PathBuf, String> {
         // Never scanned at all: first use is the discovery trigger.
         let fresh = scan(language)?;
         return fresh.tools.iter().find(|tool| tool.role == role).map(|tool| PathBuf::from(&tool.path))
-            .ok_or_else(|| format!("No {role} tool found for {language}. Install it or choose a path in Preferences."));
+            .ok_or_else(|| no_tool(language, role));
     }
     // get_toolchain already re-probed what the stored scan lacked, without writing it.
     snapshot.tools.iter().find(|tool| tool.role == role).map(|tool| PathBuf::from(&tool.path))
-        .ok_or_else(|| format!("No {role} tool found for {language}. Install it or choose a path in Preferences."))
+        .ok_or_else(|| no_tool(language, role))
 }
 
 /// `resolve_tool` plus the probed version, which is part of a language
@@ -915,6 +938,18 @@ mod tests {
         let (shown, changed) = with_reprobed("rust", vec![stored], &[], |_, role, name| (name == "lldb-dap").then(|| entry(role, name, &file)));
         assert!(changed && shown.len() == 1 && shown[0].version == "v");
         fs::remove_dir_all(Path::new(&file).parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn messages_call_every_tool_and_language_by_its_name_and_not_by_an_id() {
+        for language in ["rust", "typescript", "javascript", "cpp", "csharp", "python"] {
+            for (role, _) in catalog(language).unwrap() {
+                let text = no_tool(language, role);
+                assert!(!text.contains('_') && !text.contains("cpp") && !text.contains("csharp"), "{text}");
+            }
+        }
+        assert!(no_tool("rust", "language_server").starts_with("No language server was found for Rust. Install it"));
+        assert!(no_tool("cpp", "build_system").starts_with("No build system was found for C++."));
     }
 
     #[test]

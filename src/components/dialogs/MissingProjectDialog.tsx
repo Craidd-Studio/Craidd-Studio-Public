@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CraiddProject, Language } from "../../types/project";
-import { LANGUAGES } from "../../lib/languages";
+import { LANGUAGES, languageLabel } from "../../lib/languages";
 import { useSolution } from "../../store/solutionStore";
 
 type Option = "recreate" | "repoint" | "move";
@@ -127,7 +127,7 @@ export default function MissingProjectDialog({
           (p) => p.id !== project.id && p.path === rel,
         );
         if (live) {
-          return `This folder already has a live ${language} project (${f.name}).`;
+          return `This folder already has a live ${languageLabel(language)} project (${f.name}).`;
         }
       }
     }
@@ -214,7 +214,7 @@ export default function MissingProjectDialog({
               );
               if (live) {
                 setCraiddError(
-                  `This folder already has a live ${markerLanguage} project. Clean up first.`,
+                  `This folder already has a live ${languageLabel(markerLanguage)} project. Clean up first.`,
                 );
                 return;
               }
@@ -259,7 +259,7 @@ export default function MissingProjectDialog({
           );
           if (live) {
             setFolderError(
-              `This folder already has a live ${targetLanguage} project (${sameLang.name}).`,
+              `This folder already has a live ${languageLabel(targetLanguage)} project (${sameLang.name}).`,
             );
             setFolderScanning(false);
             return;

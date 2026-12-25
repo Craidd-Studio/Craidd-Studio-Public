@@ -85,11 +85,13 @@ export default function AppShell({ startProjectDialog = false, onCloseStartProje
     .find((config) => config.name === selectedConfigName);
   const savedProject = solution?.projects.find((project) => project.path === savedConfig?.target);
   const selectionName = savedConfig?.bestFit ? savedConfig.name : savedProject?.name ?? savedConfig?.name ?? null;
-  const missingChecks = toolchainChecks.filter((check) => check.missing.length > 0);
+  // In the solution's order, not that of the answers, or "Inspect tools" would open a different one each time.
+  const checksInOrder = projectLanguages.split(",").flatMap((language) => toolchainChecks.filter((check) => check.language === language));
+  const missingChecks = checksInOrder.filter((check) => check.missing.length > 0);
   const debugLanguages: Set<string> = new Set([...((solution?.configs) ?? []), ...((solution?.inferredConfigs) ?? [])]
     .filter((config) => config.kind === "debug")
     .map((config) => config.method === "cargo" ? "rust" : config.method === "dotnet" ? "csharp" : config.method === "cmake" ? "cpp" : ""));
-  const missingDebuggers = toolchainChecks.filter((check) => debugLanguages.has(check.language) && check.debuggerMissing);
+  const missingDebuggers = checksInOrder.filter((check) => debugLanguages.has(check.language) && check.debuggerMissing);
   const debuggerMissing = missingDebuggers.length > 0;
   const openPreferences = (area: "editor" | "toolchains" = "editor", language = "rust") => {
     setPrefsArea(area);
