@@ -256,6 +256,41 @@ What remains:
 - C++ or Rust programs that use WebKitGTK without Tauri can still stop. Set
   `JSC_SIGNAL_FOR_GC=63` in their build profile's environment.
 
+## The frontend server stayed after Craidd was killed
+
+The server that Craidd starts from `build.beforeDevCommand` was once found
+running, and holding its port, two hours after a test had killed Craidd.
+
+**Cause.** Killing Craidd alone leaves nothing: a helper process, the supervisor,
+notices and ends what Craidd started. But the helper is the same program, so
+`killall -KILL craidd-studio` ends both, and so did that test. The debugged app
+still ended, because its debugger did. Nothing ended the server.
+
+**The fix.** A small shell now waits beside the server, in its process group. Its
+input ends when Craidd does, however that happens. It then asks the group
+to stop, and after one second kills what is left. Debug and Run Dev start
+the server the same way, so both have it.
+
+| Check, in the IDE | Before | After |
+| --- | --- | --- |
+| Craidd killed: while debugging, paused, the server starting | Nothing left | Nothing left |
+| Craidd and its supervisor killed while debugging | npm, Vite and the port left | Nothing left |
+| The same in Run Dev | Not run | No server and no port left |
+| Normal exit while debugging | Not run | Nothing left |
+| Two windows share a server | Not run | It stays until the last one stops |
+| A server started by hand: Stop, then Craidd and its supervisor killed | Not run | Used, and still running |
+
+If a server already answers at the project's address, Craidd uses it and never
+stops it. That goes for one left by an older Craidd as well: debugging works,
+but you have to end that server yourself.
+
+What remains: when the supervisor is killed too, an app started with Run, not
+Debug, keeps running, as any program that Run starts does.
+
+In the full run of the IDE tests afterwards, "one paused window reloads or closes"
+failed once: a click in the Threads list did not pause the window within its time.
+It then passed 12 times out of 12. The cause is not known.
+
 ## Limits
 
 - The Pause button pauses the side that stopped last, and Rust at first. To pause

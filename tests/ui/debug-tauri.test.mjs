@@ -29,7 +29,7 @@ async function lab(t, command = "cargo build", kind = "debug", method = "cargo")
   t.after(() => writeFile(SCRIPT, original));
   await writeFile(join(ROOT, "src-tauri/src-tauri.craidd"), `[project]\nname = "src-tauri"\nlanguage = "rust"\nroot = "."\nkind = "application"\n`);
   const cln = join(ROOT, "lab.cln");
-  await writeFile(cln, `[solution]\nname = "lab"\nversion = "1.0"\nprojects = ["src-tauri/src-tauri.craidd"]\n\n[[config]]\nname = "App"\nkind = "${kind}"\ntarget = "src-tauri/src-tauri.craidd"\nmethod = "${method}"\ncommand = "${command}"\n`);
+  await writeFile(cln, `[solution]\nname = "lab"\nversion = "1.0"\nprojects = ["src-tauri/src-tauri.craidd"]\n${kind === "run" ? 'default_config = "Main"\n\n[[config]]\nname = "Main"\nkind = "run"\ntarget = "src-tauri/src-tauri.craidd"\n[config.slots]\nrun = "App"\n' : ""}\n[[config]]\nname = "App"\nkind = "${kind}"\ntarget = "src-tauri/src-tauri.craidd"\nmethod = "${method}"\n${method === "npm" ? 'cwd = "."\n' : ""}command = "${command}"\n`);
   return { cln, original };
 }
 const start = (t, name, environment, program = APP) => startIde(t, `debug-tauri-${name}`, program, environment);
@@ -122,6 +122,7 @@ test("two Craidd windows debug the app at once; Stop in one leaves the other ste
     await ide.said(/only this computer can reach/, 90_000);
   }
   const both = await ide.programs();
+  const servers = await frontend(ide);
   assert.equal(new Set(both.flatMap(({ ports }) => ports)).size, 4, "ports of their own");
   await ide.breakpoint("src/main.tsx", 11); // Belongs to the second window.
   await ide.at("main.tsx:11");
@@ -132,10 +133,12 @@ test("two Craidd windows debug the app at once; Stop in one leaves the other ste
   await switchToLabel(ide.app, labels[1]);
   await ide.key(F10);
   await ide.at("main.tsx:10");
+  assert.deepEqual([await frontend(ide), await served()], [servers, true], "the one server is still shared");
   await ide.app.screenshot("two-windows");
   await switchToLabel(ide.app, labels[0]);
   await ide.app.invoke("close_linked_window", { targetLabel: labels[1] });
   await gone(ide);
+  await until("the last one to stop ends the server", async () => !servers.some(alive) && !await served());
 });
 
 test("the app ending on its own ends the session and closes the port", options, async (t) => {
@@ -425,13 +428,100 @@ test("without a usable Node, Rust is still debugged and the reason is shown", op
   await gone(ide);
 });
 
+/** The frontend server: every process of `npm run dev` under this IDE, and whether its port answers. */
+const DEV_PORT = ROOT && Number(new URL(JSON.parse(readFileSync(join(ROOT, "src-tauri/tauri.conf.json"), "utf8")).build.devUrl).port);
+const frontend = (ide) => ownProcesses(ide.app, /npm run dev|vite/);
+const alive = (pid) => { try { return !/^State:\s+Z/m.test(readFileSync(`/proc/${pid}/status`, "utf8")); } catch { return false; } };
+const pressRun = async (ide) => ide.app.wd.click(await ide.app.wd.find("//button[starts-with(@title,'Run') or starts-with(@aria-label,'Run')]"));
+
+const served = () => connects("127.0.0.1", DEV_PORT);
+const free = () => until("the port is free", async () => !await served());
+async function until(what, probe, ms = 5_000) {
+  for (const deadline = Date.now() + ms; !await probe(); await sleep(50)) if (Date.now() > deadline) assert.fail(`Not so after ${ms} ms: ${what}`);
+}
+
+for (const [what, run, helpers] of [["the app is being debugged"], ["its supervisor is killed with it", false, true], ["its supervisor is killed with it, in Run Dev", true, true], ["the window is paused"], ["the server is starting"], ["Run Dev is running", true]]) {
+  test(`Craidd killed outright takes the frontend server and its port along: ${what}`, options, async (t) => {
+    await free();
+    const { cln } = run ? await lab(t, "npm run tauri dev", "run", "npm") : await lab(t);
+    const ide = await start(t, "killed");
+    await openSolution(ide.app, cln, "lab");
+    if (what === "the window is paused") await ide.breakpoint("src/main.tsx", 11);
+    else await ide.ed.open("src", "main.tsx");
+    if (run) await pressRun(ide); else await ide.key(F5);
+    if (what === "the server is starting") await ide.app.waitFor("npm", async () => ({ done: (await frontend(ide)).length > 0 }), 90_000, 10);
+    else if (what === "the window is paused") await ide.at("main.tsx:11", 90_000);
+    else await ide.app.waitFor("the app runs", async () => ({ done: (await ide.programs()).length > 0 }), 150_000, 100);
+    if (what !== "the server is starting") await sleep(1500);
+    // Without the supervisor a program from Run stays, as any other does; a debugged one ends with its debugger.
+    const servers = await frontend(ide);
+    assert.ok(servers.length > 0);
+    const processes = [...servers, ...helpers && run ? [] : (await ide.programs()).map(({ pid }) => pid)];
+    const started = [...processes, ...(await ide.programs()).map(({ pid }) => pid)];
+    t.after(() => { for (const pid of started) if (alive(pid)) process.kill(pid, "SIGKILL"); }); // All started by this test.
+    const { pid } = await ide.app.hostIdentity();
+    const supervisor = await ownProcesses(ide.app, /--craidd-process-supervisor/);
+    assert.equal(supervisor.length, 1);
+    ide.app.crashed = true;
+    // The Craidd this test started; with its helper, as `pkill -KILL craidd-studio` does.
+    for (const victim of [...helpers ? supervisor : [], pid]) process.kill(victim, "SIGKILL");
+    await ide.app.waitFor("server, app and port are gone", async () => {
+      const value = { alive: processes.filter(alive), port: await served() };
+      return { done: !value.alive.length && !value.port, value };
+    }, 5_000, 50);
+  });
+}
+
+test("a server that was already there, such as one started by hand, is used and never stopped", options, async (t) => {
+  await free();
+  const { cln } = await lab(t);
+  const own = spawn("npm", ["run", "dev"], { cwd: ROOT, detached: true, stdio: "ignore" });
+  t.after(async () => { try { process.kill(-own.pid, "SIGTERM"); } catch { /* The check failed: it has ended. */ } await free(); });
+  await until("it serves", served, 15_000);
+  const ide = await start(t, "by-hand");
+  await openSolution(ide.app, cln, "lab");
+  await ide.ed.open("src", "main.tsx");
+  await ide.key(F5);
+  await ide.said(/Reusing frontend[\s\S]*only this computer can reach/, 90_000);
+  assert.deepEqual(await frontend(ide), [], "no second server");
+  await ide.key([SHIFT, F5]);
+  await gone(ide);
+  await sleep(2000);
+  assert.ok(await served(), "after Stop");
+  await ide.key(F5);
+  await ide.app.waitFor("the app runs", async () => ({ done: (await ide.programs()).length > 0 }), 90_000, 100);
+  const { pid } = await ide.app.hostIdentity();
+  const helpers = await ownProcesses(ide.app, /--craidd-process-supervisor/);
+  ide.app.crashed = true;
+  for (const victim of [...helpers, pid]) process.kill(victim, "SIGKILL"); // Started by this test.
+  await sleep(3000);
+  assert.ok(await served(), "after Craidd was killed");
+});
+
+test("a normal exit while debugging ends the frontend server", options, async (t) => {
+  await free();
+  const { cln } = await lab(t);
+  const ide = await start(t, "exit");
+  await openSolution(ide.app, cln, "lab");
+  await ide.ed.open("src", "main.tsx");
+  await ide.key(F5);
+  await ide.said(/only this computer can reach/, 90_000);
+  const processes = await frontend(ide);
+  assert.ok(processes.length > 0);
+  await ide.app.wd.execute(`window.dispatchEvent(new CustomEvent("craidd:exit-scope", { detail: "ide" }));`);
+  ide.app.crashed = true; // It leaves no page to close.
+  await ide.app.waitFor("exit confirmed", async () => ({ done: await ide.app.wd.execute(`const button = [...document.querySelectorAll("button")].find((el) => /^(Close|Exit|Stop and (close|exit))$/i.test(el.textContent.trim()) && !el.disabled); button?.click(); return !!button;`) }), 15_000);
+  await until("server and port are gone", async () => !processes.some(alive) && !await served(), 10_000);
+});
+
 test("a normal Run opens nothing", options, async (t) => {
   const { cln } = await lab(t, "npm run tauri dev", "run", "npm");
   const ide = await start(t, "run");
   await openSolution(ide.app, cln, "lab");
   await ide.ed.open("src", "main.tsx");
   await ide.app.wd.click(await ide.app.wd.find("//button[starts-with(@title,'Run') or starts-with(@aria-label,'Run')]"));
-  await ide.app.waitFor("the app runs", async () => { const value = await ide.programs(); return { done: value.length > 0, value }; }, 90_000, 100);
+  await ide.app.waitFor("the app runs", async () => { const value = await ide.programs(); return { done: value.length > 0, value }; }, 150_000, 100);
+  assert.ok((await frontend(ide)).length > 0, "with its frontend server, as `tauri dev`");
   await sleep(4000);
   assert.deepEqual((await ide.programs()).flatMap(({ ports }) => ports), []);
   await ide.app.screenshot("run");
