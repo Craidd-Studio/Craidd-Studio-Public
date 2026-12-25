@@ -3,6 +3,7 @@ import { useSolution } from "../../../store/solutionStore";
 import { languageMeta } from "../../../lib/languages";
 import type { Language, FileNode, CraiddProject } from "../../../types/project";
 import FileTree from "../FileTree";
+import { treeKeys } from "../../../lib/treeKeys";
 import SolutionBanner from "./SolutionBanner";
 import NewProjectDialog from "../../dialogs/NewProjectDialog";
 import MissingProjectDialog from "../../dialogs/MissingProjectDialog";
@@ -214,7 +215,8 @@ export default function SolutionExplorer() {
       <SolutionBanner />
 
       <div
-        className="flex-1 overflow-y-auto scroll-thin py-1"
+        {...treeKeys("Solution Explorer")}
+        className="flex-1 overflow-y-auto scroll-thin py-1 outline-none"
         onContextMenu={(e) => {
           e.preventDefault();
           setCtxMenu({ x: e.clientX, y: e.clientY });
@@ -250,6 +252,7 @@ export default function SolutionExplorer() {
               return (
                 <div key={project.path} className="mt-1">
                   <div
+                    data-tree-row role="treeitem" tabIndex={-1} aria-level={1} aria-expanded={!isCollapsed}
                     onClick={() => toggle(project.path)}
                     onContextMenu={(e) => {
                       e.preventDefault();

@@ -273,6 +273,23 @@ steps and zoom. `tests/shortcuts.test.mjs` checks the table against the menu.
 - Inside the editor, Monaco still shows its "waiting for second key" hint
   after Ctrl+K Ctrl+O.
 
+**File trees and short screens (CJB 78fcd3a9, 25 December 2026).** The rows
+of Solution Explorer and File Discovery could not be reached with Tab and
+ignored every key, so no file could be opened from the keyboard. Now:
+
+- Tab reaches each tree once, on the open file's row or else the first row.
+  Tab and Shift+Tab leave it again.
+- Up, Down, Home and End move between rows. Right unfolds a folder or steps
+  into it; Left folds it or goes to its parent.
+- Enter and Space do what a click does: open the file, or fold and unfold.
+  Focus stays in the tree. F2 renames the row that has focus.
+- There is no file-search window. The trees are enough for this release.
+
+The project wizard's template details (with "Tools for building") are a Tab
+stop, so the arrow and Page keys scroll them. In CPU sampling, the reviewed
+plan opens directly below the settings with **Start capture** on its first
+line, and is scrolled into view, so it can be reached on a 1280×696 screen.
+
 ## 6. File → Exit → This Application
 
 **Reported:** it does not always close everything.
@@ -589,5 +606,5 @@ separate from the historical UI sweep results above.
 
 ---
 
-*Last updated: Phase 3.y, 21 December 2026. Author(s): ShinkuKira21.*
+*Last updated: Phase 3.y, 25 December 2026. Author(s): ShinkuKira21.*
 *This document is a design.*
