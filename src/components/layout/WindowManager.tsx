@@ -35,7 +35,8 @@ function stateLabel(item: LinkedMember): string {
   if (item.restoring) return "Opening";
   const parts: string[] = [item.visible ? "Visible" : "Hidden", item.status];
   if (item.status === "paused" && item.pauseReason) parts.push(`(${item.pauseReason})`);
-  if (item.dirtyCount > 0) parts.push(`${item.dirtyCount} unsaved`);
+  const unsaved = item.dirtyCount + (item.tabs ?? []).filter((tab) => tab.deleted && !tab.dirty).length;
+  if (unsaved > 0) parts.push(`${unsaved} unsaved`);
   return parts.join(" · ");
 }
 
@@ -142,11 +143,12 @@ export default function WindowManager() {
       const item = windows.find((w) => w.windowLabel === target);
       const dirty = item?.visible ? await prepareLinkedWindow(target, "inspect") : item?.dirtyCount ?? 0;
       if (dirty === 0) {
-        await finalize({ scope: "window", initiator: target, targets: [target] });
+        await finalize({ scope: "window", initiator: own ?? target, targets: [target] });
         return;
       }
+      // This window asks, whichever window closes.
       await promptNext({
-        initiator: target,
+        initiator: own ?? target,
         scope: "window",
         phase: "dirty",
         queue: [target],
