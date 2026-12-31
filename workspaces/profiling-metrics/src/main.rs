@@ -169,13 +169,14 @@ mod tests {
             |_, _| {},
         )
         .unwrap();
-        assert_eq!(main.lines.len(), 5);
-        assert_eq!(main.meta.coverage.invalid, 2);
+        assert_eq!(main.lines.len(), 6);
+        assert_eq!(main.meta.coverage.invalid, 1);
+        assert_eq!(main.meta.coverage.unreadable_cells, 1);
         assert_eq!(main.meta.coverage.unsupported, 1);
         assert_eq!(main.meta.coverage.empty_cells, 1);
         assert_eq!(sections.lines.len(), 3);
         assert_eq!(
-            main.row(4).unwrap().cells[3],
+            main.row(5).unwrap().cells[3],
             serde_json::json!("last, quoted")
         );
         let data = Dataset {
@@ -193,15 +194,16 @@ mod tests {
             joined[0].row.as_ref().unwrap().cells[1],
             serde_json::json!(60.)
         );
-        assert!(csv::companions(&data, 0, 2, &rules).unwrap()[0]
+        assert!(csv::companions(&data, 0, 3, &rules).unwrap()[0]
             .row
             .is_none());
     }
     #[test]
     fn exact_cells_quotes_crlf_and_integrity() {
         let(d,t)=parse("\u{feff}time,p99_ms,note\r\n0,1.25,\"a,b\"\r\n1,2,\"say \"\"hi\"\"\"\r\n2,bad,no\r\n3,4\r\n4,,empty\r\n5,6,last");
-        assert_eq!(t.lines, vec![2, 3, 6, 7]);
-        assert_eq!(t.meta.coverage.invalid, 2);
+        assert_eq!(t.lines, vec![2, 3, 4, 6, 7]);
+        assert_eq!(t.meta.coverage.invalid, 1);
+        assert_eq!(t.meta.coverage.unreadable_cells, 1);
         assert_eq!(t.meta.coverage.missing_columns, 1);
         assert_eq!(t.meta.coverage.empty_cells, 1);
         assert_eq!(t.meta.coverage.unterminated, 1);
@@ -209,6 +211,9 @@ mod tests {
         assert_eq!(t.cell(1, 2).unwrap(), "say \"hi\"");
         assert_eq!(t.numeric(0, 1), Some(1.25));
         assert_eq!(t.numeric(2, 1), None);
+        assert_eq!(t.row(2).unwrap().unreadable_columns, vec![1]);
+        assert_eq!(t.numeric(3, 1), None);
+        assert!(t.row(3).unwrap().unreadable_columns.is_empty());
         assert_eq!(t.meta.columns[1].unit, "ms");
         assert_eq!(t.meta.columns[1].meaning, "unknown");
         assert_eq!(t.meta.axis.kind, "ordinal");
@@ -392,7 +397,10 @@ mod tests {
         }
         fs::write(&p, "t,v\n0,1\n1,NaN\n2,inf\n").unwrap();
         let t = csv::parse(p.to_str().unwrap(), &AtomicBool::new(false), |_, _| {}).unwrap();
-        assert_eq!(t.meta.coverage.invalid, 2);
+        assert_eq!(t.meta.coverage.invalid, 0);
+        assert_eq!(t.meta.coverage.unreadable_cells, 2);
+        assert_eq!(t.lines.len(), 3);
+        assert_eq!((t.numeric(1, 1), t.numeric(2, 1)), (None, None));
         assert!(csv::parse(p.to_str().unwrap(), &AtomicBool::new(true), |_, _| {}).is_err());
         fs::remove_dir_all(d).unwrap();
     }
@@ -465,11 +473,70 @@ mod tests {
         assert_eq!(t.meta.interpretation_revision, old);
         fs::remove_dir_all(d).unwrap();
     }
+    /// 30 December 2026: a ping log wrote "-" for the round trip when every ping was
+    /// lost, and the slowest router reading of the run disappeared with it.
+    #[test]
+    fn one_unreadable_cell_keeps_the_rest_of_its_row() {
+        let (d, t) = parse("utc,router_ms,lab_ms,lab_lost_pct\n2026-12-30T13:12:52Z,25.693,187.021,30\n2026-12-30T13:13:02Z,434.964,-,100\n2026-12-30T13:13:12Z,20.978,72.693,90\n");
+        assert_eq!(t.lines, vec![2, 3, 4]);
+        assert_eq!(t.meta.coverage.invalid, 0);
+        assert_eq!(t.meta.coverage.unreadable_cells, 1);
+        assert_eq!(t.meta.coverage.empty_cells, 0);
+        assert_eq!(t.meta.completion, "partial");
+        assert_eq!(
+            t.meta.coverage.examples,
+            vec!["Line 3: lab_ms is not a usable number (\"-\"); only this cell has no value, the rest of the row is kept"]
+        );
+        assert_eq!(csv::worst(&t, 1, 0, 3, 1).unwrap()[0].cells[1], 434.964);
+        assert_eq!(csv::worst(&t, 2, 0, 3, 9).unwrap().len(), 2);
+        // The line stays open where the value is missing.
+        let vertices = csv::graph(&t, 2, 0, 3).unwrap().vertices;
+        assert_eq!(vertices.len(), 2);
+        assert!(vertices[1].break_before);
+        // A snapshot still tells unreadable from empty.
+        let path = d.join("saved.crmetrics");
+        let data = Dataset { tables: vec![t] };
+        csv::save(
+            &data,
+            &[],
+            path.to_str().unwrap(),
+            &[[0, 3]],
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        let (opened, _) = csv::load(path.to_str().unwrap(), &AtomicBool::new(false)).unwrap();
+        assert_eq!(
+            opened.tables[0].row(1).unwrap().unreadable_columns,
+            vec![2]
+        );
+        assert_eq!(opened.tables[0].meta.coverage.unreadable_cells, 1);
+        fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn an_unreadable_time_still_skips_its_row_so_the_clock_works() {
+        let (d, mut t) = parse("elapsed_s,v\n0,1\nbroken,2\n2,3\n");
+        assert_eq!(t.lines, vec![2, 4]);
+        assert_eq!(t.meta.coverage.invalid, 1);
+        let axis = Axis {
+            kind: "elapsed".into(),
+            column: Some(0),
+            window_seconds: None,
+        };
+        t.interpret(t.meta.columns.clone(), axis).unwrap();
+        fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn coverage_saved_before_unreadable_cells_still_reads() {
+        let old = r#"{"records":1,"retained":1,"invalid":0,"emptyCells":0,"unsupported":0,"unterminated":0,"missingColumns":0,"examples":[]}"#;
+        let coverage: csv::Coverage = serde_json::from_str(old).unwrap();
+        assert_eq!(coverage.unreadable_cells, 0);
+    }
     #[test]
     fn unsafe_integer_counters_are_never_silently_rounded() {
         let (d, t) = parse("counter,value\n1,2\n9007199254740993,3\n2,4\n");
-        assert_eq!(t.meta.coverage.invalid, 1);
-        assert_eq!(t.lines, vec![2, 4]);
+        assert_eq!(t.meta.coverage.unreadable_cells, 1);
+        assert_eq!(t.lines, vec![2, 3, 4]);
+        assert_eq!((t.numeric(1, 0), t.numeric(1, 1)), (None, Some(3.)));
         fs::remove_dir_all(d).unwrap();
         let (d, t) = parse("identifier\n9007199254740993\n");
         assert!(!t.meta.columns[0].numeric);
