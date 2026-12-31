@@ -12,6 +12,9 @@ const enabled=process.env.CRAIDD_TEST_METRIC_DEFECTS==='1';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 async function button(app,label){await app.wd.execute('const b=[...document.querySelectorAll("button")].find(b=>b.textContent.trim()===arguments[0]);b.scrollIntoView({block:"center"})',[label]);await app.wd.click(await app.wd.find(`//button[normalize-space()=${JSON.stringify(label)}]`));}
 async function value(app,label,text){await app.wd.execute('const el=document.querySelector(`[aria-label="${arguments[0]}"]`),p=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,"value").set.call(el,String(arguments[1]));el.dispatchEvent(new Event("input",{bubbles:true}));',[label,text]);}
+// Opening this view ranks the rows. If the result lands in the same instant as a scripted
+// choice, the redraw puts the old choice back, so wait for the rows before choosing.
+async function showRanked(app){await showView(app,'Largest values');await app.waitFor('ranked rows',async()=>({done:await app.wd.execute('return !!document.querySelector("[aria-label=\\"Worst metric windows\\"] tbody tr")')}));}
 async function choose(app,label,text){await app.wd.execute('const el=document.querySelector(`[aria-label="${arguments[0]}"]`);el.value=String(arguments[1]);el.dispatchEvent(new Event("change",{bubbles:true}));',[label,text]);}
 
 test('M1 program-shaped units, bulk edits, worst keys and joined row',{skip:!enabled,timeout:120000},async t=>{
@@ -25,7 +28,7 @@ test('M1 program-shaped units, bulk edits, worst keys and joined row',{skip:!ena
   await openPaths(app);await value(app,'Metric import paths',main+'\n'+sections);await button(app,'Import paths');
   await app.waitFor('imported set',async()=>({done:await app.wd.execute('return !!document.querySelector("[aria-label=\\"Metric range graph\\"]")')}));
   const id=await sourceId(app),action=request=>app.invoke('metric_action',{request:{id,...request}});
-  await showView(app,'Largest values');await choose(app,'Metric series',3);await button(app,'Find worst windows / largest values');
+  await showRanked(app);await choose(app,'Metric series',3);await button(app,'Find worst windows / largest values');
   await app.waitFor('worst rows',async()=>({done:await app.wd.execute('return !!document.querySelector("[aria-label=\\"Worst metric windows\\"] tbody tr")')}));
   const baselineStatus=await action({op:'status'}),worstBefore=await app.wd.execute('return document.querySelector("[aria-label=\\"Worst metric windows\\"]").innerText');
   await showView(app,'Columns…');
@@ -35,7 +38,7 @@ test('M1 program-shaped units, bulk edits, worst keys and joined row',{skip:!ena
   assert.ok(worstBefore.includes('elapsed_s')&&worstBefore.includes('2.25'));
   await app.wd.execute('document.querySelector(arguments[0]).scrollIntoView({block:"center"})',['[aria-label="Metric column interpretation"]']);await app.screenshot('01-unit-and-meaning-suggestions');
   const ranked=await action({op:'worst',table:0,column:3,start:0,end:4,count:20});assert.equal(ranked[0].index,2);
-  await showView(app,'Largest values');await choose(app,'Metric worst key',6);assert.ok(await app.wd.execute('return document.querySelector("[aria-label=\\"Worst metric windows\\"] tbody tr").textContent.includes("128")'));
+  await showRanked(app);await choose(app,'Metric worst key',6);assert.ok(await app.wd.execute('return document.querySelector("[aria-label=\\"Worst metric windows\\"] tbody tr").textContent.includes("128")'));
   await choose(app,'Metric worst key','auto');
   await showView(app,'Columns…');await choose(app,'Metric clock domain','elapsed');await choose(app,'Metric time column',0);await applyInterpretation(app);
   await app.waitFor('axis saved',async()=>({done:(await action({op:'status'})).tables[0].axis.kind==='elapsed'}));

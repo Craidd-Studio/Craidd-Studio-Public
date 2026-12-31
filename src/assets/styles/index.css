@@ -677,10 +677,12 @@ select {
 .metric-dock-resize:hover { background:#2e4864; }
 .metric-workbench .metric-row-dock { border-top:1px solid #354253; max-height:60%; min-height:140px; overflow:hidden; }
 .metric-workbench .metric-row-dock.is-full { max-height:none; }
-.metric-workbench .metric-row-dock header { padding:5px 10px; min-height:37px; gap:10px; background:#1c2530; flex-wrap:nowrap; }
+.metric-workbench .metric-row-dock header { padding:5px 10px; min-height:37px; gap:10px; background:#1c2530; flex-shrink:0; }
 .metric-row-dock header button { background:transparent; border-color:transparent; padding:4px 5px; font-size:10px; }
 .metric-row-dock header button[aria-pressed] { color:#7dbdff; border-bottom:2px solid #4b9af0; border-radius:0; }
 .metric-workbench .metric-row-dock header input { width:85px; }
+/* Too narrow for one line: the footer already gives the rows in view, so drop that label before wrapping. */
+@container (max-width:620px) { .metric-workbench .metric-row-dock header { gap:6px; } .metric-workbench .metric-row-dock header > span { display:none; } .metric-workbench .metric-row-dock header label { margin-left:auto; } .metric-workbench .metric-row-dock header input { width:70px; } }
 .metric-virtual-rows { display:flex; flex-direction:column; min-height:0; flex:1; }
 .metric-virtual-table { width:max-content; min-width:100%; table-layout:fixed; }
 .metric-virtual-table thead { display:block; position:sticky; top:0; z-index:2; height:38px; background:#232d39; }
