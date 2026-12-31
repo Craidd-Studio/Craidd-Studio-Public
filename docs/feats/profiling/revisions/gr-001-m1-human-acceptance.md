@@ -14,18 +14,18 @@ The [results](gr-001-m1-results.md) describe supported CSV syntax and limits.
    [run-sections.csv](../../../../workspaces/profiling-metrics/fixtures/run-sections.csv)
    into a disposable folder. Use **Open CSV…** to select both. Check
    picker, keyboard focus, source label and progress/error clarity.
-3. Check main coverage: **5 retained rows, 2 invalid records, 1 unsupported
-   multiline record and 1 empty cell**. Open **Import issues**. Continuation text must
+3. Check main coverage: **6 retained rows, 1 invalid record, 1 unreadable cell, 1 unsupported
+   multiline record and 1 empty cell**. Row 3 is kept and shows `p99_ms` as Unreadable. Open **Import issues**. Continuation text must
    never become the fake `999` row. Companion coverage is 3 retained rows.
 4. In the Columns pane, select `p99_ms` to plot it. The axis initially says **ordinal**, and duration is unknown.
    Inspect retained row 2: `elapsed_s=1`, `p99_ms=70`, `objects=44`, `note=slow`.
-   Row 5 preserves the quoted text `last, quoted`.
+   Row 6 preserves the quoted text `last, quoted`.
 5. In **Column meanings** (also reachable through **Columns… / Manage columns…**), choose elapsed time using `elapsed_s`.
    Leave duration blank first; spacing must not declare a window. Set duration
    to 1 second and `p99_ms` meaning to **window statistic**, preview, then apply. Check
    readable axis/units and declared-window display.
 6. Declare an exact companion join: main `elapsed_s` ↔ companion `time_s`.
-   Inspect row 2: companion `section_ms=60`. Inspect row 3: companion is unjoined.
+   Inspect row 2: companion `section_ms=60`. Inspect row 4: companion is unjoined.
    The different physical row order must not pair files by position.
 7. Open **Largest values** and rank by `p99_ms`. The highest per-window value is 70;
    jump to that row. Pan, zoom, switch series and inspect another row. Check
@@ -53,5 +53,5 @@ not sign off those aspects. M2/M3 and perf are outside this checklist.
 
 ---
 
-*Last updated: 24 October 2026. Author(s): ShinkuKira21.*
+*Last updated: 31 December 2026. Author(s): ShinkuKira21.*
 *This document is a record.*

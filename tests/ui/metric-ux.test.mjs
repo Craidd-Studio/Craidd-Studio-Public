@@ -19,7 +19,7 @@ test('Metric M1 public-release UX: compact widths, keyboard, retained inspection
   const solution=join(root,'Metrics.cln'),csv=join(root,'run.csv'),sections=join(root,'run-sections.csv'),notes=join(root,'notes.txt');
   await writeFile(notes,'Return to metric inspection without losing its range.\n');
   await writeFile(solution,'[solution]\nname="Metric UX"\nversion="1.0"\nprojects=[]\n');
-  await writeFile(csv,`time_s,value_ms,note\n0,1,start\n1,99,${'LongAttribute'.repeat(45)}\n2,bad,rejected\n3,2,end\n`);
+  await writeFile(csv,`time_s,value_ms,note\n0,1,start\n1,99,${'LongAttribute'.repeat(45)}\n2,rejected\n3,2,end\n`);
   await writeFile(sections,'time_s,section_ms\n0,1\n1,80\n3,1\n');const original=await readFile(csv);
   const app=await launch('metric-ux',{environment:{XDG_RUNTIME_DIR:runtime}});t.after(()=>app.close());
   await openSolution(app,solution);await showProfiler(app);

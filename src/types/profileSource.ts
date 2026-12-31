@@ -5,7 +5,7 @@ export interface MetricAxis { kind: "ordinal" | "elapsed" | "epoch" | "iso8601";
 export interface MetricMetadata {
   sourceId: string;
   path: string; size: number; modifiedMs: number; sha256: string;
-  columns: MetricColumn[]; coverage: { records: number; retained: number; invalid: number; emptyCells: number; unsupported: number; unterminated: number; missingColumns: number; examples: string[] };
+  columns: MetricColumn[]; coverage: { records: number; retained: number; invalid: number; emptyCells: number; unsupported: number; unterminated: number; missingColumns: number; unreadableCells?: number; examples: string[] };
   axis: MetricAxis; generation: number; interpretationRevision: number;
   thresholds?: {column:number;value:number;label:string}[];
   completion: string; schemaSidecar: string | null; snapshot: boolean; originalRange: [number, number] | null;
@@ -17,7 +17,7 @@ export interface MetricSource {
   bytesRead: number; totalBytes: number; tables: MetricMetadata[]; rows: number[]; joins: MetricJoin[];
   memoryBytes: number; maxMemoryBytes: number; maxRows: number; maxFileBytes: number; maxSets: number;
 }
-export interface MetricRow { truncatedColumns?: number[]; index: number; line: number; x: number; cells: (number | string | null)[] }
+export interface MetricRow { truncatedColumns?: number[]; unreadableColumns?: number[]; index: number; line: number; x: number; cells: (number | string | null)[] }
 export interface MetricInspection { row: MetricRow; companions: { table: number; state: string; row: MetricRow | null }[] }
 export interface MetricGraph { vertices?: {row:number;x:number;value:number;breakBefore:boolean}[]; column: number; points: { x: number; until: number; min: number; max: number }[]; start: number; end: number; xStart: number; xEnd: number }
 
