@@ -50,6 +50,9 @@ pub struct Coverage {
     pub unsupported: usize,
     pub unterminated: usize,
     pub missing_columns: usize,
+    /// Cells of numeric columns whose text is not a usable number. Absent in older snapshots.
+    #[serde(default)]
+    pub unreadable_cells: usize,
     pub examples: Vec<String>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -120,6 +123,21 @@ fn number(s: &str) -> Option<f64> {
         .filter(|n| n.is_finite())
         // Binary64 charts must not silently round large integer counters.
         .filter(|n| n.fract() != 0. || n.abs() <= 9_007_199_254_740_991.)
+}
+/// A cell that held text, but no usable number. Every NaN means "no value"; this one
+/// also remembers that the file was not empty there, and survives in snapshots.
+const UNREADABLE: u64 = 0x7ff8_0000_0000_0001;
+fn unreadable(value: f64) -> bool {
+    value.to_bits() == UNREADABLE
+}
+/// Same names the editor treats as clocks. A row whose time is unreadable has no
+/// place on that axis, so it is still skipped.
+fn names_a_clock(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    ["elapsed", "time", "timestamp"].iter().any(|clock| {
+        name.strip_prefix(clock)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
+    })
 }
 fn suggestions(name: &str) -> (Option<String>, bool) {
     const STATS: &[&str] = &[
@@ -652,7 +670,10 @@ pub fn parse_limited(
             if v.is_empty() {
                 continue;
             }
-            if kinds[i] == Some(true) && number(v).is_none() {
+            if kinds[i] == Some(true)
+                && number(v).is_none()
+                && names_a_clock(&table.meta.columns[i].name)
+            {
                 invalid = true;
                 break;
             }
@@ -662,7 +683,7 @@ pub fn parse_limited(
             problem(
                 &mut table.meta.coverage,
                 line_no as usize,
-                "Non-numeric/non-finite or unsafe-integer value in numeric column; entire record skipped",
+                "Non-numeric/non-finite or unsafe-integer time; entire record skipped",
             );
             continue;
         }
@@ -689,7 +710,23 @@ pub fn parse_limited(
                     if v.len() == v.capacity() {
                         v.reserve_exact(8192);
                     }
-                    v.push(number(value).unwrap_or(f64::NAN));
+                    v.push(match number(value) {
+                        Some(n) => n,
+                        None if value.is_empty() => f64::NAN,
+                        None => {
+                            table.meta.coverage.unreadable_cells += 1;
+                            let shown: String = value.chars().take(40).collect();
+                            problem(
+                                &mut table.meta.coverage,
+                                line_no as usize,
+                                &format!(
+                                    "{} is not a usable number ({shown:?}); only this cell has no value, the rest of the row is kept",
+                                    table.meta.columns[i].name
+                                ),
+                            );
+                            f64::from_bits(UNREADABLE)
+                        }
+                    });
                 }
                 Values::Text { ends, bytes } => {
                     if ends.len() == ends.capacity() {
@@ -734,7 +771,8 @@ pub fn parse_limited(
     table.meta.coverage.retained = table.lines.len();
     table.meta.sha256 = format!("{:x}", hash.finalize());
     table.meta.source_id = format!("csv:{}", table.meta.sha256);
-    if table.meta.coverage.invalid + table.meta.coverage.unsupported > 0 {
+    let coverage = &table.meta.coverage;
+    if coverage.invalid + coverage.unsupported + coverage.unreadable_cells > 0 {
         table.meta.completion = "partial".into();
     }
     if table.memory_bytes() > memory_limit {
@@ -762,6 +800,9 @@ pub struct Row {
     pub cells: Vec<serde_json::Value>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub truncated_columns: Vec<usize>,
+    /// Columns whose null means unreadable text in the file, not an empty cell.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unreadable_columns: Vec<usize>,
 }
 impl Table {
     pub fn row(&self, i: usize) -> Result<Row, String> {
@@ -771,6 +812,13 @@ impl Table {
         Ok(Row {
             index: i,
             truncated_columns: Vec::new(),
+            unreadable_columns: self
+                .values
+                .iter()
+                .enumerate()
+                .filter(|(_, v)| matches!(v, Values::Numbers(n) if unreadable(n[i])))
+                .map(|(c, _)| c)
+                .collect(),
             line: self.lines[i],
             x: self.x(i),
             cells: (0..self.values.len())

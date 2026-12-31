@@ -37,7 +37,7 @@ test('GR-001 M1 real desktop import, joins, immutable reopen, recovery and scale
   const sourceId=await selectedSource(app);
   const action=request=>app.invoke('metric_action',{request});
   const status=await action({op:'status',id:sourceId});
-  assert.deepEqual(status.rows,[5,3]);assert.equal(status.tables[0].coverage.invalid,2);assert.equal(status.tables[0].coverage.unsupported,1);
+  assert.deepEqual(status.rows,[6,3]);assert.equal(status.tables[0].coverage.invalid,1);assert.equal(status.tables[0].coverage.unreadableCells,1);assert.equal(status.tables[0].coverage.unsupported,1);
   assert.equal(status.tables[0].sha256,originalHash);assert.equal(status.tables[0].axis.windowSeconds,null);
   await showView(app,'Largest values');
   await app.wd.execute('const s=document.querySelector("[aria-label=\\"Metric series\\"]");s.value="1";s.dispatchEvent(new Event("change",{bubbles:true}));');
@@ -51,6 +51,12 @@ test('GR-001 M1 real desktop import, joins, immutable reopen, recovery and scale
   await showView(app,'Table');await setValue(app,'[aria-label="Metric row number"]',2);await button(app,'Inspect row');
   await app.waitFor('named key companion',async()=>({done:await app.wd.execute('return document.querySelector("[aria-label=\\"Inspected metric row\\"]")?.textContent.includes("60")')}));
   await closeInspector(app);await setValue(app,'[aria-label="Metric row number"]',3);await button(app,'Inspect row');
+  // Row 3 has text where p99_ms should be: the row stays, and only that cell is marked.
+  await app.waitFor('unreadable cell named',async()=>({done:await app.wd.execute('const t=document.querySelector("[aria-label=\\"Inspected metric row\\"]")?.textContent??"";return t.includes("Unreadable")&&t.includes("rejected")')}));
+  await showView(app,'Import issues (3)');
+  assert.ok((await app.wd.execute('return document.querySelector(".metric-document").textContent')).includes('Line 4: p99_ms is not a usable number ("bad")'));
+  await app.screenshot('00-unreadable-cell');await showView(app,'Table');
+  await setValue(app,'[aria-label="Metric row number"]',4);await button(app,'Inspect row');
   await app.waitFor('unjoined row visible',async()=>({done:await app.wd.execute('return document.querySelector("[aria-label=\\"Inspected metric row\\"]")?.textContent.includes("Unjoined: no unique match")')}));
   await openPaths(app);await setValue(app,'[aria-label="Metric snapshot path"]',snapshot);await button(app,'Save snapshot path');
   await app.waitFor('snapshot persisted',async()=>({done:await stat(snapshot).then(()=>true).catch(()=>false)}));

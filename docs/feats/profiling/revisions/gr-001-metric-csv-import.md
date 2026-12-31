@@ -65,8 +65,14 @@ Window statistics are not samples, and the UI must not treat them as samples:
 
 ### Coverage and integrity
 
-- Count and show invalid rows (wrong field count, non-numeric where numbers were seen), empty cells and missing
+- Count and show invalid rows (wrong field count, broken quoting), unreadable cells, empty cells and missing
   expected columns. An invalid row is skipped, never shifted into its neighbour's columns.
+- A cell that is not a usable number in a numeric column (`-`, `NaN`, an integer too large to keep exactly) loses only
+  its own value. The rest of the row is kept, the chart line stays open there, and the cell is shown as
+  **Unreadable**, not Empty, with its line and column under Import issues. Programs often write such a cell exactly
+  when something went wrong, so dropping the row could hide the worst reading. The exception is a column named
+  `elapsed`, `time` or `timestamp` (alone or before `_`): a row with an unreadable time has no place on that axis
+  and is skipped as before.
 - Follow mode defers an unterminated last line until its newline arrives.
 - A file that is truncated or replaced (size shrinks, or the inode changes) starts a **new generation**. Old and new
   data are never mixed into one series.
@@ -157,5 +163,5 @@ with a switch to inject slow windows, malformed rows, truncation and file replac
 
 ---
 
-*Last updated: 20 October 2026. Author(s): ShinkuKira21.*
+*Last updated: 31 December 2026. Author(s): ShinkuKira21.*
 *This document is a design.*
