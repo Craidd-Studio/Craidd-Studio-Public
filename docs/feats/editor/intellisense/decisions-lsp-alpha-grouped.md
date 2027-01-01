@@ -44,7 +44,7 @@ Approved as recommended on 29 November 2026 except where marked. The first three
 | C-8 | **Build-slot fallback** when the selected Build configuration targets a different project | Implementation, `feat/lsp-stage-2-clangd` (`c8b52a8..197bb62`) | Implementation | No | Implementation decision; for review |
 | C-9 | **Headers are sent as `cpp`**, even in C projects | Same | Implementation | No | Implementation decision; for review |
 | C-10 | **One leading word before "clangd version" is accepted** by the usable check | Same | Implementation | No | Implementation decision; for review |
-| C-11 | **The `--query-driver` list is skipped for a database over 64 MiB** | Same | Implementation | No | Implementation decision; for review. Related to probe V-C2 |
+| C-11 | **The `--query-driver` list is skipped for a database over 64 MiB** | Same | Implementation | No | Implementation decision; for review. Related to probe V-C2. No longer applies: the option is never passed since 1 January 2027 |
 | C-12 | **Signature help is now on for Rust too.** This is a Stage 1 behaviour change. | Same | Implementation | No, but it touches a Stage 1 surface still under review: record it against Stage 1 | Implementation decision; for review |
 | C-13 | **Versioned binary names such as `clangd-18` are not looked for** (V-C9) | Same | Implementation | No (some distributions ship only a versioned name; see the distro lanes) | Implementation decision; for review |
 

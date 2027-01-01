@@ -81,6 +81,8 @@ pub(crate) struct LaunchSpec {
     pub args: Vec<String>,
     pub cwd: PathBuf,
     pub env: Vec<(String, String)>,
+    /// The kernel refuses every other program this server tries to start.
+    pub runs_nothing_else: bool,
     pub root_uri: String,
     pub workspace_name: String,
     pub init_options: Value,
@@ -277,7 +279,8 @@ impl Session {
         command.args(&spec.args).current_dir(&spec.cwd).envs(spec.env.iter().cloned())
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         unsafe { command.pre_exec(|| { if libc::setsid() == -1 { return Err(std::io::Error::last_os_error()); } Ok(()) }); }
-        let mut child = match crate::process_supervisor::spawn(&mut command) {
+        let confined = if spec.runs_nothing_else { super::confine::to_itself(&mut command, &spec.program) } else { Ok(()) };
+        let mut child = match confined.and_then(|()| crate::process_supervisor::spawn(&mut command)) {
             Ok(child) => child,
             Err(error) => {
                 self.terminate(Phase::Failed, &format!("Could not start {}: {error}", spec.program.display()));

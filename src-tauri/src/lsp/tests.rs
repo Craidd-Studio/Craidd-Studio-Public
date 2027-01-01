@@ -20,7 +20,7 @@ fn limits() -> Limits {
 
 fn spec(script: &str) -> LaunchSpec {
     let (program, args, env) = fake_server::command(script);
-    LaunchSpec { program, args, env, cwd: std::env::temp_dir(), root_uri: "file:///ws".into(), workspace_name: "ws".into(),
+    LaunchSpec { program, args, env, runs_nothing_else: false, cwd: std::env::temp_dir(), root_uri: "file:///ws".into(), workspace_name: "ws".into(),
         init_options: json!({"cargo": {"targetDir": true}}), configuration: json!({"rust-analyzer": {"cargo": {"targetDir": true}}}),
         lazy_additional_edits: false, edits_code: false, experimental: json!({}), reload_method: Some("rust-analyzer/reloadWorkspace".into()) }
 }
@@ -150,7 +150,7 @@ fn stage_4_rust_analyzer_and_clangd_settings_replies_are_unchanged() {
     };
     let context = |section: &'static str, init_options: Value| ServerContext {
         implementation: ToolRef { path: "/s".into(), version: "1".into() }, args: vec![], root: "/ws".into(), projects: vec![], init_options,
-        settings: None, env: vec![], lsp_language_id: "x", section, experimental: Value::Null, reload_method: None, manifests: None,
+        settings: None, env: vec![], runs_nothing_else: false, lsp_language_id: "x", section, experimental: Value::Null, reload_method: None, manifests: None,
         notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None };
     assert_eq!(reply(context("rust-analyzer", super::rust_adapter::default_init_options()), "rust-analyzer+rust-analyzer.cargo+typescript+*"), RUST_REPLY);
     assert_eq!(reply(context("clangd", json!({})), "clangd+rust-analyzer+*"), r#"reply {"id":3001,"jsonrpc":"2.0","result":[{},null,{"clangd":{}}]}"#);
@@ -308,7 +308,7 @@ fn every_terminal_cause_leaves_the_same_invariants() {
 fn context(script: &str, root: &str) -> ServerContext {
     let (program, args, env) = fake_server::command(script);
     ServerContext { implementation: ToolRef { path: program, version: "fake".into() }, args, root: root.into(),
-        projects: vec![], init_options: json!({}), settings: None, env, lsp_language_id: "rust", section: "rust-analyzer", experimental: json!({}), reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None }
+        projects: vec![], init_options: json!({}), settings: None, env, runs_nothing_else: false, lsp_language_id: "rust", section: "rust-analyzer", experimental: json!({}), reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None }
 }
 
 #[test]
@@ -580,6 +580,31 @@ fn a_push_older_than_the_documents_version_is_dropped() {
     assert!(!events.iter().any(|e| matches!(e, Delivered::Diagnostics { uri, .. } if uri == DOC)), "{events:?}");
     assert_eq!(session.counters().stale_pushes, 1);
     session.stop();
+}
+
+#[test]
+fn a_server_that_may_run_nothing_else_cannot_hand_over_to_another_program() {
+    // The fake's command is a shell that starts the test program in its place.
+    let mut limited = spec("");
+    limited.runs_nothing_else = true;
+    let session = Session::start(limited, limits(), 1);
+    assert!(session.wait_until(WAIT, |s| s.phase.is_terminal()));
+    assert_ne!(session.status().phase, Phase::Exited, "{:?}", session.status().terminal_reason);
+    ready("").stop();
+}
+
+#[test]
+fn a_wrapper_script_that_may_run_nothing_else_is_not_started_and_says_why() {
+    let script = std::env::temp_dir().join(format!("craidd-wrapper-{}", std::process::id()));
+    std::fs::write(&script, format!("#!/bin/sh\n{}", "# a wrapper\n".repeat(20))).unwrap();
+    let mut wrapped = spec("");
+    (wrapped.program, wrapped.runs_nothing_else) = (script.clone(), true);
+    let session = Session::start(wrapped, limits(), 1);
+    assert!(session.wait_until(WAIT, |s| s.phase.is_terminal()));
+    let _ = std::fs::remove_file(&script);
+    let status = session.status();
+    assert_eq!(status.phase, Phase::Failed);
+    assert!(status.terminal_reason.as_ref().is_some_and(|why| why.contains("script") && why.contains("Toolchain")), "{:?}", status.terminal_reason);
 }
 
 fn status_spec(script: &str) -> LaunchSpec {
@@ -1372,8 +1397,7 @@ fn real_clangd_smoke() {
     let build = dir.join("build").canonicalize().unwrap();
     let dir = dir.canonicalize().unwrap();
     let tool = (server.clone(), version.clone());
-    let adapter = ClangdAdapter::with(move || Ok(ToolRef { path: tool.0.clone(), version: tool.1.clone() }),
-        || None, crate::commands::toolchain::find_executable);
+    let adapter = ClangdAdapter::with(move || Ok(ToolRef { path: tool.0.clone(), version: tool.1.clone() }));
     let project = ProjectRef { id: "smoke".into(), name: "smoke".into(), language: "cpp".into(), folder: dir.clone(), solution_root: dir.clone(), build_dir: Some(build.clone()), build_root: Some(dir.clone()), build_refused: None };
     let context = adapter.resolve(&project).unwrap();
     assert_eq!(context.root, dir, "root from CMAKE_HOME_DIRECTORY");

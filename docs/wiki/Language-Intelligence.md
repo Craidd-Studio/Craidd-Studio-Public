@@ -24,6 +24,25 @@ use a compiler named in its `.cargo/config.toml`. This happens when you open a
 Rust file, before you press Build. Craidd itself never runs a `cargo` or `rustc`
 that sits inside an open solution for this.
 
+## C and C++
+
+C and C++ files use the `clangd` you have installed. Opening a file runs no
+program from the project: Craidd starts `clangd` so that it can start no other
+program at all, not even your compiler. Building a project does run its code.
+
+`clangd` finds the headers of the system's GCC and Clang by itself. Headers that
+only another compiler knows, such as a cross compiler's, can show as missing.
+Name their folder in a `.clangd` file in the project:
+
+```yaml
+CompileFlags:
+  Add: ["-isystem/opt/sdk/include"]
+```
+
+If `clangd` does not start, the status chip says why. It needs Linux 5.13 or later with
+Landlock turned on, and it must be the program itself, not a wrapper script.
+Choose it in File → Preferences → Toolchain.
+
 ## Available providers
 
 | Action | Feature |
@@ -54,5 +73,5 @@ buffer. See [Troubleshooting](Troubleshooting) and
 
 ---
 
-*Last updated: 17 November 2026. Author(s): ShinkuKira21.*
+*Last updated: 1 January 2027. Author(s): ShinkuKira21.*
 *This document is a record.*

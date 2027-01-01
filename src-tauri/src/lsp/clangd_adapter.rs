@@ -4,14 +4,11 @@
 //! Craidd reads and never writes: it never creates `compile_commands.json`,
 //! `compile_flags.txt` or `.clangd`, and never links or copies anything into
 //! the source tree. Everything here is a bounded file read; nothing runs a
-//! subprocess. Background indexing (S2-4) and database reloads (S2-7) are
-//! deferred, so no indexing flag is passed and a changed database needs ↻
-//! Restart.
-use std::collections::HashMap;
+//! subprocess, and clangd may run none either (`confine`). Background indexing
+//! (S2-4) and database reloads (S2-7) are deferred, so no indexing flag is
+//! passed and a changed database needs ↻ Restart.
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
-use std::time::SystemTime;
 
 use serde_json::{json, Value};
 
@@ -21,9 +18,6 @@ use super::adapter::{LanguageAdapter, ProjectRef, ResolveNote, ServerContext, To
 pub(crate) const EXTENSIONS: &[&str] = &["cpp", "cc", "cxx", "c", "h", "hpp", "hxx"];
 /// ◇ Largest `CMakeCache.txt` read for the source directory.
 const CACHE_MAX_BYTES: u64 = 4 * 1024 * 1024;
-/// ◇ Largest `compile_commands.json` read for compiler paths. A bigger
-/// database is still passed to clangd; only `--query-driver` is skipped.
-const DATABASE_MAX_BYTES: u64 = 64 * 1024 * 1024;
 /// The banner the philosophy asks for when no database can be seen (S2-3).
 pub(crate) const EXPORT_HINT: &str = "For CMake, configure with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON to produce compile_commands.json";
 
@@ -82,62 +76,6 @@ pub(crate) fn cmake_home(build: &Path) -> Result<PathBuf, String> {
     path.canonicalize().map_err(|e| format!("CMAKE_HOME_DIRECTORY {value} is unavailable: {e}"))
 }
 
-/// The first word of a shell command line, honouring simple quotes.
-fn first_word(command: &str) -> Option<String> {
-    let mut word = String::new();
-    let mut quote = None;
-    let mut chars = command.trim_start().chars();
-    while let Some(c) = chars.next() {
-        match (quote, c) {
-            (None, '\'' | '"') => quote = Some(c),
-            (Some(q), c) if c == q => quote = None,
-            (None, '\\') => { if let Some(next) = chars.next() { word.push(next); } }
-            (None, c) if c.is_whitespace() => break,
-            (_, c) => word.push(c),
-        }
-    }
-    (!word.is_empty()).then_some(word)
-}
-
-/// The compilers a database's commands run, as given (S2-5). Only these, and
-/// Craidd's own discovered compiler, are allowed for `--query-driver`.
-pub(crate) fn database_compilers(database: &Path) -> Result<Vec<String>, String> {
-    let bytes = read_capped(database, DATABASE_MAX_BYTES)?;
-    let value: Value = serde_json::from_slice(&bytes).map_err(|e| format!("compile_commands.json is not JSON: {e}"))?;
-    let entries = value.as_array().ok_or("compile_commands.json is not a list")?;
-    let mut found: Vec<String> = entries.iter().filter_map(|entry| {
-        let from_arguments = entry.get("arguments").and_then(Value::as_array).and_then(|a| a.first()).and_then(Value::as_str).map(String::from);
-        from_arguments.or_else(|| entry.get("command").and_then(Value::as_str).and_then(first_word))
-    }).collect();
-    found.sort();
-    found.dedup();
-    Ok(found)
-}
-
-/// Exact absolute paths only, never a pattern: `--query-driver` takes globs
-/// separated by commas, so a path with a glob character or a comma would
-/// authorise more than itself and is left out with a note.
-pub(crate) fn query_drivers(compilers: &[String], discovered: Option<PathBuf>, find: &dyn Fn(&str) -> Option<PathBuf>) -> (Vec<String>, Vec<String>) {
-    let mut paths = vec![];
-    let mut skipped = vec![];
-    let candidates = compilers.iter().map(|c| (c.clone(), true)).chain(discovered.map(|d| (d.to_string_lossy().into_owned(), false)));
-    for (compiler, from_database) in candidates {
-        let path = if Path::new(&compiler).is_absolute() { Some(PathBuf::from(&compiler)) }
-            else if Path::new(&compiler).components().count() == 1 { find(&compiler) }
-            else { None };
-        let Some(path) = path else {
-            if from_database { skipped.push(format!("{compiler} (not an absolute path or a program on PATH)")); }
-            continue;
-        };
-        let text = path.to_string_lossy().into_owned();
-        if text.contains(['*', '?', '[', ']', '{', '}', ',']) { skipped.push(format!("{text} (contains a pattern character)")); continue; }
-        paths.push(text);
-    }
-    paths.sort();
-    paths.dedup();
-    (paths, skipped)
-}
-
 /// What clangd's own search would find from the project folder upward: a
 /// database in a folder or its `build/`, or a `compile_flags.txt` (S2-3,
 /// step 2). Read-only existence checks.
@@ -158,44 +96,15 @@ pub(crate) fn escapes_project(candidate: &Path, folder: &Path) -> Option<PathBuf
     (!real.starts_with(&folder)).then_some(real)
 }
 
-type Stamp = Option<(SystemTime, u64)>;
-fn stamp(path: &Path) -> Stamp {
-    let meta = std::fs::metadata(path).ok()?;
-    Some((meta.modified().ok()?, meta.len()))
-}
-
-pub(crate) struct ClangdAdapter {
-    tool: Box<dyn Fn() -> Result<ToolRef, String> + Send + Sync>,
-    compiler: Box<dyn Fn() -> Option<PathBuf> + Send + Sync>,
-    find: Box<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>,
-    /// Compilers per database, keyed by its stamp: a large database is not
-    /// parsed again on every attach.
-    compilers: Mutex<HashMap<PathBuf, (Stamp, Result<Vec<String>, String>)>>,
-}
+pub(crate) struct ClangdAdapter { tool: Box<dyn Fn() -> Result<ToolRef, String> + Send + Sync> }
 
 impl ClangdAdapter {
     pub(crate) fn new() -> Self {
-        Self::with(
-            || crate::commands::toolchain::resolve_tool_entry("cpp", "language_server")
-                .map(|tool| ToolRef { path: PathBuf::from(tool.path), version: tool.version }),
-            || crate::commands::toolchain::resolve_tool("cpp", "compiler").ok(),
-            crate::commands::toolchain::find_executable)
+        Self::with(|| crate::commands::toolchain::resolve_tool_entry("cpp", "language_server")
+            .map(|tool| ToolRef { path: PathBuf::from(tool.path), version: tool.version }))
     }
 
-    pub(crate) fn with(tool: impl Fn() -> Result<ToolRef, String> + Send + Sync + 'static,
-        compiler: impl Fn() -> Option<PathBuf> + Send + Sync + 'static,
-        find: impl Fn(&str) -> Option<PathBuf> + Send + Sync + 'static) -> Self {
-        Self { tool: Box::new(tool), compiler: Box::new(compiler), find: Box::new(find), compilers: Mutex::default() }
-    }
-
-    fn compilers_of(&self, database: &Path) -> Result<Vec<String>, String> {
-        let now = stamp(database);
-        let mut cache = self.compilers.lock().unwrap_or_else(|p| p.into_inner());
-        if let Some((old, found)) = cache.get(database) { if *old == now { return found.clone(); } }
-        let found = database_compilers(database);
-        cache.insert(database.to_path_buf(), (now, found.clone()));
-        found
-    }
+    pub(crate) fn with(tool: impl Fn() -> Result<ToolRef, String> + Send + Sync + 'static) -> Self { Self { tool: Box::new(tool) } }
 }
 
 impl LanguageAdapter for ClangdAdapter {
@@ -203,12 +112,15 @@ impl LanguageAdapter for ClangdAdapter {
     fn document_extensions(&self) -> &'static [&'static str] { EXTENSIONS }
     fn configuration_section(&self) -> &'static str { "clangd" }
     fn language_id(&self, path: &Path) -> Option<&'static str> { Some(language_id_for(path)) }
-    fn forget(&self, _folder: &Path) { self.compilers.lock().unwrap_or_else(|p| p.into_inner()).clear(); }
 
     fn resolve(&self, project: &ProjectRef) -> Result<ServerContext, ResolveNote> {
         let implementation = (self.tool)().map_err(ResolveNote)?;
+        // A project of the solution can sit outside the solution's folder.
+        let open = [Some(&project.solution_root), Some(&project.folder), project.build_root.as_ref()];
+        if open.into_iter().flatten().any(|folder| crate::open_solutions::leads_inside(&implementation.path, folder)) { return Err(ResolveNote(crate::open_solutions::explain(&implementation.path, "cpp"))); }
         let mut notes = vec![];
-        let mut launch_lines = vec![];
+        // S2-5: no compiler is asked where its headers are, and `runs_nothing_else` holds clangd to that.
+        let mut launch_lines = vec!["[clangd] may run no other program. A header that only a special compiler knows needs its folder in the project's own flags".to_string()];
         let mut provisional = None;
         // S2-9: errors only; the bounded stderr ring is the fallback.
         let mut args = vec!["--log=error".to_string()];
@@ -237,18 +149,6 @@ impl LanguageAdapter for ClangdAdapter {
             (Some(database), Some(build)) => {
                 args.push(format!("--compile-commands-dir={}", build.display()));
                 launch_lines.push(format!("[clangd] compilation database: {}", database.display()));
-                // S2-5: exact compiler paths from that database and Craidd's discovery; never a wildcard.
-                match self.compilers_of(database) {
-                    Ok(compilers) => {
-                        let (drivers, skipped) = query_drivers(&compilers, (self.compiler)(), &*self.find);
-                        if !drivers.is_empty() {
-                            launch_lines.push(format!("[clangd] may run these compilers to learn their system include paths: {}", drivers.join(", ")));
-                            args.push(format!("--query-driver={}", drivers.join(",")));
-                        }
-                        for skip in skipped { launch_lines.push(format!("[clangd] not allowed to query {skip}")); }
-                    }
-                    Err(why) => launch_lines.push(format!("[clangd] compiler paths not read ({why}); no --query-driver")),
-                }
             }
             (None, build) => {
                 let searched = own_search(&project.folder);
@@ -307,7 +207,7 @@ impl LanguageAdapter for ClangdAdapter {
 
         Ok(ServerContext {
             implementation, args, root, projects: vec![project.clone()],
-            init_options: json!({}), settings: None, env: vec![], lsp_language_id: "cpp", section: "clangd",
+            init_options: json!({}), settings: None, env: vec![], runs_nothing_else: true, lsp_language_id: "cpp", section: "clangd",
             // clangd has no serverStatus or reload extension (V-C6): the hooks stay off.
             experimental: Value::Null, reload_method: None, manifests: None, notes, launch_lines, provisional,
             owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None,
@@ -323,14 +223,13 @@ mod tests {
     impl Drop for Dir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
     fn dir(name: &str) -> Dir {
         let path = std::env::temp_dir().join(format!("craidd-clangd-{name}-{}-{}", std::process::id(),
-            SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_nanos()));
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         std::fs::create_dir_all(&path).unwrap();
         Dir(path.canonicalize().unwrap())
     }
     fn write(path: PathBuf, text: &str) { std::fs::create_dir_all(path.parent().unwrap()).unwrap(); std::fs::write(path, text).unwrap(); }
     fn adapter() -> ClangdAdapter {
-        ClangdAdapter::with(|| Ok(ToolRef { path: "/usr/bin/clangd".into(), version: "clangd version 23.1.5".into() }),
-            || Some(PathBuf::from("/usr/bin/g++")), |name| Some(PathBuf::from(format!("/usr/bin/{name}"))))
+        ClangdAdapter::with(|| Ok(ToolRef { path: "/usr/bin/clangd".into(), version: "clangd version 23.1.5".into() }))
     }
     fn project(folder: &Path, build: Option<&Path>) -> ProjectRef {
         ProjectRef { id: folder.display().to_string(), name: "p".into(), language: "cpp".into(), folder: folder.into(), solution_root: folder.into(), build_dir: build.map(Path::to_path_buf),
@@ -366,7 +265,7 @@ mod tests {
     }
 
     #[test]
-    fn a_build_directory_with_a_database_passes_it_with_exact_query_drivers() {
+    fn a_build_directory_with_a_database_passes_it_and_names_no_compiler() {
         let ws = dir("db");
         let build = ws.0.join("build");
         database(&build, &ws.0, "/usr/bin/c++");
@@ -376,12 +275,11 @@ mod tests {
         assert_eq!(context.args, vec![
             "--log=error".to_string(),
             format!("--compile-commands-dir={}", build.display()),
-            "--query-driver=/usr/bin/c++,/usr/bin/cc,/usr/bin/g++".to_string(),
         ]);
-        assert!(!context.args.iter().any(|a| a.contains('*')), "never a wildcard");
+        assert!(context.own_launch_spec().runs_nothing_else, "clangd may start no other program");
         assert!(!context.args.iter().any(|a| a.contains("background-index")), "S2-4 deferred: nothing passed");
         assert!(context.notes.is_empty(), "{:?}", context.notes);
-        assert!(context.launch_lines.iter().any(|l| l.contains("/usr/bin/c++, /usr/bin/cc, /usr/bin/g++")), "named in Output: {:?}", context.launch_lines);
+        assert!(context.launch_lines.iter().any(|l| l.contains("may run no other program")), "said in Output: {:?}", context.launch_lines);
         assert_eq!(context.root, ws.0, "root from CMAKE_HOME_DIRECTORY");
         assert_eq!((context.section, context.lsp_language_id, context.reload_method, context.experimental.clone()), ("clangd", "cpp", None, Value::Null));
         assert!(super::super::caps::client_capabilities(true, context.own_launch_spec().edits_code, &json!({}))["textDocument"].get("rename").is_none(), "clangd is never told of rename");
@@ -468,15 +366,15 @@ mod tests {
     }
 
     #[test]
-    fn query_drivers_are_exact_paths_and_refuse_patterns() {
-        let find = |name: &str| (name == "g++").then(|| PathBuf::from("/usr/bin/g++"));
-        let (paths, skipped) = query_drivers(&["g++".into(), "/opt/x/bin/clang++".into(), "/usr/bin/c*".into(), "/a,b/cc".into(), "tools/cc".into(), "missing-cc".into()],
-            Some(PathBuf::from("/usr/bin/clang++")), &find);
-        assert_eq!(paths, vec!["/opt/x/bin/clang++", "/usr/bin/clang++", "/usr/bin/g++"]);
-        assert_eq!(skipped.len(), 4, "{skipped:?}");
-        assert_eq!(query_drivers(&[], None, &find), (vec![], vec![]));
-        assert_eq!(first_word("  \"/opt/my cc/g++\" -c a.c"), Some("/opt/my cc/g++".into()));
-        assert_eq!(first_word("/usr/bin/c++ -c a.cpp"), Some("/usr/bin/c++".into()));
+    fn a_clangd_inside_the_solution_is_refused() {
+        let ws = dir("own-clangd");
+        let own = ws.0.join("bin/clangd");
+        write(own.clone(), "");
+        let adapter = ClangdAdapter::with(move || Ok(ToolRef { path: own.clone(), version: String::new() }));
+        assert!(adapter.resolve(&project(&ws.0, None)).unwrap_err().0.contains("inside the open solution"));
+        let mut beside = project(&ws.0, None);
+        beside.solution_root = dir("own-clangd-solution").0.clone();
+        assert!(adapter.resolve(&beside).is_err(), "nor in a project outside the solution's folder");
     }
 
     #[test]
@@ -496,21 +394,14 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_clangd_is_a_note_and_the_database_is_parsed_once_per_change() {
-        let missing = ClangdAdapter::with(|| Err("No language_server tool found for cpp.".into()), || None, |_| None);
+    fn a_missing_clangd_is_a_note_and_a_database_craidd_cannot_read_is_still_passed() {
+        let missing = ClangdAdapter::with(|| Err("No language_server tool found for cpp.".into()));
         let ws = dir("missing");
         assert_eq!(missing.resolve(&project(&ws.0, None)).err(), Some(ResolveNote("No language_server tool found for cpp.".into())));
         let build = ws.0.join("build");
-        database(&build, &ws.0, "/usr/bin/c++");
-        let adapter = adapter();
-        let db = build.join("compile_commands.json");
-        assert_eq!(adapter.compilers_of(&db).unwrap(), vec!["/usr/bin/c++", "/usr/bin/cc"]);
-        write(db.clone(), "not json, and longer than before");
-        assert!(adapter.compilers_of(&db).is_err(), "a changed stamp is read again");
-        let context = adapter.resolve(&project(&ws.0, Some(&build))).unwrap();
-        assert!(context.args.iter().any(|a| a.starts_with("--compile-commands-dir=")), "a database clangd may still read is still passed");
-        assert!(!context.args.iter().any(|a| a.starts_with("--query-driver")));
-        assert!(context.launch_lines.iter().any(|l| l.contains("no --query-driver")));
+        write(build.join("compile_commands.json"), "not json");
+        let context = adapter().resolve(&project(&ws.0, Some(&build))).unwrap();
+        assert_eq!(context.args, vec!["--log=error".to_string(), format!("--compile-commands-dir={}", build.display())]);
     }
 
     #[test]

@@ -193,7 +193,7 @@ impl LanguageAdapter for RustAdapter {
             Err(error) => (project.folder.clone(), None, vec![format!("Cargo workspace discovery failed; using the project folder ({error})")]),
         };
         Ok(ServerContext { implementation, args: vec![], root, projects: vec![project.clone()],
-            init_options: default_init_options(), settings: None, env: opening.env, lsp_language_id: "rust", section: "rust-analyzer",
+            init_options: default_init_options(), settings: None, env: opening.env, runs_nothing_else: false, lsp_language_id: "rust", section: "rust-analyzer",
             // Decision 17: silent workspace-load and proc-macro failures are reported this way.
             experimental: serde_json::json!({ "serverStatusNotification": true }),
             // V27: health stays `error` after a fixed manifest until the workspace reloads.

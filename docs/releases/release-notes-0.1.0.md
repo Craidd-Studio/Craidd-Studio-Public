@@ -113,12 +113,23 @@ going back. There is no automatic update.
 `rust-analyzer`, which runs `cargo check`. That runs the project's own build
 scripts before you press Build.
 
+Opening a C or C++ file runs no program from the project. `clangd` may start no
+other program at all, not even your compiler. Building a project runs its code.
+
 ## Known limits
 
 **Code help and editing**
 
 - There is no C# code help.
 - A file outside every project gets no code help, and nothing says why.
+- C and C++ headers that only a special compiler knows, such as a cross
+  compiler's, can show as missing. Add their folder to the project's `.clangd`.
+  CUDA and HIP files set to build for this computer's own GPU show an error;
+  name the GPU model instead.
+- C and C++ code help needs Linux 5.13 or later with Landlock turned on, and a
+  `clangd` that is a program, not a wrapper script.
+- With GCC 16 and a CMake project set to C++20, newer C++ features can show false
+  errors. `set(CMAKE_CXX_EXTENSIONS OFF)` avoids them.
 - Two C++ projects that share one build folder share one `clangd`; "Go to
   Definition" can open the other project's header.
 - TypeScript 7 ignores a project's `baseUrl`, so some imports can show as

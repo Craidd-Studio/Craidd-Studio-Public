@@ -156,3 +156,7 @@ counted. It needs rust-analyzer and clangd, and `CRAIDD_TEST_TS7` for TypeScript
 
 `npm run test:ui:rust-trust` puts a cargo and rustc inside the solution and checks that
 opening a Rust file runs neither. It needs cargo, rustc and rust-analyzer outside it.
+
+`lsp-cpp-projects.test.mjs` checks that ordinary GCC and Clang projects keep their code
+help while `clangd` may start no other program. Set `CRAIDD_TEST_CPP_PROJECTS=1`. It needs
+clangd, CMake, Ninja, GCC and Clang.

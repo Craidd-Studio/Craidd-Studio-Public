@@ -129,6 +129,17 @@ A reconfigure rewrites `compile_commands.json`. Whether clangd picks that up by 
 
 A database whose commands use `/usr/bin/c++` or `g++` needs clangd to run that driver to learn its system include paths, and clangd does that only for drivers allowed with `--query-driver` (verified in `--help`). Without it, a GCC-built project can show false "file not found" errors on standard headers. Running the user's compiler is Craidd authorising an execution, so it is not defaulted silently. The proposal (S2-5) is to pass `--query-driver` with exactly the compiler paths found in that database's commands and in Craidd's own toolchain discovery, never a wildcard. A user who wants something else sets it in their own `.clangd`.
 
+**Changed on 1 January 2027, approved by the owner.** Opening a file must not run a program that a project supplies. Craidd does not try to foresee what `clangd` might start; it lets it start nothing:
+
+- `--query-driver` is never passed, so `clangd` asks no compiler for its include paths.
+- `clangd` may start no other program at all. Linux enforces this with Landlock: only `clangd`'s own file and its ELF loader may be executed, by it or by anything it starts (`lsp/confine.rs`). The limit is set before `clangd` begins and cannot be lifted.
+- If the limit cannot be set, `clangd` is not started and the message says why. This needs Linux 5.13 or later with Landlock turned on, and a `clangd` that is a program rather than a wrapper script.
+- A `clangd` inside the solution, or inside the project it would serve, is refused as before.
+
+**What is lost.** Headers that only a special compiler knows, such as a cross compiler's or a vendor SDK's, can show as missing until the project names their folder (`-isystem` in a `.clangd`, for example). With GCC and Clang from the system nothing changed in the comparison: `clangd` finds those headers itself (V-C2). CUDA and HIP files set to build for this computer's own GPU show an error; naming the GPU model avoids it.
+
+**Not caused by this.** When a CMake project asks for the C++ standard that is already GCC's default, CMake leaves `-std` out, and `clangd` then assumes an older one. Seen with GCC 16 and C++20, with and without `--query-driver`. `set(CMAKE_CXX_EXTENSIONS OFF)` makes CMake write the option.
+
 ---
 
 ## Header ownership
@@ -145,7 +156,7 @@ The architect's lean is adopted: **let clangd choose, with sticky binding for fi
 
 ## Launch arguments (◇ initial proposals, tuned from measurement)
 
-`clangd` with, at most: `--compile-commands-dir=<dir>` when found; `--query-driver=<exact compiler paths>` (S2-5); `--log=error` so stderr is not flooded (S2-9); a bound on indexing threads with `-j` (◇, from G3-equivalent measurement); and **no** `--clang-tidy`, `--header-insertion` change, `--offset-encoding` or `--pch-storage` unless measurement shows a need. `--background-index` is the open question: it is the feature that makes cross-file references useful, and it is also the one that writes to disk and uses cores (S2-4). All of these are part of the configuration identity.
+`clangd` with, at most: `--compile-commands-dir=<dir>` when found; no `--query-driver` (S2-5, changed on 1 January 2027); `--log=error` so stderr is not flooded (S2-9); a bound on indexing threads with `-j` (◇, from G3-equivalent measurement); and **no** `--clang-tidy`, `--header-insertion` change, `--offset-encoding` or `--pch-storage` unless measurement shows a need. `--background-index` is the open question: it is the feature that makes cross-file references useful, and it is also the one that writes to disk and uses cores (S2-4). All of these are part of the configuration identity.
 
 ---
 
@@ -203,7 +214,7 @@ Each carries the recommendation that was put to the architect. **All sixteen are
 2. **S2-2. What "C and C++" means.** **Approved as recommended** (architect, 29 November 2026). Today both are the `cpp` project language (`.c` and `.h` are in its extension list). Does Stage 2 keep one language, or introduce a separate `c`? Recommend **keep one `cpp` language** and send the correct language id per file.
 3. **S2-3. Compilation-database search.** **Approved as recommended** (architect, 29 November 2026). The order above: the selected configuration's build directory, then clangd's own search, then the banner. Recommend **adopt it**.
 4. **S2-4. Background indexing.** **Approved as "defer until V-C evidence"** (architect, 29 November 2026); **not decided.** On (clangd's useful default for cross-file references, but it writes a cache and uses cores) or off (smaller footprint, weaker references)? Recommend **decide only after V-C1 and V-C8**; until then pass nothing and record what clangd does by default.
-5. **S2-5. System headers.** **Approved as recommended** (architect, 29 November 2026). Pass `--query-driver` with the exact compiler paths from the database and Craidd's toolchain discovery, or pass nothing and tell the user? Recommend **the exact-paths form**, because it is the narrowest authorisation, and say so in Output. Never a wildcard.
+5. **S2-5. System headers.** **Approved as recommended** (architect, 29 November 2026). Pass `--query-driver` with the exact compiler paths from the database and Craidd's toolchain discovery, or pass nothing and tell the user? Recommend **the exact-paths form**, because it is the narrowest authorisation, and say so in Output. Never a wildcard. **Replaced on 1 January 2027:** nothing is passed, and `clangd` may start no other program. See System headers.
 6. **S2-6. Should Craidd's own CMake configure add `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`?** **Approved as recommended** (architect, 29 November 2026). It writes a file into the build directory the user already uses. Recommend **no for Stage 2**: it is a build-behaviour change, the banner covers it, and it can be proposed on its own later.
 7. **S2-7. Database changes.** **Approved as "defer until V-C evidence"** (architect, 29 November 2026); **not decided.** If clangd does not reload on its own (V-C3): a manual ↻ Restart named in the Alpha notes, or a Craidd file-watcher feeding `didChangeWatchedFiles` (the seam recorded in Stage 1)? Recommend **manual restart for Stage 2**, matching Stage 1's accepted limits, and revisit with evidence.
 8. **S2-8. User `.clangd` files.** **Approved as recommended** (architect, 29 November 2026). Honoured by clangd and invisible to Craidd's identity. Recommend **accept and name it** as a known limit; Craidd does not read or write them.
