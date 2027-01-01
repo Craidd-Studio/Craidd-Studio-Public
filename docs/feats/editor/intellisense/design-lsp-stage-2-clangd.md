@@ -129,14 +129,18 @@ A reconfigure rewrites `compile_commands.json`. Whether clangd picks that up by 
 
 A database whose commands use `/usr/bin/c++` or `g++` needs clangd to run that driver to learn its system include paths, and clangd does that only for drivers allowed with `--query-driver` (verified in `--help`). Without it, a GCC-built project can show false "file not found" errors on standard headers. Running the user's compiler is Craidd authorising an execution, so it is not defaulted silently. The proposal (S2-5) is to pass `--query-driver` with exactly the compiler paths found in that database's commands and in Craidd's own toolchain discovery, never a wildcard. A user who wants something else sets it in their own `.clangd`.
 
-**Changed on 1 January 2027, approved by the owner.** Opening a file must not run a program that a project supplies. Craidd does not try to foresee what `clangd` might start; it lets it start nothing:
+**Changed on 1 January 2027, approved by the owner.** Opening a file must not run a program that a project supplies, or change a file outside the project. Craidd does not try to foresee what `clangd` might do; Linux holds it to its own files:
 
 - `--query-driver` is never passed, so `clangd` asks no compiler for its include paths.
-- `clangd` may start no other program at all. Linux enforces this with Landlock: only `clangd`'s own file and its ELF loader may be executed, by it or by anything it starts (`lsp/confine.rs`). The limit is set before `clangd` begins and cannot be lifted.
-- If the limit cannot be set, `clangd` is not started and the message says why. This needs Linux 5.13 or later with Landlock turned on, and a `clangd` that is a program rather than a wrapper script.
+- `clangd` may start no other program at all (`lsp/confine.rs`). Landlock allows only `clangd`'s own file and its ELF loader to be executed, and a seccomp filter lets it start threads but no process, so the loader cannot be used to start something else.
+- `clangd` may make, change, rename and delete files in two places only:
+  - a private folder that Craidd makes for each session in the temporary folder. Precompiled headers, the module cache and the index of files without a database go there (`TMPDIR`, `XDG_CACHE_HOME`, `CLANG_MODULE_CACHE_PATH`). It is removed when the server ends or Craidd exits; if Craidd is killed, the next start removes it.
+  - its index, `.cache/clangd/index`, in the folder of the compilation database, or the folder above when that is called `build`. Craidd makes this folder if it is missing. If it cannot, the index stays in memory.
+- The limits are set before `clangd` begins and cannot be lifted. If they cannot be set, `clangd` is not started and the message says why. This needs Linux 6.2 or later with Landlock turned on, and a `clangd` that is a program rather than a wrapper script.
+- Linux 5.13 to 6.1 has a Landlock that does not cover truncating a file, so it is refused rather than used with a gap. No version covers a file's mode, owner and times.
 - A `clangd` inside the solution, or inside the project it would serve, is refused as before.
 
-**What is lost.** Headers that only a special compiler knows, such as a cross compiler's or a vendor SDK's, can show as missing until the project names their folder (`-isystem` in a `.clangd`, for example). With GCC and Clang from the system nothing changed in the comparison: `clangd` finds those headers itself (V-C2). CUDA and HIP files set to build for this computer's own GPU show an error; naming the GPU model avoids it.
+**What is lost.** Headers that only a special compiler knows, such as a cross compiler's or a vendor SDK's, can show as missing until the project names their folder (`-isystem` in a `.clangd`, for example). With GCC and Clang from the system nothing changed in the comparison: `clangd` finds those headers itself (V-C2). CUDA and HIP files set to build for this computer's own GPU show an error; naming the GPU model avoids it. A project that chooses its own folder for Clang's module cache shows errors on its modules; with the default folder they work.
 
 **Not caused by this.** When a CMake project asks for the C++ standard that is already GCC's default, CMake leaves `-std` out, and `clangd` then assumes an older one. Seen with GCC 16 and C++20, with and without `--query-driver`. `set(CMAKE_CXX_EXTENSIONS OFF)` makes CMake write the option.
 

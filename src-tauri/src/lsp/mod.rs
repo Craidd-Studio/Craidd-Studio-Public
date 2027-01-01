@@ -21,7 +21,7 @@ mod fake_server;
 mod tests;
 pub(crate) mod rust_adapter;
 pub(crate) mod clangd_adapter;
-mod confine;
+pub(crate) mod confine;
 pub(crate) mod typescript_adapter;
 pub(crate) mod watcher;
 pub(crate) mod rename;

@@ -4,7 +4,7 @@
 //! Craidd reads and never writes: it never creates `compile_commands.json`,
 //! `compile_flags.txt` or `.clangd`, and never links or copies anything into
 //! the source tree. Everything here is a bounded file read; nothing runs a
-//! subprocess, and clangd may run none either (`confine`). Background indexing
+//! subprocess, and clangd may run none and write only its own files (`confine`). Background indexing
 //! (S2-4) and database reloads (S2-7) are deferred, so no indexing flag is
 //! passed and a changed database needs ↻ Restart.
 use std::io::Read;
@@ -12,7 +12,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::{json, Value};
 
-use super::adapter::{LanguageAdapter, ProjectRef, ResolveNote, ServerContext, ToolRef};
+use super::adapter::{Confined, LanguageAdapter, ProjectRef, ResolveNote, ServerContext, ToolRef};
 
 /// Every extension the `cpp` project language owns (`languages.ts`), S2-2.
 pub(crate) const EXTENSIONS: &[&str] = &["cpp", "cc", "cxx", "c", "h", "hpp", "hxx"];
@@ -119,8 +119,10 @@ impl LanguageAdapter for ClangdAdapter {
         let open = [Some(&project.solution_root), Some(&project.folder), project.build_root.as_ref()];
         if open.into_iter().flatten().any(|folder| crate::open_solutions::leads_inside(&implementation.path, folder)) { return Err(ResolveNote(crate::open_solutions::explain(&implementation.path, "cpp"))); }
         let mut notes = vec![];
-        // S2-5: no compiler is asked where its headers are, and `runs_nothing_else` holds clangd to that.
-        let mut launch_lines = vec!["[clangd] may run no other program. A header that only a special compiler knows needs its folder in the project's own flags".to_string()];
+        // S2-5: no compiler is asked where its headers are, and `confined` holds clangd to that.
+        let mut launch_lines = vec!["[clangd] may run no other program and change no files but its own. A header that only a special compiler knows needs its folder in the project's own flags".to_string()];
+        // Where clangd keeps its index: beside the database, or the folder above its `build`.
+        let mut index = None;
         let mut provisional = None;
         // S2-9: errors only; the bounded stderr ring is the fallback.
         let mut args = vec!["--log=error".to_string()];
@@ -149,6 +151,7 @@ impl LanguageAdapter for ClangdAdapter {
             (Some(database), Some(build)) => {
                 args.push(format!("--compile-commands-dir={}", build.display()));
                 launch_lines.push(format!("[clangd] compilation database: {}", database.display()));
+                index = Some(build.clone());
             }
             (None, build) => {
                 let searched = own_search(&project.folder);
@@ -172,6 +175,9 @@ impl LanguageAdapter for ClangdAdapter {
                         });
                     }
                     (Some(found), None) => {
+                        if found.file_name().is_some_and(|name| name == "compile_commands.json") {
+                            index = found.ancestors().skip(1).find(|dir| project.folder.starts_with(dir)).map(Path::to_path_buf);
+                        }
                         notes.push(format!("No compilation database {place}; clangd uses {} from its own search", found.display()));
                         launch_lines.push(format!("[clangd] no --compile-commands-dir; clangd's own search finds {}", found.display()));
                         // IDE run N10: a database found while another build folder is selected is that other configuration's.
@@ -207,7 +213,7 @@ impl LanguageAdapter for ClangdAdapter {
 
         Ok(ServerContext {
             implementation, args, root, projects: vec![project.clone()],
-            init_options: json!({}), settings: None, env: vec![], runs_nothing_else: true, lsp_language_id: "cpp", section: "clangd",
+            init_options: json!({}), settings: None, env: vec![], confined: Some(Confined { index }), lsp_language_id: "cpp", section: "clangd",
             // clangd has no serverStatus or reload extension (V-C6): the hooks stay off.
             experimental: Value::Null, reload_method: None, manifests: None, notes, launch_lines, provisional,
             owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None,
@@ -276,7 +282,7 @@ mod tests {
             "--log=error".to_string(),
             format!("--compile-commands-dir={}", build.display()),
         ]);
-        assert!(context.own_launch_spec().runs_nothing_else, "clangd may start no other program");
+        assert!(context.own_launch_spec().confined == Some(Confined { index: Some(build.clone()) }), "clangd is held to its own files, its index beside the database");
         assert!(!context.args.iter().any(|a| a.contains("background-index")), "S2-4 deferred: nothing passed");
         assert!(context.notes.is_empty(), "{:?}", context.notes);
         assert!(context.launch_lines.iter().any(|l| l.contains("may run no other program")), "said in Output: {:?}", context.launch_lines);
@@ -318,6 +324,10 @@ mod tests {
         let nested = dir("own");
         write(nested.0.join("build/compile_commands.json"), "[]");
         assert_eq!(own_search(&nested.0.join("src")), Some(nested.0.join("build/compile_commands.json")));
+        let index = |folder: &Path| adapter().resolve(&project(folder, None)).unwrap().confined.unwrap().index;
+        assert_eq!(index(&ws.0), None, "clangd keeps no index for compile_flags.txt");
+        assert_eq!(index(&nested.0.join("src")), Some(nested.0.clone()), "the folder above build/, as clangd does");
+        assert_eq!(index(&nested.0.join("build")), Some(nested.0.join("build")), "a project that is itself called build");
     }
 
     #[test]

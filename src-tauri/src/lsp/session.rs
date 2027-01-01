@@ -81,8 +81,8 @@ pub(crate) struct LaunchSpec {
     pub args: Vec<String>,
     pub cwd: PathBuf,
     pub env: Vec<(String, String)>,
-    /// The kernel refuses every other program this server tries to start.
-    pub runs_nothing_else: bool,
+    /// The kernel holds this server to itself (`confine`).
+    pub confined: Option<super::adapter::Confined>,
     pub root_uri: String,
     pub workspace_name: String,
     pub init_options: Value,
@@ -179,6 +179,8 @@ struct Inner {
     cursor: Mutex<Cursor>,
     writer: Mutex<Option<FrameWriter>>,
     process: Mutex<Option<Process>>,
+    /// A confined server's own folder, removed once the server has ended.
+    private: Mutex<Option<super::confine::PrivateFolder>>,
     /// The server's process tree, refreshed while it runs so descendants
     /// stay known after the root exits.
     tree: Mutex<Option<crate::process_supervisor::OwnedTree>>,
@@ -240,6 +242,7 @@ impl Session {
             cursor: Mutex::new(Cursor::default()),
             writer: Mutex::new(None),
             process: Mutex::new(None),
+            private: Mutex::new(None),
             tree: Mutex::new(None),
             pid: Mutex::new(None),
             threads: Mutex::new(vec![]),
@@ -279,8 +282,12 @@ impl Session {
         command.args(&spec.args).current_dir(&spec.cwd).envs(spec.env.iter().cloned())
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         unsafe { command.pre_exec(|| { if libc::setsid() == -1 { return Err(std::io::Error::last_os_error()); } Ok(()) }); }
-        let confined = if spec.runs_nothing_else { super::confine::to_itself(&mut command, &spec.program) } else { Ok(()) };
-        let mut child = match confined.and_then(|()| crate::process_supervisor::spawn(&mut command)) {
+        let limit = spec.confined.as_ref().map(|limits| super::confine::to_itself(&mut command, &spec.program, limits.index.as_deref())).transpose();
+        let spawned = limit.and_then(|folder| {
+            *lock(&self.0.private) = folder;
+            crate::process_supervisor::spawn(&mut command)
+        });
+        let mut child = match spawned {
             Ok(child) => child,
             Err(error) => {
                 self.terminate(Phase::Failed, &format!("Could not start {}: {error}", spec.program.display()));
@@ -700,6 +707,7 @@ impl Session {
                 }
                 let _ = process.child.wait();
             }
+            drop(lock(&session.0.private).take());
             if let Some(handle) = writer_thread { let _ = handle.join(); }
             let current = std::thread::current().id();
             let handles: Vec<_> = lock(&session.0.threads).drain(..).collect();

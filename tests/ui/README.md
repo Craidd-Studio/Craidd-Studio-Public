@@ -158,5 +158,6 @@ counted. It needs rust-analyzer and clangd, and `CRAIDD_TEST_TS7` for TypeScript
 opening a Rust file runs neither. It needs cargo, rustc and rust-analyzer outside it.
 
 `lsp-cpp-projects.test.mjs` checks that ordinary GCC and Clang projects keep their code
-help while `clangd` may start no other program. Set `CRAIDD_TEST_CPP_PROJECTS=1`. It needs
+help while `clangd` may start no other program and change no files but its own, also with
+large headers and after a restart. Set `CRAIDD_TEST_CPP_PROJECTS=1`. It needs
 clangd, CMake, Ninja, GCC and Clang.

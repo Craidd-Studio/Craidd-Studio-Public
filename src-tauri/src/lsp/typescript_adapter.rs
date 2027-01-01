@@ -221,7 +221,7 @@ impl LanguageAdapter for TypeScriptAdapter {
             args: vec!["--lsp".into(), "--stdio".into()],
             root: server_root(&project.folder, solution),
             projects: vec![project.clone()],
-            init_options: json!({}), settings: Some(settings()), env: vec![], runs_nothing_else: false,
+            init_options: json!({}), settings: Some(settings()), env: vec![], confined: None,
             lsp_language_id: "typescript", section: "typescript",
             experimental: Value::Null, reload_method: None, manifests: None,
             notes, launch_lines: vec![],

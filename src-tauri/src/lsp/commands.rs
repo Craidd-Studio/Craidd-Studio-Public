@@ -997,7 +997,7 @@ mod tests {
         let (program, mut args, env) = super::super::fake_server::command("");
         args.push(format!("--compile-commands-dir={database}"));
         super::super::adapter::ServerContext { implementation: super::super::adapter::ToolRef { path: program, version: "fake".into() }, args,
-            root: std::env::temp_dir(), projects: vec![], init_options: json!({}), settings: None, env, runs_nothing_else: false, lsp_language_id: "cpp", section: "clangd",
+            root: std::env::temp_dir(), projects: vec![], init_options: json!({}), settings: None, env, confined: None, lsp_language_id: "cpp", section: "clangd",
             experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None }
     }
 

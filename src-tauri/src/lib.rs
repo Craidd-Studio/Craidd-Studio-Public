@@ -283,7 +283,7 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
-            if matches!(event, tauri::RunEvent::Exit) { commands::perf::shutdown(app); commands::profiling::shutdown(app); process_supervisor::shutdown(); }
+            if matches!(event, tauri::RunEvent::Exit) { commands::perf::shutdown(app); commands::profiling::shutdown(app); process_supervisor::shutdown(); lsp::confine::clean_up(); }
         });
     process_supervisor::shutdown();
 }

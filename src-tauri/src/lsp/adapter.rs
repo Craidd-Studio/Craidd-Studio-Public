@@ -28,6 +28,10 @@ pub(crate) struct ProjectRef {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ToolRef { pub path: PathBuf, pub version: String }
 
+/// `index`: the folder whose `.cache/clangd/index` the server may write.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Confined { pub index: Option<PathBuf> }
+
 #[derive(Clone, Debug)]
 pub(crate) struct ServerContext {
     pub implementation: ToolRef,
@@ -41,8 +45,9 @@ pub(crate) struct ServerContext {
     /// init options, as rust-analyzer and clangd need.
     pub settings: Option<Value>,
     pub env: Vec<(String, String)>,
-    /// The server may start no other program (`confine`).
-    pub runs_nothing_else: bool,
+    /// Set for a server that may run no other program and change no files but
+    /// its own (`confine`).
+    pub confined: Option<Confined>,
     /// The `didOpen` language id when the adapter has no per-file rule.
     pub lsp_language_id: &'static str,
     /// The `workspace/configuration` section the server asks for.
@@ -197,7 +202,7 @@ impl ServerContext {
             args: self.args.clone(),
             cwd: self.root.clone(),
             env: self.env.clone(),
-            runs_nothing_else: self.runs_nothing_else,
+            confined: self.confined.clone(),
             root_uri: file_uri(&self.root),
             workspace_name: self.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
             configuration: self.settings.clone().unwrap_or_else(|| serde_json::json!({ section: self.init_options })),
@@ -218,7 +223,7 @@ mod tests {
 
     fn context(path: &str, version: &str, root: &str, options: Value) -> ServerContext {
         ServerContext { implementation: ToolRef { path: path.into(), version: version.into() }, args: vec![], root: root.into(),
-            projects: vec![], init_options: options, settings: None, env: vec![], runs_nothing_else: false, lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None }
+            projects: vec![], init_options: options, settings: None, env: vec![], confined: None, lsp_language_id: "rust", section: "rust-analyzer", experimental: Value::Null, reload_method: None, manifests: None, notes: vec![], launch_lines: vec![], provisional: None, owned_accept_key: None, edits_code: false, diagnostic_notes: vec![], watch: None }
     }
 
     #[test]

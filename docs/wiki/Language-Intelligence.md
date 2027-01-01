@@ -28,7 +28,9 @@ that sits inside an open solution for this.
 
 C and C++ files use the `clangd` you have installed. Opening a file runs no
 program from the project: Craidd starts `clangd` so that it can start no other
-program at all, not even your compiler. Building a project does run its code.
+program at all, not even your compiler. It can change no files but its own
+temporary files and its index, which it keeps in `.cache/clangd/index` beside the
+compilation database. Building a project does run its code.
 
 `clangd` finds the headers of the system's GCC and Clang by itself. Headers that
 only another compiler knows, such as a cross compiler's, can show as missing.
@@ -39,7 +41,7 @@ CompileFlags:
   Add: ["-isystem/opt/sdk/include"]
 ```
 
-If `clangd` does not start, the status chip says why. It needs Linux 5.13 or later with
+If `clangd` does not start, the status chip says why. It needs Linux 6.2 or later with
 Landlock turned on, and it must be the program itself, not a wrapper script.
 Choose it in File → Preferences → Toolchain.
 

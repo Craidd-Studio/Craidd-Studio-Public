@@ -114,7 +114,9 @@ going back. There is no automatic update.
 scripts before you press Build.
 
 Opening a C or C++ file runs no program from the project. `clangd` may start no
-other program at all, not even your compiler. Building a project runs its code.
+other program at all, not even your compiler, and may change no files but its
+own temporary files and its index (`.cache/clangd/index` in the project). Building
+a project runs its code.
 
 ## Known limits
 
@@ -126,7 +128,9 @@ other program at all, not even your compiler. Building a project runs its code.
   compiler's, can show as missing. Add their folder to the project's `.clangd`.
   CUDA and HIP files set to build for this computer's own GPU show an error;
   name the GPU model instead.
-- C and C++ code help needs Linux 5.13 or later with Landlock turned on, and a
+- Projects that choose their own folder for Clang's module cache show errors on
+  their modules.
+- C and C++ code help needs Linux 6.2 or later with Landlock turned on, and a
   `clangd` that is a program, not a wrapper script.
 - With GCC 16 and a CMake project set to C++20, newer C++ features can show false
   errors. `set(CMAKE_CXX_EXTENSIONS OFF)` avoids them.
